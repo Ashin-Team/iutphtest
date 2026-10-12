@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern
+        height="32"
+        id="harmonic-grid"
+        patternUnits="userSpaceOnUse"
+        width="32"
+      >
+        <path
+          d="M 32 0 L 0 0 0 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-dasharray="2 4"
+          stroke-width="0.5"
+        ></path>
+      </pattern>
+      <!-- Spectral Emittance Gradients -->
+      <linearGradient id="cyan-harmonic" x1="0%" x2="100%" y1="100%" y2="0%">
+        <stop offset="0%" stop-color="#54d6f3" stop-opacity="0.1"></stop>
+        <stop offset="50%" stop-color="#54d6f3" stop-opacity="0.8"></stop>
+        <stop offset="100%" stop-color="#b0eeff" stop-opacity="1"></stop>
+      </linearGradient>
+      <linearGradient id="violet-spectral" x1="100%" x2="0%" y1="0%" y2="100%">
+        <stop offset="0%" stop-color="#c6c0ff" stop-opacity="0.9"></stop>
+        <stop offset="70%" stop-color="#4334ad" stop-opacity="0.4"></stop>
+        <stop offset="100%" stop-color="#1b1f2b" stop-opacity="0.0"></stop>
+      </linearGradient>
+    </defs>
+    <rect fill="url(#harmonic-grid)" height="100%" width="100%"></rect></svg
+  ><svg
+    width="100%"
+    height="100%"
+    fill="none"
+    viewBox="0 0 400 400"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <!-- Radial Coordinate Rings -->
+    <circle
+      cx="200"
+      cy="200"
+      opacity="0.4"
+      r="160"
+      stroke="#3d494c"
+      stroke-dasharray="4 6"
+      stroke-width="0.75"
+    ></circle>
+    <circle
+      cx="200"
+      cy="200"
+      opacity="0.3"
+      r="110"
+      stroke="#3d494c"
+      stroke-width="0.75"
+    ></circle>
+    <circle
+      cx="200"
+      cy="200"
+      opacity="0.25"
+      r="60"
+      stroke="#54d6f3"
+      stroke-width="0.5"
+    ></circle>
+    <!-- Spectral Absorption / Emission Lines -->
+    <line
+      opacity="0.35"
+      stroke="#54d6f3"
+      stroke-width="1.2"
+      x1="60"
+      x2="60"
+      y1="20"
+      y2="380"
+    ></line>
+    <line
+      opacity="0.4"
+      stroke="#c6c0ff"
+      stroke-width="0.8"
+      x1="85"
+      x2="85"
+      y1="30"
+      y2="370"
+    ></line>
+    <line
+      stroke="#3d494c"
+      stroke-dasharray="2 3"
+      stroke-width="0.5"
+      x1="200"
+      x2="200"
+      y1="10"
+      y2="390"
+    ></line>
+    <line
+      opacity="0.45"
+      stroke="#ffbc54"
+      stroke-width="1"
+      x1="320"
+      x2="320"
+      y1="40"
+      y2="360"
+    ></line>
+    <line
+      opacity="0.3"
+      stroke="#54d6f3"
+      stroke-width="1.5"
+      x1="335"
+      x2="335"
+      y1="20"
+      y2="380"
+    ></line>
+    <!-- Primary Harmonic Wave: Wavepacket Envelope Ψ(x,t) -->
+    <path
+      d="M 20 200 C 70 120, 110 270, 160 170 C 185 125, 215 125, 240 170 C 290 270, 330 120, 380 200"
+      fill="none"
+      stroke="url(#cyan-harmonic)"
+      stroke-linecap="round"
+      stroke-width="2.5"
+    ></path>
+    <!-- Counter-Phase Spectral Interference Wave -->
+    <path
+      d="M 20 200 C 60 250, 120 150, 170 230 C 195 265, 215 265, 230 230 C 280 150, 340 250, 380 200"
+      fill="none"
+      stroke="url(#violet-spectral)"
+      stroke-dasharray="6 3"
+      stroke-width="1.75"
+    ></path>
+    <!-- Superposition Node Marks -->
+    <circle cx="200" cy="140" fill="#56d8f5" r="3.5"></circle>
+    <circle cx="200" cy="260" fill="#c6c0ff" r="3.5"></circle>
+    <circle cx="160" cy="170" fill="#ffffff" r="2.5"></circle>
+    <circle cx="240" cy="170" fill="#ffffff" r="2.5"></circle>
+    <!-- Phase Angle Axis Notation -->
+    <text fill="#869397" font-family="serif" font-size="10" x="360" y="215">
+      x
+    </text>
+    <text fill="#869397" font-family="serif" font-size="10" x="190" y="30">
+      Ψ
+    </text>
+  </svg>
+</svg>
