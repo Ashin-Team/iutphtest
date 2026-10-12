@@ -1,4 +1,14 @@
 node_modules/
 dist/
+dist-server/
 test-results/
 playwright-report/
+downloads/
+*.log
+npm-debug.log*
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.local/

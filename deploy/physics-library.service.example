@@ -1,0 +1,27 @@
+[Unit]
+Description=IUT Physics Library Web & Download Resolver Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/physics-library
+EnvironmentFile=/opt/physics-library/.env
+ExecStart=/usr/bin/node /opt/physics-library/dist-server/server/index.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=physics-library
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

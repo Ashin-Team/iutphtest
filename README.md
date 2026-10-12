@@ -1,29 +1,40 @@
-# کتابخانه فیزیک — Phase 1
+# کتابخانه فیزیک — Phase 2 (IUTBox Direct Download Integration)
 
-Persian RTL static frontend for the single **آز جدید** collection. Built with Vite, TypeScript and plain CSS; no backend or external runtime services.
+Persian RTL web application for the **آز جدید** physics laboratory collection, with a lightweight Node.js + TypeScript backend that verifies curated resources on IUTBox via WebDAV and triggers direct browser downloads without opening the IUTBox UI or proxying PDF bytes through the server.
 
-## Run and build
+## Run, build, and verify
 
-Requires Node.js 20.19+ or 22.12+.
+Requires Node.js 20.19+ or 22.12+ (Node.js 22 LTS recommended for production).
 
 ```sh
 npm ci
-npm run dev
-npm run build
-npm run preview
+
+# Optional: configure local .env for live IUTBox discovery
+cp .env.example .env
+# Edit .env and set IUTBOX_SHARE_URL
+
+npm run dev          # Vite dev server + same-origin /api middleware
+npm run build        # Typecheck + build backend (dist-server/) + build frontend (dist/)
+npm start            # Start production server on HOST:PORT (default 127.0.0.1:3001)
+npm run verify:iutbox # Verify configured IUTBox share and all 10 curated resources
 ```
 
-- Home: `/index.html`
-- Resource library: `/library.html`
+- Home: `/` or `/index.html`
+- Resource library: `/library.html` (and `/library`)
 - Category shortcuts: `/library.html?category=manual` and `?category=report`
+- Backend API endpoints:
+  - `GET /api/health`
+  - `GET /api/resources`
+  - `GET /api/download/:id/check`
+  - `GET /api/download/:id`
 
-Both pages share `src/main.ts` and the responsive tokens/styles in `src/style.css`. The exact ten-item catalog, original report filenames and nullable download fields live in `src/catalog.ts`. The typed collection directory in `src/collections.ts` links the one real collection to catalog resource IDs; tile totals are derived from those resources. Search normalizes Persian/Arabic letter variants. Fonts are locally bundled from the OFL-licensed `@fontsource/estedad` and `@fontsource/vazirmatn` packages; icons are inline SVG.
+## Architecture & security highlights
 
-## Design references
+- **Preserved Phase 1 UI**: Both pages share `src/main.ts` and `src/style.css`. The curated ten-item catalog lives in `src/catalog.ts` and the single `آز جدید` collection lives in `src/collections.ts`. Uncurated files in IUTBox are never auto-published.
+- **Direct download without IUTBox UI**: Clicking an enabled download button checks availability via `/api/download/:id/check` and navigates a hidden `<iframe>` to `/api/download/:id`, which responds with `302 Found` to the exact verified IUTBox WebDAV file URL (`Content-Disposition: attachment`). The user remains on `/library.html` and PDF bytes travel directly from IUTBox to the browser.
+- **Environment-driven config**: All share URLs and host settings are read from environment variables / local `.env` (see `.env.example`). No share tokens or production domains are hardcoded in tracked files.
 
-Reviewed all four supplied Stitch HTML exports, screenshots and `DESIGN.md`: `_1`/`_3` inspired the desktop/mobile home composition and wave artwork; `_2`/`_4` inspired the compact library list and mobile controls. `public/wave.svg` adapts the original vector artwork, retaining cyan/violet interference while removing invented measured values. Unsupported institutional claims and promotional cards were removed.
-
-## Browser checks
+## Automated tests
 
 ```sh
 npx playwright install chromium
@@ -32,10 +43,11 @@ npm test
 CHROMIUM_PATH=/usr/bin/chromium npm test
 ```
 
-Tests cover both pages at 320, 360, 375, 390, 768, 1024, 1440 and 1920px; RTL, font loading, no horizontal overflow, 44px targets, exact filenames, navigation, category shortcuts, Persian search, empty state and safe unavailable downloads. Temporary test fixtures verify the 1/2/3/4-column collection-grid breakpoints without adding placeholder collections to the app. Requests are checked for external destinations and browser errors. Screenshots are regenerated under ignored `test-results/`. Reviewed snapshots are in `docs/screenshots/`.
+Tests cover:
+- `tests/ui.spec.js`: Both pages across 8 viewports (`320px`–`1920px`), RTL, local fonts, 44px touch targets, 1–4 column responsive grid, category filtering, and Persian/Arabic search normalization.
+- `tests/backend.spec.js`: Environment config validation, WebDAV `207 Multi-Status` parsing, Persian/Arabic normalization, `فرانک.pdf` vs `فرانک هرتز.pdf` disambiguation, missing/ambiguous/invalid-MIME handling, `Depth: infinity` to `Depth: 1` fallback, caching, and API security.
+- `tests/download.spec.js`: Hidden-iframe browser download flow, error banner handling when upstream fails, and an optional live IUTBox smoke test when `IUTBOX_SHARE_URL` is set in the environment.
 
-Validation in the cloud environment: production build/typecheck and all 18 Chromium tests passed. Desktop, mobile, tablet, large-desktop and no-results screenshots were visually inspected. Visual approval by the user is still pending; other browsers and assistive technologies have not been manually tested.
+## Production deployment
 
-## Intentionally deferred
-
-**Real download URLs, IUTBox integration, backend, admin panel and synchronization.** Every `downloadUrl` is `null`. Download buttons are native disabled controls labeled “به‌زودی”; they perform no transfer or fake success action. The manual has no invented filename, extension or size.
+See [`docs/phase2-download-integration.md`](./docs/phase2-download-integration.md) and the templates in [`deploy/`](./deploy/) (`physics-library.service.example` and `nginx-physics-library.conf.example`) for full Ubuntu + systemd + Nginx + ArvanCloud deployment instructions.

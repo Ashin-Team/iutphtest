@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc -p tsconfig.server.json && vite build",
+    "start": "node dist-server/server/index.js",
+    "verify:iutbox": "node dist-server/scripts/verify-iutbox.js",
     "preview": "vite preview --host 0.0.0.0",
     "test": "playwright test"
   },

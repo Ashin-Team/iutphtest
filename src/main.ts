@@ -7,6 +7,12 @@ import "./style.css";
 import { filterResources, resources, type Resource } from "./catalog";
 import { collections } from "./collections";
 
+type ResourceRuntimeState = {
+  available: boolean;
+  status: string;
+  message: string;
+};
+
 const paths: Record<string, string> = {
   arrow: "M19 12H5m6 6-6-6 6-6",
   download: "M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4",
@@ -17,7 +23,7 @@ const paths: Record<string, string> = {
 };
 const icon = (name: string) =>
   `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
-const library = location.pathname.endsWith("library.html");
+const library = location.pathname.endsWith("library.html") || location.pathname === "/library";
 const number = (n: number) => n.toLocaleString("fa-IR");
 const header = `<a class="skip" href="#main">رفتن به محتوا</a><header class="site-header"><div class="container header-inner"><a class="brand" href="./index.html"><span class="dot"></span>کتابخانه فیزیک</a><nav aria-label="ناوبری اصلی"><a href="./index.html" ${!library ? 'aria-current="page"' : ""}>خانه</a><a href="./library.html" ${library ? 'aria-current="page"' : ""}>منابع</a></nav><a class="archive-link" href="./library.html">نمایش فایل‌ها ${icon("arrow")}</a></div></header>`;
 const footer = `<footer><div class="container footer-inner"><div><a class="brand" href="./index.html"><span class="dot"></span>کتابخانه فیزیک</a><p>دستورکار و گزارشکارهای آزمایشگاه فیزیک</p></div><nav aria-label="ناوبری پایین صفحه"><a href="./index.html">خانه</a><a href="./library.html">منابع</a></nav></div></footer>`;
@@ -50,18 +56,65 @@ const collectionTiles = collections
   })
   .join("");
 const home = `<main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy">${badge("کتابخانه آزمایشگاه فیزیک")}<h1>دنیای فیزیک،<br> <span>منظم‌تر از همیشه</span></h1><p>دستورکار و گزارشکارهای آزمایشگاه فیزیک،<br class="desktop-break"> در یک مجموعه، کنار هم.</p><div class="hero-actions"><a class="button primary" href="./library.html">مشاهده منابع و فایل‌ها ${icon("arrow")}</a><a class="button secondary" href="./library.html?category=report">گزارشکارها <span class="count">۹</span></a></div></div><div class="wave-panel"><img src="./wave.svg" alt="طرح نمادین تداخل موج‌های فیروزه‌ای و بنفش"><span class="wave-caption" dir="ltr">ψ · λ</span></div></div></section><section class="collection"><div class="container"><div class="section-heading"><div><span class="eyebrow">${icon("flask")} فهرست کتابخانه</span><h2>مجموعه‌های آموزشی</h2><p>دسترسی به مجموعه‌های منابع آزمایشگاه فیزیک</p></div><span class="total"><span class="dot"></span>${number(collections.length)} مجموعه</span></div><div class="collection-grid">${collectionTiles}</div></div></section></main>`;
-const libraryPage = `<main id="main" class="container library"><nav class="breadcrumb" aria-label="مسیر صفحه"><a href="./index.html">خانه</a><span aria-hidden="true">‹</span><span>منابع</span><span aria-hidden="true">‹</span><span aria-current="page">آز جدید</span></nav><section class="library-intro">${badge("مجموعه آزمایشگاه · ۱۰ منبع")}<h1>آز جدید</h1><p>مجموعه دستورکارها و گزارشکارهای آزمایشگاه فیزیک</p></section><section class="controls" aria-label="جست‌وجو و دسته‌بندی"><div class="categories" role="group" aria-label="دسته منابع"><button data-category="all">همه <span>۱۰</span></button><button data-category="manual">دستورکار <span>۱</span></button><button data-category="report">گزارشکار <span>۹</span></button></div><div class="search">${icon("search")}<label class="sr-only" for="search">جست‌وجو در فایل‌ها</label><input type="search" id="search" placeholder="جست‌وجو در فایل‌ها..." autocomplete="off"></div></section><div id="catalog"></div><p class="sr-only" id="results-status" role="status"></p></main>`;
+const libraryPage = `<main id="main" class="container library"><nav class="breadcrumb" aria-label="مسیر صفحه"><a href="./index.html">خانه</a><span aria-hidden="true">‹</span><span>منابع</span><span aria-hidden="true">‹</span><span aria-current="page">آز جدید</span></nav><section class="library-intro">${badge("مجموعه آزمایشگاه · ۱۰ منبع")}<h1>آز جدید</h1><p>مجموعه دستورکارها و گزارشکارهای آزمایشگاه فیزیک</p></section><section class="controls" aria-label="جست‌وجو و دسته‌بندی"><div class="categories" role="group" aria-label="دسته منابع"><button data-category="all">همه <span>۱۰</span></button><button data-category="manual">دستورکار <span>۱</span></button><button data-category="report">گزارشکار <span>۹</span></button></div><div class="search">${icon("search")}<label class="sr-only" for="search">جست‌وجو در فایل‌ها</label><input type="search" id="search" placeholder="جست‌وجو در فایل‌ها..." autocomplete="off"></div></section><div id="download-feedback" class="download-feedback" role="status" aria-live="polite" hidden></div><div id="catalog"></div><p class="sr-only" id="results-status" role="status"></p></main>`;
 document.querySelector<HTMLDivElement>("#app")!.innerHTML =
   header + (library ? libraryPage : home) + footer;
 document.title = library ? "آز جدید | کتابخانه فیزیک" : "کتابخانه فیزیک";
-const download = (r: Resource) =>
-  `<button class="button download" type="button" disabled title="دانلود به‌زودی" aria-label="دانلود ${r.title}؛ به‌زودی">${icon("download")}<span>به‌زودی</span></button>`;
+
+const resourceStates = new Map<string, ResourceRuntimeState>();
+let checkingResourceId: string | null = null;
+
+const download = (r: Resource) => {
+  if (checkingResourceId === r.id) {
+    return `<button class="button download" type="button" data-download-id="${r.id}" disabled aria-busy="true" title="در حال بررسی فایل..." aria-label="در حال آماده‌سازی دانلود ${r.title}">${icon("download")}<span>بررسی...</span></button>`;
+  }
+  const state = resourceStates.get(r.id);
+  if (state?.available) {
+    return `<button class="button download" type="button" data-download-id="${r.id}" title="دانلود ${r.title}" aria-label="دانلود ${r.title}">${icon("download")}<span>دانلود</span></button>`;
+  }
+  if (
+    state &&
+    (state.status === "missing" ||
+      state.status === "ambiguous" ||
+      state.status === "invalid_mime")
+  ) {
+    const reason = state.message || "این فایل در حال حاضر در دسترس نیست";
+    return `<button class="button download" type="button" disabled title="${reason}" aria-label="دانلود ${r.title}؛ ناموجود">${icon("download")}<span>ناموجود</span></button>`;
+  }
+  return `<button class="button download" type="button" disabled title="دانلود به‌زودی" aria-label="دانلود ${r.title}؛ به‌زودی">${icon("download")}<span>به‌زودی</span></button>`;
+};
+
+function getOrCreateHiddenDownloadFrame(): HTMLIFrameElement {
+  let frame = document.querySelector<HTMLIFrameElement>("#download-frame");
+  if (!frame) {
+    frame = document.createElement("iframe");
+    frame.id = "download-frame";
+    frame.name = "download-frame";
+    frame.hidden = true;
+    frame.style.display = "none";
+    frame.setAttribute("aria-hidden", "true");
+    frame.tabIndex = -1;
+    document.body.appendChild(frame);
+  }
+  return frame;
+}
+
 if (library) {
   const params = new URLSearchParams(location.search);
   let category = ["manual", "report"].includes(params.get("category") ?? "")
     ? params.get("category")!
     : "all";
   const search = document.querySelector<HTMLInputElement>("#search")!;
+  const feedbackEl =
+    document.querySelector<HTMLDivElement>("#download-feedback")!;
+
+  const showFeedback = (message: string, tone: "info" | "error") => {
+    feedbackEl.textContent = message;
+    feedbackEl.dataset.tone = tone;
+    feedbackEl.setAttribute("role", tone === "error" ? "alert" : "status");
+    feedbackEl.hidden = false;
+  };
+
   const render = () => {
     const matches = filterResources(category, search.value);
     const manuals = matches.filter((r) => r.category === "manual");
@@ -90,6 +143,136 @@ if (library) {
       search.focus();
     });
   };
+
+  const handleDownloadClick = async (id: string) => {
+    if (checkingResourceId) return;
+    const resource = resources.find((r) => r.id === id);
+    if (!resource) return;
+
+    checkingResourceId = id;
+    showFeedback(
+      `در حال بررسی و آماده‌سازی دانلود «${resource.title}»...`,
+      "info",
+    );
+    render();
+
+    try {
+      const response = await fetch(
+        `/api/download/${encodeURIComponent(id)}/check`,
+        {
+          method: "GET",
+          headers: { Accept: "application/json" },
+        },
+      );
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        available?: boolean;
+        status?: string;
+        downloadPath?: string;
+        message?: string;
+      } | null;
+
+      if (!response.ok || !data?.ok || !data.available) {
+        const status = data?.status ?? "upstream_error";
+        const errMsg =
+          data?.message ??
+          "امکان دانلود این فایل در حال حاضر فراهم نیست. لطفاً دوباره تلاش کنید.";
+        if (
+          status === "missing" ||
+          status === "ambiguous" ||
+          status === "invalid_mime"
+        ) {
+          resourceStates.set(id, {
+            available: false,
+            status,
+            message: errMsg,
+          });
+        }
+        showFeedback(errMsg, "error");
+        return;
+      }
+
+      const downloadPath =
+        data.downloadPath || `/api/download/${encodeURIComponent(id)}`;
+      const separator = downloadPath.includes("?") ? "&" : "?";
+      const frame = getOrCreateHiddenDownloadFrame();
+      frame.src = `${downloadPath}${separator}iframe=1&ts=${Date.now()}`;
+
+      showFeedback(
+        data.message || `دانلود «${resource.title}» آغاز شد.`,
+        "info",
+      );
+    } catch {
+      showFeedback(
+        "خطا در برقراری ارتباط با سرور کتابخانه. لطفاً دوباره تلاش کنید.",
+        "error",
+      );
+    } finally {
+      checkingResourceId = null;
+      render();
+    }
+  };
+
+  document.querySelector("#catalog")!.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement | null;
+    const button = target?.closest<HTMLButtonElement>(
+      "button.download[data-download-id]",
+    );
+    if (!button || button.disabled) return;
+    const id = button.dataset.downloadId;
+    if (id) {
+      void handleDownloadClick(id);
+    }
+  });
+
+  window.addEventListener("message", (event) => {
+    if (event.origin !== window.location.origin) return;
+    const payload = event.data as {
+      type?: string;
+      id?: string;
+      message?: string;
+    } | null;
+    if (payload?.type === "physics-library:download-error") {
+      showFeedback(
+        payload.message || "خطا در دریافت فایل از مخزن.",
+        "error",
+      );
+    }
+  });
+
+  const loadAvailability = async () => {
+    try {
+      const response = await fetch("/api/resources", {
+        method: "GET",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) return;
+      const data = (await response.json()) as {
+        ok?: boolean;
+        configured?: boolean;
+        resources?: Array<{
+          id: string;
+          available: boolean;
+          status: string;
+          message: string;
+        }>;
+      };
+      if (!data?.ok || !Array.isArray(data.resources)) return;
+      for (const item of data.resources) {
+        if (typeof item.id === "string") {
+          resourceStates.set(item.id, {
+            available: Boolean(item.available),
+            status: item.status || "unconfigured",
+            message: item.message || "",
+          });
+        }
+      }
+      render();
+    } catch {
+      // Keep default safe disabled state when backend is unreachable
+    }
+  };
+
   const updateCategory = () => {
     const url = new URL(location.href);
     category === "all"
@@ -106,4 +289,5 @@ if (library) {
   );
   search.addEventListener("input", render);
   render();
+  void loadAvailability();
 }

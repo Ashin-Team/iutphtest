@@ -560,6 +560,13 @@ footer p {
   padding: 8px 16px;
   font-size: 14px;
   gap: 8px;
+  background: var(--raised);
+  color: #b0eeff;
+  border-color: #56d8f530;
+}
+.download:hover {
+  background: #2a364b;
+  border-color: #56d8f560;
 }
 .download:disabled {
   background: #242d3b;
@@ -569,6 +576,24 @@ footer p {
 }
 .download:disabled:hover {
   background: #242d3b;
+  border-color: #ffffff0c;
+}
+.download-feedback {
+  margin-top: 16px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid #56d8f530;
+  background: #141d2b;
+  color: #b0eeff;
+  font-size: 14px;
+}
+.download-feedback[data-tone="error"] {
+  border-color: #ff7b8b45;
+  background: #261620;
+  color: #ffc2ca;
+}
+.download-feedback[hidden] {
+  display: none;
 }
 .report-list {
   overflow: hidden;
