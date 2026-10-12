@@ -185,6 +185,37 @@ test("browser download flow: verified buttons trigger native download via hidden
     // Filtering and search continue to work normally after an upstream error
     await page.getByRole("searchbox").fill("میلیکان");
     await expect(page.locator(".resource")).toHaveCount(1);
+
+    // Security regression: navigating the hidden iframe to a maliciously crafted ID with </script>
+    // must NEVER execute injected JS and must still report the Persian error to the parent page via postMessage
+    await page.evaluate(() => {
+      window.__xssMarker = false;
+      const feedback = document.querySelector("#download-feedback");
+      if (feedback) {
+        feedback.textContent = "";
+        feedback.hidden = true;
+      }
+      const frame = document.querySelector("#download-frame");
+      const maliciousPayload =
+        '</script><script>window.__xssMarker=true;if(window.parent){window.parent.__xssMarker=true;}</script>';
+      frame.src = `/api/download/${encodeURIComponent(maliciousPayload)}?iframe=1&ts=${Date.now()}`;
+    });
+
+    await expect(page.locator("#download-feedback")).toBeVisible();
+    await expect(page.locator("#download-feedback")).toHaveAttribute(
+      "data-tone",
+      "error",
+    );
+    await expect(page.locator("#download-feedback")).toContainText(
+      "منبع درخواستی در فهرست کتابخانه وجود ندارد.",
+    );
+    expect(await page.evaluate(() => window.__xssMarker)).toBe(false);
+    const frameMarker = await page
+      .frame({ name: "download-frame" })
+      ?.evaluate(() => Boolean(window.__xssMarker));
+    expect(frameMarker).toBe(false);
+    expect(page.url()).toBe(`${appOrigin}/library.html`);
+    expect(context.pages()).toHaveLength(1);
   } finally {
     await context.close();
     await new Promise((resolve) => server.close(resolve));

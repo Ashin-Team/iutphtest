@@ -52,16 +52,24 @@ function escapeHtml(text: string): string {
     .replace(/'/g, "&#39;");
 }
 
+export function serializeJsonForHtmlScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/'/g, "\\u0027")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
 function sendIframeErrorPage(
   req: IncomingMessage,
   res: ServerResponse,
   statusCode: number,
-  id: string,
   message: string,
 ): void {
-  const payloadJson = JSON.stringify({
+  const payloadJson = serializeJsonForHtmlScript({
     type: "physics-library:download-error",
-    id,
     message,
   });
   const html = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>خطا در دانلود</title></head><body><p>${escapeHtml(message)}</p><script>try{if(window.parent&&window.parent!==window){window.parent.postMessage(${payloadJson},window.location.origin);}}catch(e){}</script></body></html>`;
@@ -171,7 +179,7 @@ export async function handleApiRequest(
       parsedUrl.searchParams.get("iframe") === "1";
     const acceptHeader = String(req.headers.accept ?? "");
     if (isIframeRequest && acceptHeader.includes("text/html")) {
-      sendIframeErrorPage(req, res, result.httpStatus, id, result.message);
+      sendIframeErrorPage(req, res, result.httpStatus, result.message);
       return true;
     }
 

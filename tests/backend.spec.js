@@ -11,7 +11,10 @@ import {
   parseMultiStatusXml,
   validateWebDavHref,
 } from "../dist-server/server/webdav.js";
-import { createAppServer } from "../dist-server/server/app.js";
+import {
+  createAppServer,
+  serializeJsonForHtmlScript,
+} from "../dist-server/server/app.js";
 
 const SAMPLE_TOKEN = "TestShareToken123";
 
@@ -487,6 +490,48 @@ test("Backend HTTP API endpoints: /api/health, /api/resources, /api/download/:id
 
     const libHtml = await fetch(`${apiBase}/library.html`);
     expect(libHtml.status).toBe(200);
+
+    // 9. Reflected XSS regression check on iframe error page (GET /api/download/:id?iframe=1 with Accept: text/html)
+    for (const maliciousId of [
+      '</script><script>window.__xss=1</script>',
+      '</SCRIPT ><img src=x onerror="window.__xss=2">',
+      '<!--</script><svg onload=window.__xss=3>-->\u2028\u2029',
+    ]) {
+      const xssRes = await fetch(
+        `${apiBase}/api/download/${encodeURIComponent(maliciousId)}?iframe=1`,
+        {
+          headers: { Accept: "text/html,application/xhtml+xml" },
+          redirect: "manual",
+        },
+      );
+      expect(xssRes.status).toBe(404);
+      expect(xssRes.headers.get("location")).toBeNull();
+      expect(xssRes.headers.get("content-type")).toContain("text/html");
+      const xssHtml = await xssRes.text();
+
+      // Must contain exactly one <script> and one </script>, with no injected markup or executable payload
+      expect(xssHtml.match(/<script\b/gi) ?? []).toHaveLength(1);
+      expect(xssHtml.match(/<\/script/gi) ?? []).toHaveLength(1);
+      expect(xssHtml).not.toContain("window.__xss");
+      expect(xssHtml).not.toContain("<img");
+      expect(xssHtml).not.toContain("<svg");
+      expect(xssHtml).toContain("window.parent.postMessage(");
+      expect(xssHtml).toContain("منبع درخواستی در فهرست کتابخانه وجود ندارد.");
+    }
+
+    // 10. Boundary cases for HTML-script JSON serialization
+    const boundaryInput = {
+      type: "physics-library:download-error",
+      message: `</script></SCRIPT ><!-- --> & ' " \u2028 \u2029`,
+    };
+    const serialized = serializeJsonForHtmlScript(boundaryInput);
+    expect(serialized).not.toContain("<");
+    expect(serialized).not.toContain(">");
+    expect(serialized).not.toContain("&");
+    expect(serialized).not.toContain("'");
+    expect(serialized).not.toContain("\u2028");
+    expect(serialized).not.toContain("\u2029");
+    expect(JSON.parse(serialized)).toEqual(boundaryInput);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await new Promise((resolve) => mockUpstream.close(resolve));
