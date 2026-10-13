@@ -9,6 +9,8 @@
   --cyan: #56d8f5;
   --violet: #b3a9ff;
   --line: rgba(180, 206, 232, 0.1);
+  --archive-metal: #c8bea8;
+  --archive-line: #c8bea82b;
   /* Motion tokens */
   --ease-physics: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-soft: cubic-bezier(0.25, 1, 0.5, 1);
@@ -309,9 +311,30 @@ footer nav a {
     color var(--dur-fast) var(--ease-physics);
 }
 .collection {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   background: var(--deep);
   padding: 40px 0 48px;
   border-block: 1px solid var(--line);
+}
+.collection::before {
+  content: "";
+  position: absolute;
+  inset: 34px auto 0 max(24px, calc((100% - 1280px) / 2));
+  width: min(760px, 65%);
+  background: url("/instrument-fragments.svg") left bottom / contain no-repeat;
+  mask-image: linear-gradient(180deg, transparent, #000 22%, #000 70%, transparent);
+  opacity: 0.52;
+  pointer-events: none;
+  z-index: -1;
+}
+.collection .eyebrow, .collection .total {
+  color: var(--archive-metal);
+}
+.collection .total .dot {
+  background: var(--archive-metal);
+  box-shadow: none;
 }
 .section-heading {
   display: flex;
@@ -359,9 +382,9 @@ footer nav a {
   width: 100%;
   max-width: 390px;
   padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
+  border: 1px solid var(--archive-line);
+  border-radius: 10px;
+  background: linear-gradient(145deg, #c8bea80a, transparent), #151c27;
   transition:
     background var(--dur-normal) var(--ease-physics),
     border-color var(--dur-normal) var(--ease-physics),
@@ -390,8 +413,8 @@ footer nav a {
   height: 40px;
   flex: 0 0 auto;
   border-radius: 11px;
-  color: var(--cyan);
-  background: #56d8f512;
+  color: var(--archive-metal);
+  background: #c8bea812;
   transition:
     transform var(--dur-normal) var(--ease-physics),
     background var(--dur-normal) var(--ease-physics);
@@ -513,12 +536,25 @@ footer p {
   color: #b0eeff;
 }
 .library-intro {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   padding: 24px 32px;
   background: linear-gradient(120deg, #121a29, #141a26);
-  border: 1px solid #ffffff03;
-  border-radius: 15px;
+  border: 1px solid var(--archive-line);
+  border-radius: 10px;
   animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
   animation-delay: 60ms;
+}
+.library-intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/instrument-fragments.svg") -100px 46% / 560px auto no-repeat;
+  mask-image: linear-gradient(90deg, #000, transparent 50%);
+  opacity: 0.14;
+  pointer-events: none;
+  z-index: -1;
 }
 .library-intro h1 {
   font-size: 36px;
@@ -989,6 +1025,13 @@ footer p {
   .collection {
     padding: 28px 0 32px;
   }
+  .collection::before {
+    inset: auto auto 20px -96px;
+    width: 340px;
+    height: 240px;
+    opacity: 0.4;
+    mask-image: linear-gradient(90deg, #000, transparent 80%);
+  }
   .section-heading {
     align-items: flex-start;
     flex-direction: column;
@@ -1023,6 +1066,12 @@ footer p {
   }
   .library-intro {
     padding: 18px 18px;
+  }
+  .library-intro::before {
+    background-size: 360px auto;
+    background-position: -160px 55%;
+    mask-image: linear-gradient(90deg, #000, transparent 30%);
+    opacity: 0.08;
   }
   .library-intro h1 {
     font-size: 32px;
@@ -1158,16 +1207,16 @@ footer p {
     transform: translateY(-1px);
   }
   .collection-tile:hover {
-    border-color: rgba(86, 216, 245, 0.45);
-    background: #1b2536;
+    border-color: #c8bea873;
+    background-color: #1c2531;
     transform: translateY(-3px);
     box-shadow:
       0 14px 32px -8px rgba(0, 0, 0, 0.45),
-      0 0 20px rgba(86, 216, 245, 0.08);
+      0 0 20px #c8bea80a;
   }
   .collection-tile:hover .collection-icon {
     transform: scale(1.06);
-    background: rgba(86, 216, 245, 0.18);
+    background: #c8bea81f;
   }
   .collection-tile:hover .collection-link .icon {
     transform: translateX(-4px);

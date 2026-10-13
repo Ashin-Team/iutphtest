@@ -1,4 +1,19 @@
 import { test, expect } from "@playwright/test";
+
+test("archive artwork outage leaves reduced-motion navigation and search usable", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/instrument-fragments.svg", route => route.abort());
+  await page.goto("/");
+  await expect(page.locator(".hero h1")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".wave-scene")).toHaveAttribute("data-motion", "paused");
+  await page.locator(".collection-tile").click();
+  await expect(page).toHaveURL(/library\.html$/);
+  await page.getByRole("searchbox").fill("ميليكان");
+  await expect(page.locator(".resource")).toHaveCount(1);
+  await expect(page.locator(".resource h3")).toHaveText("آزمایش میلیکان");
+  await expect(page.getByRole("searchbox")).toBeFocused();
+});
+
 for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
   for (const name of ["index", "library"]) {
     test(`${name}: RTL and layout at ${width}px`, async ({
