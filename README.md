@@ -48,6 +48,41 @@ Tests cover:
 - `tests/backend.spec.js`: Environment config validation, WebDAV `207 Multi-Status` parsing, Persian/Arabic normalization, `فرانک.pdf` vs `فرانک هرتز.pdf` disambiguation, missing/ambiguous/invalid-MIME handling, `Depth: infinity` to `Depth: 1` fallback, caching, and API security.
 - `tests/download.spec.js`: Hidden-iframe browser download flow, error banner handling when upstream fails, and an optional live IUTBox smoke test when `IUTBOX_SHARE_URL` is set in the environment.
 
-## Production deployment
+## Production deployment & service management
 
-See [`docs/phase2-download-integration.md`](./docs/phase2-download-integration.md) and the templates in [`deploy/`](./deploy/) (`physics-library.service.example` and `nginx-physics-library.conf.example`) for full Ubuntu + systemd + Nginx + ArvanCloud deployment instructions.
+The deployed production service runs on Ubuntu 24.04 under systemd (`iutphtest.service`) at `127.0.0.1:3001`, behind an Nginx reverse proxy with HTTPS.
+
+### One-command operations (`./manage.sh`)
+
+Use the repository-root management script `./manage.sh` for all service operations without keeping terminal sessions open:
+
+```sh
+# Setup & validation (checks Node.js 22, installs dependencies, builds, verifies unit)
+./manage.sh setup
+
+# Service control (systemd)
+./manage.sh start     # Start iutphtest.service
+./manage.sh stop      # Stop iutphtest.service
+./manage.sh restart   # Restart iutphtest.service & run local health check
+./manage.sh status    # Check systemd status & local /api/health probe
+./manage.sh logs      # Tail recent journal logs (journalctl -u iutphtest.service -f)
+```
+
+### Operational reference:
+
+- **Service unit**: `iutphtest.service` (managed via `systemctl`)
+- **Default production location**: `/root/iutphtest`
+- **Build outputs**: `dist/` (client bundle) and `dist-server/` (server bundle)
+- **Runtime logs**: Viewable via `./manage.sh logs` or `journalctl -u iutphtest.service -n 50 -f`
+- **Reboot auto-start**: Verified by `systemctl is-enabled iutphtest.service` (enabled during `setup`)
+- **Upstream IUTBox handling**: If `/api/health` indicates `upstream_unreachable` or degraded state, the service process remains online and delivers cached resources; verify network connectivity or check configured `IUTBOX_SHARE_URL` in `.env`.
+- **Safe updates & rollback**:
+  To roll back an approved release safely without rewriting Git history:
+  ```sh
+  git checkout <previous-approved-sha>
+  ./manage.sh setup
+  ./manage.sh restart
+  ```
+
+See [`docs/phase2-download-integration.md`](./docs/phase2-download-integration.md) and [`deploy/`](./deploy/) (`iutphtest.service.example`, `physics-library.service.example`, `nginx-physics-library.conf.example`) for full infrastructure details.
+

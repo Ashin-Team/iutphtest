@@ -1,0 +1,25 @@
+[Unit]
+Description=IUT Physics Library Web & Download Resolver Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/root/iutphtest
+EnvironmentFile=-/root/iutphtest/.env
+ExecStart=/usr/bin/node /root/iutphtest/dist-server/server/index.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=iutphtest
+
+# Basic Process Sandboxing
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
