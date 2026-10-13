@@ -6,6 +6,8 @@ import "@fontsource/estedad/arabic-700.css";
 import "./style.css";
 import { filterResources, resources, type Resource } from "./catalog";
 import { collections } from "./collections";
+import { waveMarkup, startWave } from "./wave";
+import { reveal, cancelReveals, revealCollection } from "./motion";
 
 type ResourceRuntimeState = {
   available: boolean;
@@ -55,11 +57,17 @@ const collectionTiles = collections
   </a>`;
   })
   .join("");
-const home = `<main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy">${badge("کتابخانه آزمایشگاه فیزیک")}<h1>دنیای فیزیک،<br> <span>منظم‌تر از همیشه</span></h1><p>دستورکار و گزارشکارهای آزمایشگاه فیزیک،<br class="desktop-break"> در یک مجموعه، کنار هم.</p><div class="hero-actions"><a class="button primary" href="./library.html">مشاهده منابع و فایل‌ها ${icon("arrow")}</a><a class="button secondary" href="./library.html?category=report">گزارشکارها <span class="count">۹</span></a></div></div><div class="wave-panel"><img src="./wave.svg" alt="طرح نمادین تداخل موج‌های فیروزه‌ای و بنفش"><span class="wave-caption" dir="ltr">ψ · λ</span></div></div></section><section class="collection"><div class="container"><div class="section-heading"><div><span class="eyebrow">${icon("flask")} فهرست کتابخانه</span><h2>مجموعه‌های آموزشی</h2><p>دسترسی به مجموعه‌های منابع آزمایشگاه فیزیک</p></div><span class="total"><span class="dot"></span>${number(collections.length)} مجموعه</span></div><div class="collection-grid">${collectionTiles}</div></div></section></main>`;
+const home = `<main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy">${badge("کتابخانه آزمایشگاه فیزیک")}<h1>دنیای فیزیک،<br> <span>منظم‌تر از همیشه</span></h1><p>دستورکار و گزارشکارهای آزمایشگاه فیزیک،<br class="desktop-break"> در یک مجموعه، کنار هم.</p><div class="hero-actions"><a class="button primary" href="./library.html">مشاهده منابع و فایل‌ها ${icon("arrow")}</a><a class="button secondary" href="./library.html?category=report">گزارشکارها <span class="count">۹</span></a></div></div><div class="wave-panel">${waveMarkup}<span class="wave-caption" dir="ltr">ψ · λ</span></div></div></section><section class="collection"><div class="container"><div class="section-heading"><div><span class="eyebrow">${icon("flask")} فهرست کتابخانه</span><h2>مجموعه‌های آموزشی</h2><p>دسترسی به مجموعه‌های منابع آزمایشگاه فیزیک</p></div><span class="total"><span class="dot"></span>${number(collections.length)} مجموعه</span></div><div class="collection-grid">${collectionTiles}</div></div></section></main>`;
 const libraryPage = `<main id="main" class="container library"><nav class="breadcrumb" aria-label="مسیر صفحه"><a href="./index.html">خانه</a><span aria-hidden="true">‹</span><span>منابع</span><span aria-hidden="true">‹</span><span aria-current="page">آز جدید</span></nav><section class="library-intro">${badge("مجموعه آزمایشگاه · ۱۰ منبع")}<h1>آز جدید</h1><p>مجموعه دستورکارها و گزارشکارهای آزمایشگاه فیزیک</p></section><section class="controls" aria-label="جست‌وجو و دسته‌بندی"><div class="categories" role="group" aria-label="دسته منابع"><button data-category="all">همه <span>۱۰</span></button><button data-category="manual">دستورکار <span>۱</span></button><button data-category="report">گزارشکار <span>۹</span></button></div><div class="search">${icon("search")}<label class="sr-only" for="search">جست‌وجو در فایل‌ها</label><input type="search" id="search" placeholder="جست‌وجو در فایل‌ها..." autocomplete="off"></div></section><div id="download-feedback" class="download-feedback" role="status" aria-live="polite" hidden></div><div id="catalog"></div><p class="sr-only" id="results-status" role="status"></p></main>`;
 document.querySelector<HTMLDivElement>("#app")!.innerHTML =
   header + (library ? libraryPage : home) + footer;
 document.title = library ? "آز جدید | کتابخانه فیزیک" : "کتابخانه فیزیک";
+
+if (!library) {
+  const scene = document.querySelector<SVGSVGElement>(".wave-scene");
+  if (scene) startWave(scene);
+  revealCollection();
+}
 
 const resourceStates = new Map<string, ResourceRuntimeState>();
 let checkingResourceId: string | null = null;
@@ -107,7 +115,24 @@ if (library) {
   const search = document.querySelector<HTMLInputElement>("#search")!;
   const feedbackEl =
     document.querySelector<HTMLDivElement>("#download-feedback")!;
-  let isInitialCatalogMount = true;
+  const catalogEl = document.querySelector<HTMLElement>("#catalog")!;
+
+  // Availability and checking only patch buttons: mount animations and focus survive.
+  const updateDownloads = () => {
+    catalogEl.querySelectorAll<HTMLElement>(".resource").forEach(row => {
+      const resource = resources.find(r => r.id === row.dataset.id);
+      const button = row.querySelector<HTMLButtonElement>(".download");
+      if (!resource || !button) return;
+      const template = document.createElement("template");
+      template.innerHTML = download(resource);
+      const next = template.content.firstElementChild as HTMLButtonElement;
+      if (button.outerHTML === next.outerHTML) return;
+      // Retain the actual control; replacing it would discard keyboard focus.
+      for (const attr of Array.from(button.attributes)) button.removeAttribute(attr.name);
+      for (const attr of Array.from(next.attributes)) button.setAttribute(attr.name, attr.value);
+      button.innerHTML = next.innerHTML;
+    });
+  };
 
   const showFeedback = (message: string, tone: "info" | "error") => {
     feedbackEl.textContent = message;
@@ -125,12 +150,6 @@ if (library) {
       .forEach((b) =>
         b.setAttribute("aria-pressed", String(b.dataset.category === category)),
       );
-    const catalogEl = document.querySelector("#catalog")!;
-    if (isInitialCatalogMount) {
-      catalogEl.classList.add("initial-mount");
-    } else {
-      catalogEl.classList.remove("initial-mount");
-    }
     catalogEl.innerHTML =
       (manuals.length
         ? `<section class="resource-section"><div class="list-heading"><h2>دستورکار آزمایشگاه</h2><span>۱ منبع</span></div>${manuals.map((r) => `<article class="manual resource" data-id="${r.id}"><div class="manual-title"><span class="icon-tile">${icon("book")}</span><div><span class="resource-category">دستورکار</span><h3>${r.title}</h3></div></div>${download(r)}</article>`).join("")}</section>`
@@ -149,13 +168,6 @@ if (library) {
       updateCategory();
       search.focus();
     });
-
-    if (isInitialCatalogMount) {
-      isInitialCatalogMount = false;
-      setTimeout(() => {
-        catalogEl.classList.remove("initial-mount");
-      }, 700);
-    }
   };
 
   const handleDownloadClick = async (id: string) => {
@@ -163,12 +175,14 @@ if (library) {
     const resource = resources.find((r) => r.id === id);
     if (!resource) return;
 
+    const restoreFocus = document.activeElement instanceof HTMLButtonElement
+      && document.activeElement.dataset.downloadId === id;
     checkingResourceId = id;
     showFeedback(
       `در حال بررسی و آماده‌سازی دانلود «${resource.title}»...`,
       "info",
     );
-    render();
+    updateDownloads();
 
     try {
       const response = await fetch(
@@ -223,7 +237,11 @@ if (library) {
       );
     } finally {
       checkingResourceId = null;
-      render();
+      updateDownloads();
+      if (restoreFocus && document.activeElement === document.body) {
+        catalogEl.querySelector<HTMLButtonElement>(`[data-download-id="${id}"]:not(:disabled)`)
+          ?.focus({ preventScroll: true });
+      }
     }
   };
 
@@ -281,7 +299,7 @@ if (library) {
           });
         }
       }
-      render();
+      updateDownloads();
     } catch {
       // Keep default safe disabled state when backend is unreachable
     }
@@ -293,6 +311,7 @@ if (library) {
       ? url.searchParams.delete("category")
       : url.searchParams.set("category", category);
     history.replaceState(null, "", url);
+    cancelReveals();
     render();
   };
   document.querySelectorAll<HTMLButtonElement>("[data-category]").forEach((b) =>
@@ -301,7 +320,8 @@ if (library) {
       updateCategory();
     }),
   );
-  search.addEventListener("input", render);
+  search.addEventListener("input", () => { cancelReveals(); render(); });
   render();
+  catalogEl.querySelectorAll(".resource-section").forEach((section, i) => reveal(section, 160 + i * 90, 20));
   void loadAvailability();
 }

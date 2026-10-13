@@ -61,11 +61,10 @@ for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
         await expect(page.locator(".collection-breakdown")).toHaveText(
           "۱ دستورکار · ۹ گزارشکار",
         );
-        expect(
-          await page
-            .locator(".wave-panel img")
-            .evaluate((e) => e.naturalWidth > 0),
-        ).toBe(true);
+        await expect(page.locator('.wave-scene[role="img"]')).toBeVisible();
+        await expect(page.locator('.wave-scene')).toHaveAccessibleName(
+          'طرح نمادین تداخل موج‌های فیروزه‌ای و بنفش',
+        );
         if (width <= 700) {
           const headlineTop = await page
             .locator("h1")
