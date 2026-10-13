@@ -9,6 +9,13 @@
   --cyan: #56d8f5;
   --violet: #b3a9ff;
   --line: rgba(180, 206, 232, 0.1);
+  /* Motion tokens */
+  --ease-physics: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-soft: cubic-bezier(0.25, 1, 0.5, 1);
+  --dur-fast: 160ms;
+  --dur-normal: 240ms;
+  --dur-entrance: 520ms;
+  --stagger-step: 60ms;
   font-family: Vazirmatn, Tahoma, sans-serif;
   color: var(--text);
   background: var(--canvas);
@@ -42,9 +49,11 @@ a,
 button,
 input {
   transition:
-    background 0.18s,
-    border-color 0.18s,
-    color 0.18s;
+    background var(--dur-fast) var(--ease-physics),
+    border-color var(--dur-fast) var(--ease-physics),
+    color var(--dur-fast) var(--ease-physics),
+    box-shadow var(--dur-fast) var(--ease-physics),
+    transform var(--dur-fast) var(--ease-physics);
 }
 a:focus-visible,
 button:focus-visible,
@@ -115,6 +124,16 @@ footer nav a {
   color: var(--muted);
   border-radius: 9px;
   font-size: 14px;
+  transition:
+    background var(--dur-fast) var(--ease-physics),
+    color var(--dur-fast) var(--ease-physics),
+    transform var(--dur-fast) var(--ease-physics);
+}
+.header-inner nav a:hover {
+  transform: translateY(-1px);
+}
+.header-inner nav a:active {
+  transform: translateY(0);
 }
 .header-inner nav [aria-current],
 .header-inner nav a:hover {
@@ -132,6 +151,27 @@ footer nav a {
   font-size: 14px;
   min-height: 44px;
   color: var(--cyan);
+  transition:
+    background var(--dur-fast) var(--ease-physics),
+    border-color var(--dur-fast) var(--ease-physics),
+    color var(--dur-fast) var(--ease-physics),
+    box-shadow var(--dur-fast) var(--ease-physics),
+    transform var(--dur-fast) var(--ease-physics);
+}
+.archive-link:hover {
+  background: rgba(86, 216, 245, 0.08);
+  border-color: rgba(86, 216, 245, 0.45);
+  box-shadow: 0 4px 16px rgba(86, 216, 245, 0.12);
+  transform: translateY(-1px);
+}
+.archive-link:active {
+  transform: translateY(0);
+}
+.archive-link .icon {
+  transition: transform var(--dur-fast) var(--ease-physics);
+}
+.archive-link:hover .icon {
+  transform: translateX(-3px);
 }
 .hero {
   background:
@@ -146,6 +186,32 @@ footer nav a {
   gap: 64px;
   min-height: 470px;
 }
+@keyframes heroFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wavePanelBreathe {
+  0% {
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22), 0 0 25px rgba(86, 216, 245, 0.03);
+    border-color: var(--line);
+  }
+  50% {
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28), 0 0 45px rgba(179, 169, 255, 0.06);
+    border-color: rgba(180, 206, 232, 0.2);
+  }
+  100% {
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22), 0 0 25px rgba(86, 216, 245, 0.03);
+    border-color: var(--line);
+  }
+}
+
 .badge {
   display: inline-flex;
   gap: 8px;
@@ -156,12 +222,15 @@ footer nav a {
   padding: 5px 13px;
   color: #b0eeff;
   font-size: 13px;
+  animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
 }
 .hero h1 {
   font-size: clamp(32px, 3.4vw, 48px);
   font-weight: 700;
   line-height: 1.6;
   margin: 22px 0 12px;
+  animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
+  animation-delay: 60ms;
 }
 .hero h1 span {
   background: linear-gradient(90deg, #b8aaff, #56d8f5, #b0eeff);
@@ -171,11 +240,15 @@ footer nav a {
 .hero-copy p {
   font-size: 18px;
   line-height: 2;
+  animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
+  animation-delay: 120ms;
 }
 .hero-actions {
   display: flex;
   gap: 14px;
   margin-top: 32px;
+  animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
+  animation-delay: 180ms;
 }
 .button {
   display: inline-flex;
@@ -193,16 +266,35 @@ footer nav a {
 .primary {
   background: var(--cyan);
   color: #06212b;
+  transition:
+    background var(--dur-fast) var(--ease-physics),
+    box-shadow var(--dur-fast) var(--ease-physics),
+    transform var(--dur-fast) var(--ease-physics);
 }
 .primary:hover {
   background: #a0ebfc;
+  box-shadow: 0 6px 20px rgba(86, 216, 245, 0.28);
+  transform: translateY(-1px);
+}
+.primary:active {
+  transform: translateY(0);
 }
 .secondary {
   background: var(--raised);
   color: #c0eef8;
+  transition:
+    background var(--dur-fast) var(--ease-physics),
+    border-color var(--dur-fast) var(--ease-physics),
+    box-shadow var(--dur-fast) var(--ease-physics),
+    transform var(--dur-fast) var(--ease-physics);
 }
 .secondary:hover {
   background: #2a364b;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  transform: translateY(-1px);
+}
+.secondary:active {
+  transform: translateY(0);
 }
 .count {
   font-size: 13px;
@@ -218,6 +310,13 @@ footer nav a {
   width: 100%;
   justify-self: end;
   box-shadow: 0 20px 60px #00000018;
+  animation:
+    heroFadeInUp var(--dur-entrance) var(--ease-physics) both,
+    wavePanelBreathe 9s ease-in-out var(--dur-entrance) infinite;
+  animation-delay: 100ms, var(--dur-entrance);
+  transition:
+    border-color var(--dur-normal) var(--ease-physics),
+    box-shadow var(--dur-normal) var(--ease-physics);
 }
 .wave-panel img {
   width: 100%;
@@ -235,6 +334,9 @@ footer nav a {
   border-radius: 7px;
   font-family: serif;
   font-size: 18px;
+  transition:
+    background var(--dur-fast) var(--ease-physics),
+    color var(--dur-fast) var(--ease-physics);
 }
 .collection {
   background: var(--deep);
@@ -291,14 +393,21 @@ footer nav a {
   border-radius: 14px;
   background: var(--surface);
   transition:
-    background 0.18s,
-    border-color 0.18s,
-    transform 0.18s;
+    background var(--dur-normal) var(--ease-physics),
+    border-color var(--dur-normal) var(--ease-physics),
+    transform var(--dur-normal) var(--ease-physics),
+    box-shadow var(--dur-normal) var(--ease-physics);
 }
 .collection-tile:hover {
-  border-color: #56d8f550;
-  background: #1b2534;
-  transform: translateY(-2px);
+  border-color: rgba(86, 216, 245, 0.45);
+  background: #1b2536;
+  transform: translateY(-3px);
+  box-shadow:
+    0 14px 32px -8px rgba(0, 0, 0, 0.45),
+    0 0 20px rgba(86, 216, 245, 0.08);
+}
+.collection-tile:active {
+  transform: translateY(-1px);
 }
 .collection-tile:focus-visible {
   outline: 2px solid var(--cyan);
@@ -320,6 +429,13 @@ footer nav a {
   border-radius: 11px;
   color: var(--cyan);
   background: #56d8f512;
+  transition:
+    transform var(--dur-normal) var(--ease-physics),
+    background var(--dur-normal) var(--ease-physics);
+}
+.collection-tile:hover .collection-icon {
+  transform: scale(1.06);
+  background: rgba(86, 216, 245, 0.18);
 }
 .collection-icon .icon {
   width: 22px;
@@ -350,10 +466,15 @@ footer nav a {
   min-height: 44px;
   color: #b0eeff;
   font-size: 14px;
+  transition: color var(--dur-fast) var(--ease-physics);
 }
 .collection-link .icon {
   width: 18px;
   height: 18px;
+  transition: transform var(--dur-fast) var(--ease-physics);
+}
+.collection-tile:hover .collection-link .icon {
+  transform: translateX(-4px);
 }
 .icon-tile {
   display: flex;
@@ -428,6 +549,7 @@ footer p {
   color: var(--muted);
   font-size: 14px;
   margin-bottom: 18px;
+  animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
 }
 .breadcrumb [aria-current] {
   color: #b0eeff;
@@ -437,6 +559,8 @@ footer p {
   background: linear-gradient(120deg, #121a29, #141a26);
   border: 1px solid #ffffff03;
   border-radius: 15px;
+  animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
+  animation-delay: 60ms;
 }
 .library-intro h1 {
   font-size: 36px;
@@ -455,6 +579,8 @@ footer p {
   background: var(--deep);
   border-radius: 12px;
   margin-top: 22px;
+  animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
+  animation-delay: 120ms;
 }
 .categories {
   display: flex;
@@ -472,6 +598,16 @@ footer p {
   gap: 10px;
   font-size: 14px;
   white-space: nowrap;
+  transition:
+    background var(--dur-fast) var(--ease-physics),
+    border-color var(--dur-fast) var(--ease-physics),
+    color var(--dur-fast) var(--ease-physics),
+    box-shadow var(--dur-fast) var(--ease-physics),
+    transform var(--dur-fast) var(--ease-physics);
+}
+.categories button:hover:not([aria-pressed="true"]) {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
 }
 .categories button span {
   background: #ffffff08;
@@ -479,11 +615,13 @@ footer p {
   min-width: 24px;
   padding: 0 5px;
   font-size: 13px;
+  transition: background var(--dur-fast) var(--ease-physics);
 }
 .categories [aria-pressed="true"] {
   color: #b0eeff;
   background: var(--raised);
   border-color: #56d8f526;
+  box-shadow: 0 2px 10px rgba(86, 216, 245, 0.12);
 }
 .search {
   display: flex;
@@ -494,9 +632,23 @@ footer p {
   background: #1d2534;
   padding: 0 16px;
   border-radius: 8px;
+  border: 1px solid transparent;
+  transition:
+    border-color var(--dur-normal) var(--ease-physics),
+    box-shadow var(--dur-normal) var(--ease-physics),
+    background var(--dur-normal) var(--ease-physics);
+}
+.search:focus-within {
+  border-color: rgba(86, 216, 245, 0.35);
+  box-shadow: 0 0 0 3px rgba(86, 216, 245, 0.12);
+  background: #20293b;
 }
 .search .icon {
   color: var(--muted);
+  transition: color var(--dur-fast) var(--ease-physics);
+}
+.search:focus-within .icon {
+  color: var(--cyan);
 }
 .search input {
   width: 100%;
@@ -506,6 +658,7 @@ footer p {
   color: var(--text);
   min-height: 48px;
   font-size: 15px;
+  outline: none;
 }
 .search input::placeholder {
   color: var(--muted);
@@ -524,6 +677,7 @@ footer p {
   font-size: 20px;
   border-inline-start: 4px solid var(--cyan);
   padding-inline-start: 10px;
+  transition: border-color var(--dur-normal) var(--ease-physics);
 }
 .reports .list-heading h2 {
   border-color: var(--violet);
@@ -542,6 +696,19 @@ footer p {
   padding: 23px;
   border: 1px solid var(--line);
   border-radius: 12px;
+  transition:
+    background var(--dur-normal) var(--ease-physics),
+    border-color var(--dur-normal) var(--ease-physics),
+    transform var(--dur-normal) var(--ease-physics),
+    box-shadow var(--dur-normal) var(--ease-physics);
+}
+.manual:hover {
+  background: #1a2233;
+  border-color: rgba(86, 216, 245, 0.35);
+  transform: translateY(-2px);
+  box-shadow:
+    0 10px 28px -6px rgba(0, 0, 0, 0.4),
+    0 0 16px rgba(86, 216, 245, 0.06);
 }
 .manual-title {
   display: flex;
@@ -563,20 +730,62 @@ footer p {
   background: var(--raised);
   color: #b0eeff;
   border-color: #56d8f530;
+  transition:
+    background var(--dur-fast) var(--ease-physics),
+    border-color var(--dur-fast) var(--ease-physics),
+    color var(--dur-fast) var(--ease-physics),
+    box-shadow var(--dur-fast) var(--ease-physics),
+    transform var(--dur-fast) var(--ease-physics);
 }
-.download:hover {
+.download:not(:disabled):hover {
   background: #2a364b;
   border-color: #56d8f560;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(86, 216, 245, 0.16);
+}
+.download:not(:disabled):active {
+  transform: translateY(0);
 }
 .download:disabled {
   background: #242d3b;
   color: #aab8c7;
   border-color: #ffffff0c;
   cursor: not-allowed;
+  transform: none !important;
 }
 .download:disabled:hover {
   background: #242d3b;
   border-color: #ffffff0c;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+@keyframes downloadPulse {
+  0%, 100% {
+    opacity: 0.6;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+.download-spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: downloadPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes feedbackSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 .download-feedback {
   margin-top: 16px;
@@ -586,6 +795,12 @@ footer p {
   background: #141d2b;
   color: #b0eeff;
   font-size: 14px;
+  transition:
+    background var(--dur-fast) var(--ease-physics),
+    border-color var(--dur-fast) var(--ease-physics);
+}
+.download-feedback:not([hidden]) {
+  animation: feedbackSlideIn var(--dur-normal) var(--ease-physics) both;
 }
 .download-feedback[data-tone="error"] {
   border-color: #ff7b8b45;
@@ -617,12 +832,13 @@ footer p {
   min-height: 70px;
   border-top: 1px solid #ffffff05;
   background: #111725;
+  transition: background var(--dur-fast) var(--ease-physics);
 }
 .report-row:nth-child(odd) {
   background: var(--deep);
 }
 .report-row:hover {
-  background: #1a2536;
+  background: #1a2538;
 }
 .report-row h3 {
   display: flex;
@@ -635,6 +851,7 @@ footer p {
 .report-row h3 .icon {
   color: var(--violet);
   width: 18px;
+  transition: transform var(--dur-fast) var(--ease-physics);
 }
 .row-number {
   font-size: 13px;
@@ -653,6 +870,31 @@ footer p {
   border-radius: 5px;
   padding: 2px 8px;
   line-height: 1.8;
+  transition: background var(--dur-fast) var(--ease-physics);
+}
+.report-row:hover .filename bdi {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Stagger entrance on initial mount only */
+#catalog.initial-mount .manual {
+  animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
+  animation-delay: 160ms;
+}
+#catalog.initial-mount .reports {
+  animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
+  animation-delay: 200ms;
+}
+
+@keyframes emptyReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 .empty {
   text-align: center;
@@ -660,6 +902,7 @@ footer p {
   border-radius: 12px;
   padding: 48px 20px;
   margin-top: 30px;
+  animation: emptyReveal var(--dur-normal) var(--ease-physics) both;
 }
 .empty .icon-tile {
   margin: auto;
@@ -688,6 +931,7 @@ footer p {
   background: var(--cyan);
   color: var(--deep);
   z-index: 10;
+  transition: top var(--dur-fast) var(--ease-physics);
 }
 .skip:focus {
   top: 10px;
@@ -961,8 +1205,27 @@ footer p {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .hero-copy > *,
+  .wave-panel,
+  .breadcrumb,
+  .library-intro,
+  .controls,
+  #catalog .manual,
+  #catalog .reports,
+  .empty,
+  .download-feedback,
+  .collection-tile,
+  .download-spinner {
     animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
   }
 }

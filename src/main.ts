@@ -66,7 +66,7 @@ let checkingResourceId: string | null = null;
 
 const download = (r: Resource) => {
   if (checkingResourceId === r.id) {
-    return `<button class="button download" type="button" data-download-id="${r.id}" disabled aria-busy="true" title="در حال بررسی فایل..." aria-label="در حال آماده‌سازی دانلود ${r.title}">${icon("download")}<span>بررسی...</span></button>`;
+    return `<button class="button download checking" type="button" data-download-id="${r.id}" disabled aria-busy="true" title="در حال بررسی فایل..." aria-label="در حال آماده‌سازی دانلود ${r.title}"><span class="download-spinner">${icon("download")}</span><span>بررسی...</span></button>`;
   }
   const state = resourceStates.get(r.id);
   if (state?.available) {
@@ -107,6 +107,7 @@ if (library) {
   const search = document.querySelector<HTMLInputElement>("#search")!;
   const feedbackEl =
     document.querySelector<HTMLDivElement>("#download-feedback")!;
+  let isInitialCatalogMount = true;
 
   const showFeedback = (message: string, tone: "info" | "error") => {
     feedbackEl.textContent = message;
@@ -124,7 +125,13 @@ if (library) {
       .forEach((b) =>
         b.setAttribute("aria-pressed", String(b.dataset.category === category)),
       );
-    document.querySelector("#catalog")!.innerHTML =
+    const catalogEl = document.querySelector("#catalog")!;
+    if (isInitialCatalogMount) {
+      catalogEl.classList.add("initial-mount");
+    } else {
+      catalogEl.classList.remove("initial-mount");
+    }
+    catalogEl.innerHTML =
       (manuals.length
         ? `<section class="resource-section"><div class="list-heading"><h2>دستورکار آزمایشگاه</h2><span>۱ منبع</span></div>${manuals.map((r) => `<article class="manual resource" data-id="${r.id}"><div class="manual-title"><span class="icon-tile">${icon("book")}</span><div><span class="resource-category">دستورکار</span><h3>${r.title}</h3></div></div>${download(r)}</article>`).join("")}</section>`
         : "") +
@@ -142,6 +149,13 @@ if (library) {
       updateCategory();
       search.focus();
     });
+
+    if (isInitialCatalogMount) {
+      isInitialCatalogMount = false;
+      setTimeout(() => {
+        catalogEl.classList.remove("initial-mount");
+      }, 700);
+    }
   };
 
   const handleDownloadClick = async (id: string) => {
