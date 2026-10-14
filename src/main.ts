@@ -68,6 +68,14 @@ const experimentSymbols = `<svg class="experiment-symbols" width="0" height="0" 
   <symbol id="exp-report-8" viewBox="0 0 64 64"><ellipse cx="22" cy="32" rx="10" ry="23"/><ellipse cx="42" cy="32" rx="10" ry="23"/><circle cx="32" cy="32" r="14" stroke-dasharray="3 3"/><path d="M29 20c-7 4-8 12-4 18 4 7 13 8 18 1m-4 0h4v-4"/></symbol>
   <symbol id="exp-report-9" viewBox="0 0 64 64"><path d="M10 16v32m44-32v32M16 16v32M22 16v32M31 16v32M39 16v32M46 16v32" stroke-opacity=".42"/><path d="M19 13v38M27 13v38M34 13v38M43 13v38" stroke-width="2.4"/></symbol>
 </svg>`;
+// A scientific vignette exists for the current curated reports. Future catalog
+// entries fall back to a neutral document glyph until verified art is supplied.
+const resourceThumbnail = (resource: Resource): string => {
+  const hasIllustration = /^report-[1-9]$/.test(resource.id);
+  return `<span class="report-thumb" aria-hidden="true">${hasIllustration
+    ? `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#exp-${resource.id}"></use></svg>`
+    : icon("document")}</span>`;
+};
 const home = `<main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy">
   ${badge("آرشیو دانشجویی · آزمایشگاه فیزیک")}
   <h1>کتابخانهٔ منابع <span>فیزیک</span></h1>
@@ -177,7 +185,7 @@ if (library) {
         ? `<section class="resource-section"><div class="list-heading"><h2>دستورکار آزمایشگاه</h2><span>${number(manuals.length)} منبع</span></div>${manuals.map((r) => `<article class="manual resource" data-id="${r.id}"><div class="manual-title"><span class="icon-tile">${icon("book")}</span><div><span class="resource-category">دستورکار</span><h3>${r.title}</h3></div></div>${download(r)}</article>`).join("")}</section>`
         : "") +
       (reports.length
-        ? `<section class="resource-section reports"><div class="list-heading"><h2>گزارشکارهای آزمایشگاه</h2><span>${number(reports.length)} گزارشکار</span></div><div class="report-list"><div class="table-heading"><span>ردیف</span><span aria-hidden="true"></span><span>عنوان آزمایش</span><span>نام اصلی فایل</span><span>دانلود</span></div>${reports.map((r) => `<article class="report-row resource" data-id="${r.id}"><span class="row-number">${number(resources.indexOf(r)).padStart(2, "۰")}</span><span class="report-thumb" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#exp-${r.id}"></use></svg></span><h3>${r.title}</h3><div class="filename"><bdi dir="ltr">${r.filename}</bdi></div>${download(r)}</article>`).join("")}</div></section>`
+        ? `<section class="resource-section reports"><div class="list-heading"><h2>گزارشکارهای آزمایشگاه</h2><span>${number(reports.length)} گزارشکار</span></div><div class="report-list"><div class="table-heading"><span>ردیف</span><span aria-hidden="true"></span><span>عنوان آزمایش</span><span>نام اصلی فایل</span><span>دانلود</span></div>${reports.map((r) => `<article class="report-row resource" data-id="${r.id}"><span class="row-number">${number(resources.indexOf(r)).padStart(2, "۰")}</span>${resourceThumbnail(r)}<h3>${r.title}</h3><div class="filename"><bdi dir="ltr">${r.filename}</bdi></div>${download(r)}</article>`).join("")}</div></section>`
         : "") +
       (!matches.length
         ? `<section class="empty"><span class="icon-tile">${icon("search")}</span><h2>فایلی با این نام یافت نشد</h2><p>کلیدواژه یا دسته‌بندی را تغییر دهید.</p><button class="button secondary" id="reset">پاک کردن جست‌وجو</button></section>`
