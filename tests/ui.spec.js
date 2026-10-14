@@ -234,3 +234,28 @@ test("navigation, filters, Persian search, empty state and safe downloads", asyn
   await page.reload();
   await expect(page.locator(".resource")).toHaveCount(10);
 });
+
+test("premium archive uses light inline experiment vignettes without affecting resources", async ({page}) => {
+  await page.goto("/library.html");
+  await expect(page.locator(".resource")).toHaveCount(10);
+  await expect(page.locator(".report-thumb")).toHaveCount(9);
+  await expect(page.locator(".report-thumb use")).toHaveCount(9);
+  await expect(page.locator("img")).toHaveCount(0);
+  await page.locator("[data-category=manual]").click();
+  await expect(page.locator(".report-thumb")).toHaveCount(0);
+  await page.locator("[data-category=report]").click();
+  await expect(page.locator(".report-thumb")).toHaveCount(9);
+  await page.getByRole("searchbox").fill("ميليكان");
+  await expect(page.locator(".report-thumb")).toHaveCount(1);
+});
+
+test("homepage remains an animated single-scene hero with compact collection navigation", async ({page}) => {
+  await page.setViewportSize({width: 375, height: 844});
+  await page.goto("/");
+  await expect(page.locator(".wave-scene")).toHaveCount(1);
+  await expect(page.locator(".collection-tile")).toHaveCount(1);
+  const waveHeight = await page.locator(".wave-panel").evaluate(e => e.getBoundingClientRect().height);
+  expect(waveHeight).toBeLessThanOrEqual(160);
+  const columns = await page.locator(".collection-grid").evaluate(e => getComputedStyle(e).gridTemplateColumns.trim().split(/\\s+/).length);
+  expect(columns).toBe(2);
+});
