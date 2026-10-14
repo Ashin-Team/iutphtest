@@ -195,7 +195,7 @@ test('keyboard skip link, focus and mobile touch scrolling', async ({ browser, p
   const mobile = await context.newPage();
   await mobile.goto('http://127.0.0.1:5173/');
   await expect(mobile.locator('.wave-scene')).toHaveAttribute('data-motion', 'running');
-  await expect(mobile.locator('.header-inner nav [aria-current]')).toHaveCSS('color', 'rgb(86, 216, 245)');
+  await expect(mobile.locator('.header-inner nav [aria-current]')).toHaveCSS('color', 'rgb(118, 220, 238)');
   await mobile.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   expect(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await mobile.locator('.collection-tile').tap();

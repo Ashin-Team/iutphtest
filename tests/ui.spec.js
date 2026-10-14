@@ -126,7 +126,7 @@ for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
   }
 }
 
-test("collection directory scales from one to four RTL columns", async ({
+test("collection directory scales from two to four RTL columns", async ({
   page,
 }) => {
   for (const [width, expectedColumns] of [
