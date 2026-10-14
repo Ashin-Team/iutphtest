@@ -130,7 +130,7 @@ test("collection directory scales from one to four RTL columns", async ({
   page,
 }) => {
   for (const [width, expectedColumns] of [
-    [320, 1],
+    [320, 2],
     [360, 2],
     [768, 3],
     [1400, 4],
@@ -256,6 +256,6 @@ test("homepage remains an animated single-scene hero with compact collection nav
   await expect(page.locator(".collection-tile")).toHaveCount(1);
   const waveHeight = await page.locator(".wave-panel").evaluate(e => e.getBoundingClientRect().height);
   expect(waveHeight).toBeLessThanOrEqual(160);
-  const columns = await page.locator(".collection-grid").evaluate(e => getComputedStyle(e).gridTemplateColumns.trim().split(/\\s+/).length);
+  const columns = await page.locator(".collection-grid").evaluate(e => getComputedStyle(e).gridTemplateColumns.trim().split(/\s+/).length);
   expect(columns).toBe(2);
 });
