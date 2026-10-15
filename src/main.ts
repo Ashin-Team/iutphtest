@@ -6,7 +6,7 @@ import "@fontsource/estedad/arabic-700.css";
 import "./style.css";
 import { filterResources, resources, type Resource } from "./catalog";
 import { collections } from "./collections";
-import { waveMarkup, startWave } from "./wave";
+import { heroFallbackMarkup } from "./hero/fallback";
 import { reveal, cancelReveals, revealCollection } from "./motion";
 
 type ResourceRuntimeState = {
@@ -57,15 +57,20 @@ const collectionTiles = collections
   </a>`;
   })
   .join("");
-const home = `<main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy">${badge("کتابخانه آزمایشگاه فیزیک")}<h1>دنیای فیزیک،<br> <span>منظم‌تر از همیشه</span></h1><p>دستورکار و گزارشکارهای آزمایشگاه فیزیک،<br class="desktop-break"> در یک مجموعه، کنار هم.</p><div class="hero-actions"><a class="button primary" href="./library.html">مشاهده منابع و فایل‌ها ${icon("arrow")}</a><a class="button secondary" href="./library.html?category=report">گزارشکارها <span class="count">۹</span></a></div></div><div class="wave-panel">${waveMarkup}<span class="wave-caption" dir="ltr">ψ · λ</span></div></div></section><section class="collection"><div class="container"><div class="section-heading"><div><span class="eyebrow">${icon("flask")} فهرست کتابخانه</span><h2>مجموعه‌های آموزشی</h2><p>دسترسی به مجموعه‌های منابع آزمایشگاه فیزیک</p></div><span class="total"><span class="dot"></span>${number(collections.length)} مجموعه</span></div><div class="collection-grid">${collectionTiles}</div></div></section></main>`;
+const home = `<main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy">${badge("کتابخانه آزمایشگاه فیزیک")}<h1>دنیای فیزیک،<br> <span>منظم‌تر از همیشه</span></h1><p>دستورکار و گزارشکارهای آزمایشگاه فیزیک،<br class="desktop-break"> در یک مجموعه، کنار هم.</p><div class="hero-actions"><a class="button primary" href="./library.html">مشاهده منابع و فایل‌ها ${icon("arrow")}</a><a class="button secondary" href="./library.html?category=report">گزارشکارها <span class="count">۹</span></a></div></div><div class="hero-visual wave-panel" role="region" aria-label="مجسمه سینتیک فیزیک">${heroFallbackMarkup}</div></div></section><section class="collection"><div class="container"><div class="section-heading"><div><span class="eyebrow">${icon("flask")} فهرست کتابخانه</span><h2>مجموعه‌های آموزشی</h2><p>دسترسی به مجموعه‌های منابع آزمایشگاه فیزیک</p></div><span class="total"><span class="dot"></span>${number(collections.length)} مجموعه</span></div><div class="collection-grid">${collectionTiles}</div></div></section></main>`;
 const libraryPage = `<main id="main" class="container library"><nav class="breadcrumb" aria-label="مسیر صفحه"><a href="./index.html">خانه</a><span aria-hidden="true">‹</span><span>منابع</span><span aria-hidden="true">‹</span><span aria-current="page">آز جدید</span></nav><section class="library-intro">${badge("مجموعه آزمایشگاه · ۱۰ منبع")}<h1>آز جدید</h1><p>مجموعه دستورکارها و گزارشکارهای آزمایشگاه فیزیک</p></section><section class="controls" aria-label="جست‌وجو و دسته‌بندی"><div class="categories" role="group" aria-label="دسته منابع"><button data-category="all">همه <span>۱۰</span></button><button data-category="manual">دستورکار <span>۱</span></button><button data-category="report">گزارشکار <span>۹</span></button></div><div class="search">${icon("search")}<label class="sr-only" for="search">جست‌وجو در فایل‌ها</label><input type="search" id="search" placeholder="جست‌وجو در فایل‌ها..." autocomplete="off"></div></section><div id="download-feedback" class="download-feedback" role="status" aria-live="polite" hidden></div><div id="catalog"></div><p class="sr-only" id="results-status" role="status"></p></main>`;
 document.querySelector<HTMLDivElement>("#app")!.innerHTML =
   header + (library ? libraryPage : home) + footer;
 document.title = library ? "آز جدید | کتابخانه فیزیک" : "کتابخانه فیزیک";
 
 if (!library) {
-  const scene = document.querySelector<SVGSVGElement>(".wave-scene");
-  if (scene) startWave(scene);
+  import("./hero/index")
+    .then(({ initKineticHero }) => {
+      initKineticHero(".hero-visual");
+    })
+    .catch((err) => {
+      console.error("Failed to load kinetic hero:", err);
+    });
   revealCollection();
 }
 
