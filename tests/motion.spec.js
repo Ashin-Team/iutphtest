@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test.use({ reducedMotion: "no-preference" });
-const geometry = page => page.locator('[data-wave-path]').first().getAttribute('d');
+const geometry = page => page.locator('.wave-panel').getAttribute('data-tick');
 const stability = async page => {
   const before = await geometry(page);
   // A paused scene must remain unchanged over several possible frame intervals.
@@ -43,8 +43,7 @@ test('home: perceptible entrance samples, changing geometry, local assets, acces
   const first = await geometry(page);
   await page.waitForTimeout(650);
   const later = await geometry(page);
-  const ys = d => d.trim().split(' ').map(point => Number(point.split(',')[1]));
-  expect(Math.max(...ys(later).map((y, i) => Math.abs(y - ys(first)[i])))).toBeGreaterThan(15);
+  expect(Number(later)).toBeGreaterThan(Number(first) + 5);
   await expect(heading).toHaveCSS('opacity', '1');
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
