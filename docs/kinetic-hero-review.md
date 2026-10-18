@@ -1,86 +1,36 @@
-# Kinetic Physics Hero — Architecture & Art Direction Review
+# Kinetic Physics Hero
 
-## 1. Executive Summary
-This document reviews the implementation of the **Signature Kinetic Hero** for the IUT Physics Library (`iutphtest`) homepage on branch `feat/kinetic-physics-hero`. The legacy SVG sine-wave animation has been replaced by a living, three-dimensional kinetic field sculpture operating under physically plausible magnetic dipole equations via GPU instancing (`THREE.InstancedMesh`), while strictly preserving global colors, Persian RTL typography, accessibility contracts, and backend/library isolation.
+## Result
 
----
+The homepage scene is now a transparent, unframed stage integrated with the dark hero background. Its 240 desktop and 144 mobile tapered fins follow deterministic dipole field loops. Persian copy, the two resource links, and accessible pause and polarity buttons stay in the foreground. On phones the scene becomes a full-width, short section below the actions instead of a framed thumbnail. The library page does not load the Three.js engine.
 
-## 2. Art Direction & Visual Grammar: “Quiet Precision”
+The first browser render showed that the original ellipsoid distribution still read as a burst of spikes. I replaced that point cloud with fins sampled along nested dipole loops and lowered the desktop instance count from 360 to 240 after measuring SwiftShader rendering cost. The loops remain distinct in the final desktop and mobile captures.
 
-### Conceptual Model
-- **Physical Inspiration**: A 3D magnetic dipole field with moment vector $\vec{m}$ and observation vector $\vec{r}$:
-  $$\vec{B}(\vec{r}) = \frac{\mu_0}{4\pi} \left[ \frac{3\vec{r}(\vec{m} \cdot \vec{r})}{(r^2 + \epsilon^2)^{5/2}} - \frac{\vec{m}}{(r^2 + \epsilon^2)^{3/2}} \right]$$
-  Near-center softening $\epsilon = 0.8$ ensures non-divergent velocities.
-- **Form & Silhouette**: Hundreds of precision-faceted aerodynamic fins arranged across 3 nested elliptical volumetric shells with a discernible central void ($\emptyset$) and deliberate lateral asymmetry.
-- **Palette Integrity**: Preserves existing site tokens (`--canvas: #0e131e`, `--deep: #080d18`, `--surface: #171e2c`, `--raised: #222b3b`). The sculpture materials use cool metallic slate (`#4a5d78`), deep steel (`#354458`), with restrained `--cyan` (`#56d8f5`) highlights on ~7% of focal instances catching directional rim lighting, and subtle lavender accents (`#9d8ff5`) on ~3%. No neon glow, laser beams, or cartoon formulas.
+## Behavior and resilience
 
----
+- Polarity changes rotate the dipole vector through a smooth quaternion arc, including the 180-degree case. A midpoint and repeated reversal check confirms finite, unit-length vectors and both final polarities.
+- The static SVG remains visible until WebGL renders its first frame. Failed module loads, renderer errors, and lost contexts leave the static artwork in place.
+- Canvas input is decorative and excluded from keyboard focus. Pointer motion is tracked on the hero, ignores text and controls, and maps through the scene camera. Real Persian-labeled buttons control pause and polarity.
+- Reduced motion switches to a fully composed static render and stops RAF callbacks. Hidden and offscreen states also stop the loop. Resize, intersection, media preference, page lifecycle, and direct hero removal listeners are released during disposal. Context restoration reuses the scene and renderer resources rather than adding another mesh or listener set.
+- No server, IUTBox, resource catalog, download, or deployment files were changed.
 
-## 3. Four Coordinated Layers of Motion
+## Verification
 
-1. **Initial Reveal (~1,250ms)**: Smooth cubic ease-out expansion from a compact nucleus to the stable field configuration without erratic fly-ins.
-2. **Ambient Life**: Subtle harmonic field oscillation $\vec{B}_{\text{ambient}}(t, \vec{r})$ with rotational damping, avoiding simple continuous spinning or repetitive sine waves.
-3. **Pointer Interaction**: Virtual magnetic pole perturbation tracking mouse coordinates in 3D space, creating smooth localized deflection with spring-damper return ($\zeta \approx 0.88$). Touch-safe on mobile devices.
-4. **Secondary Interaction / Dipole Reversal**: Discrete scene click or keyboard focus trigger (Enter/Space) inverts $\vec{m} \to -\vec{m}$, morphing the sculpture into a reconfigured magnetic field state over ~1,000ms.
+On the final full Playwright run, **41 tests passed and one optional live IUTBox test was skipped** because no share URL was configured. The suite covered RTL/responsive layouts, existing library behavior, the dipole reversal, keyboard controls, WebGL failure, context loss and restoration, and library isolation. The production build and `node scripts/verify-bundles.mjs` passed.
 
----
+Bundle audit results: initial JavaScript is 6.75 KiB gzip; the dynamically loaded hero chunk is 131.47 KiB gzip, below its 170 KiB limit. The audit found no Three.js references in the library HTML or initial JavaScript. Browser requests on `/library.html` also contained no engine or Three.js request.
 
-## 4. Prototypes Evaluation & Rubric
+Runtime sampling used headless Chromium on Node 24 in the cloud Linux container. Chromium reported the SwiftShader software renderer. At 1440×900, the five-second active window recorded 287 RAF callbacks (about 57 per second), with 0.5 ms callback p95; the reduced-motion window recorded zero callbacks. At 390×844, the active window recorded 301 callbacks (about 60 per second), with 0.3 ms p95; reduced motion again recorded zero. These are headless callback samples, not measurements from a physical desktop or phone and not a guarantee of display FPS.
 
-Before final assembly, three spatial field arrangements were prototyped:
-- **Variant A — Dipole Halo**: Open elliptical volumetric shell aligning with magnetic field lines with a central negative void.
-- **Variant B — Magnetic Fan**: Layered three-dimensional fan arrays expanding along field directions.
-- **Variant C — Field Lattice**: Freeform non-flat lattice with volumetric twist.
+## Visual evidence
 
-### 1–5 Rubric Evaluation:
-| Criterion | Variant A (Dipole Halo) | Variant B (Magnetic Fan) | Variant C (Field Lattice) |
-|---|:---:|:---:|:---:|
-| Silhouette & Balance | **4.9 / 5** | 4.1 / 5 | 3.8 / 5 |
-| Depth & Volume | **4.8 / 5** | 4.3 / 5 | 4.2 / 5 |
-| Material & Contours | **4.7 / 5** | 4.2 / 5 | 3.9 / 5 |
-| Motion Character | **4.9 / 5** | 4.0 / 5 | 3.7 / 5 |
-| Brand & Quiet Precision | **5.0 / 5** | 4.2 / 5 | 3.6 / 5 |
-| Legibility & Copy Spacing | **4.9 / 5** | 4.4 / 5 | 4.0 / 5 |
-| Mobile Adaptability | **4.8 / 5** | 4.1 / 5 | 3.9 / 5 |
-| Performance (Draw calls/FPS) | **5.0 / 5** (1 draw call) | 4.6 / 5 | 4.5 / 5 |
-| **Total Score** | **39.0 / 40 (Winner)** | 33.9 / 40 | 31.6 / 40 |
+Screenshots and performance JSON are saved under `.local/kinetic-hero-v2-evidence/final/`, which is ignored by Git. Captures include 320, 360, 375, 390, and 430px phones; 700, 768, and 1024px tablet transitions; and 1280, 1440, and 1920px desktops, plus the initial reveal, settled scene, pointer interaction, polarity change, reduced-motion mode, and static fallback. `kinetic-hero-desktop.webm` records the desktop interaction sequence and is 15.24 seconds long.
 
-**Winner**: Variant A (Dipole Halo) was chosen and refined through multiple polishing passes (tapered 5-sided fin beveling, ACESFilmic tone mapping, and clamped DPR).
+To regenerate from the repository root with the dev server running:
 
----
+```sh
+CHROMIUM_PATH=/usr/bin/chromium node scripts/capture-kinetic-hero.mjs http://127.0.0.1:5173 .local/kinetic-hero-v2-evidence/final
+CHROMIUM_PATH=/usr/bin/chromium node scripts/profile-motion.mjs http://127.0.0.1:5173 .local/kinetic-hero-v2-evidence/final/performance/desktop 1440
+```
 
-## 5. Performance & Bundle Budgets
-
-| Metric | Target | Baseline | Feature (`feat/kinetic-physics-hero`) | Status |
-|---|---|---|---|:---:|
-| **Library JS Gzip** | No increase | 6.95 KiB | 6.96 KiB (+10 bytes, 0 Three.js) | **PASS** |
-| **Homepage Hero Chunk Gzip** | $\le 170$ KiB | 0 KiB | **134.12 KiB** | **PASS (-35.9 KiB under budget)** |
-| **Desktop FPS (1440x900)** | 50–60 FPS | 60 FPS (SVG) | 60 FPS (1 draw call, 720 instances) | **PASS** |
-| **Mobile FPS (390x844)** | 24–30 FPS | 60 FPS | ~30 FPS (220 instances, clamped DPR) | **PASS** |
-| **Draw Calls** | $\le 3$ | N/A | **1 draw call** (`THREE.InstancedMesh`) | **PASS** |
-| **Offscreen/Hidden Loop** | 0 RAF | 0 RAF | **0 RAF** (`IntersectionObserver`, `visibilitychange`) | **PASS** |
-
----
-
-## 6. Accessibility & Progressive Enhancement
-
-- **Screen Readers**: The container provides a semantic `role="img"` with descriptive Persian text. The Three.js canvas is `aria-hidden="true"`.
-- **Manual Pause/Resume**: Dedicated, keyboard-operable 44×44px button with dynamic `aria-label` ("توقف حرکت مجسمه سینتیک" / "ادامه حرکت مجسمه سینتیک") and `aria-pressed`.
-- **Prefers Reduced Motion**: Automatically defaults to paused state, respecting live OS preference changes without background GPU loops.
-- **Static Fallback**: Embedded SVG silhouette renders immediately before JavaScript/Three.js initializes or if WebGL context is lost.
-
----
-
-## 7. Evidence & Verification Artifacts
-
-Visual evidence and recordings stored in `.local/kinetic-hero-evidence/`:
-- `hero-desktop-1440.png` — Desktop 1440×900 full layout view
-- `hero-desktop-1920.png` — Desktop 1920×1080 full layout view
-- `hero-desktop-t0.2s.png`, `hero-desktop-t1.5s.png`, `hero-desktop-t5.0s.png` — Temporal reveal sequence
-- `hero-interaction-hover.png` — Magnetic deflection under pointer
-- `hero-interaction-morph.png` — Dipole reversal reconfiguration
-- `hero-mobile-320.png`, `hero-mobile-375.png`, `hero-mobile-390.png`, `hero-mobile-430.png` — Responsive mobile captures
-- `hero-tablet-768.png`, `hero-tablet-1024.png` — Tablet viewport captures
-- `hero-reduced-motion.png` — Static accessible silhouette under reduced motion
-- `kinetic-hero-desktop.webm` — 15-second real desktop interaction video
-- `performance-compare.json` — Machine-readable performance metrics
+Playwright video capture needs its matching FFmpeg executable available to Playwright. For these captures I exposed the installed `/usr/bin/ffmpeg` at Playwright's expected temporary path because the browser CDN download was blocked; this required no repository or package changes.

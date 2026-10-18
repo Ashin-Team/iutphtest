@@ -5,7 +5,7 @@ test("archive artwork outage leaves reduced-motion navigation and search usable"
   await page.route("**/instrument-fragments.svg", route => route.abort());
   await page.goto("/");
   await expect(page.locator(".hero h1")).toHaveCSS("opacity", "1");
-  await expect(page.locator(".wave-scene")).toHaveAttribute("data-motion", "paused");
+  await expect(page.locator(".hero-stage")).toHaveAttribute("data-motion", "static");
   await page.locator(".collection-tile").click();
   await expect(page).toHaveURL(/library\.html$/);
   await page.getByRole("searchbox").fill("ميليكان");
@@ -76,25 +76,25 @@ for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
         await expect(page.locator(".collection-breakdown")).toHaveText(
           "۱ دستورکار · ۹ گزارشکار",
         );
-        await expect(page.locator('.wave-scene[role="img"]')).toBeVisible();
-        await expect(page.locator('.wave-scene')).toHaveAccessibleName(
-          'طرح نمادین تداخل موج‌های فیروزه‌ای و بنفش',
-        );
+        await expect(page.locator('.hero-stage[aria-hidden="true"]')).toBeVisible();
+        await expect(page.locator('.hero-canvas')).toHaveAttribute('tabindex', '-1');
+        await expect(page.locator('.hero-polarity-btn')).toHaveAccessibleName('تغییر جهت میدان مغناطیسی');
         if (width <= 700) {
           const headlineTop = await page
             .locator("h1")
             .evaluate((e) => e.getBoundingClientRect().top);
           const waveTop = await page
-            .locator(".wave-panel")
+            .locator(".hero-stage")
             .evaluate((e) => e.getBoundingClientRect().top);
           const collectionTop = await page
             .locator(".collection")
             .evaluate((e) => e.getBoundingClientRect().top);
           const waveHeight = await page
-            .locator(".wave-panel")
+            .locator(".hero-stage")
             .evaluate((e) => e.getBoundingClientRect().height);
           expect(headlineTop).toBeLessThan(waveTop);
-          expect(waveHeight).toBeLessThanOrEqual(160);
+          expect(waveHeight).toBeLessThanOrEqual(190);
+          expect(await page.locator('.hero-stage').evaluate(e => getComputedStyle(e).borderRadius)).toBe('0px');
           expect(collectionTop).toBeLessThan(640);
         }
       }

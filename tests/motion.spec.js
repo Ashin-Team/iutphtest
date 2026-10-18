@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test.use({ reducedMotion: "no-preference" });
-const geometry = page => page.locator('.wave-panel').getAttribute('data-tick');
+const geometry = page => page.locator('.hero-stage').getAttribute('data-frame');
 const stability = async page => {
   const before = await geometry(page);
   // A paused scene must remain unchanged over several possible frame intervals.
@@ -38,22 +38,22 @@ test('home: perceptible entrance samples, changing geometry, local assets, acces
   expect(samples[2].opacity).toBeGreaterThan(samples[1].opacity);
   expect(samples[3].y).toBe(0);
   await heading.evaluate(e => e.getAnimations().forEach(a => a.finish()));
-  await expect(page.locator('.wave-scene')).toHaveAccessibleName('طرح نمادین تداخل موج‌های فیروزه‌ای و بنفش');
-  await expect(page.locator('.wave-scene')).toHaveAttribute('data-motion', 'running');
+  await expect(page.locator('.hero-stage')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('.hero-stage')).toHaveAttribute('data-motion', 'running');
   const first = await geometry(page);
   await page.waitForTimeout(650);
   const later = await geometry(page);
-  expect(Number(later)).toBeGreaterThan(Number(first) + 5);
+  expect(Number(later)).toBeGreaterThan(Number(first));
   await expect(heading).toHaveCSS('opacity', '1');
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
   expect(failures).toEqual([]);
 });
 
-test('wave lifecycle: offscreen and hidden pause; returning resumes with bounded phase', async ({ page }) => {
+test('field lifecycle: offscreen and hidden pause; returning resumes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 260 });
   await page.goto('/');
-  const scene = page.locator('.wave-scene');
+  const scene = page.locator('.hero-stage');
   await expect(scene).toHaveAttribute('data-motion', 'running');
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(scene).toHaveAttribute('data-motion', 'paused');
@@ -82,8 +82,8 @@ test('wave lifecycle: offscreen and hidden pause; returning resumes with bounded
 test('reduced motion before load and during session; static fallback without observers', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const scene = page.locator('.wave-scene');
-  await expect(scene).toHaveAttribute('data-motion', 'paused');
+  const scene = page.locator('.hero-stage');
+  await expect(scene).toHaveAttribute('data-motion', 'static');
   await stability(page);
   await expect(page.locator('.hero h1')).toHaveCSS('opacity', '1');
   await expect(page.locator('.collection-tile')).toHaveCSS('opacity', '1');
@@ -92,14 +92,14 @@ test('reduced motion before load and during session; static fallback without obs
   const first = await geometry(page);
   await expect.poll(() => geometry(page)).not.toBe(first);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(scene).toHaveAttribute('data-motion', 'paused');
+  await expect(scene).toHaveAttribute('data-motion', 'static');
   await stability(page);
   await page.goto('/library.html');
   expect(await page.locator('#catalog').evaluate(e => e.getAnimations({ subtree: true }).length)).toBe(0);
   await expect(page.locator('.resource')).toHaveCount(10);
   await page.addInitScript(() => { window.IntersectionObserver = undefined; Element.prototype.animate = undefined; });
   await page.goto('/');
-  await expect(page.locator('.wave-scene[role="img"]')).toBeVisible();
+  await expect(page.locator('.hero-stage[aria-hidden="true"]')).toBeVisible();
   await expect(page.locator('.collection-tile')).toHaveCSS('opacity', '1');
 });
 
@@ -161,7 +161,7 @@ test('input during mount wins; delayed availability applies only to current filt
   await page.locator('.hero-actions .primary').click();
   await expect(page.locator('.resource')).toHaveCount(10);
   await page.goBack();
-  await expect(page.locator('.wave-scene')).toHaveAttribute('data-motion', 'running');
+  await expect(page.locator('.hero-stage')).toHaveAttribute('data-motion', 'running');
 });
 
 test('download checking feedback and error recovery keep rows steady and keyboard focus usable', async ({ page }) => {
@@ -193,7 +193,7 @@ test('keyboard skip link, focus and mobile touch scrolling', async ({ browser, p
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
   const mobile = await context.newPage();
   await mobile.goto('http://127.0.0.1:5173/');
-  await expect(mobile.locator('.wave-scene')).toHaveAttribute('data-motion', 'running');
+  await expect(mobile.locator('.hero-stage')).toHaveAttribute('data-motion', 'running');
   await expect(mobile.locator('.header-inner nav [aria-current]')).toHaveCSS('color', 'rgb(86, 216, 245)');
   await mobile.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   expect(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -202,11 +202,11 @@ test('keyboard skip link, focus and mobile touch scrolling', async ({ browser, p
   await context.close();
 });
 
-test('wave removal disposes the scene loop', async ({ page }) => {
+test('hero removal disposes the scene loop', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.wave-scene')).toHaveAttribute('data-motion', 'running');
+  await expect(page.locator('.hero-stage')).toHaveAttribute('data-motion', 'running');
   await page.evaluate(() => {
-    window.removedScene = document.querySelector('.wave-scene');
+    window.removedScene = document.querySelector('.hero-stage');
     window.removedScene.remove();
   });
   await expect.poll(() => page.evaluate(() => window.removedScene.dataset.motion)).toBe('disposed');

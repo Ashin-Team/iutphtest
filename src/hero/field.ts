@@ -7,9 +7,7 @@ export interface FinState {
   currentQuat: THREE.Quaternion;
   targetQuat: THREE.Quaternion;
   scale: THREE.Vector3;
-  shellIndex: number;
   isAccent: boolean;
-  phaseOffset: number;
 }
 
 export class DipoleFieldModel {
@@ -18,23 +16,31 @@ export class DipoleFieldModel {
   public pointerWorldPos: THREE.Vector3 = new THREE.Vector3(999, 999, 999);
   public pointerActive: boolean = false;
   public morphProgress: number = 1.0;
-  private softeningSq: number = 0.64; // epsilon^2 to prevent singularity
+  private softeningSq = 0.64;
 
-  private tempR: THREE.Vector3 = new THREE.Vector3();
-  private tempB: THREE.Vector3 = new THREE.Vector3();
-  private tempPtr: THREE.Vector3 = new THREE.Vector3();
-  private upAxis: THREE.Vector3 = new THREE.Vector3(0, 1, 0);
+  private startDipole = this.dipoleMoment.clone();
+  private rotation = new THREE.Quaternion();
+  private rotationStep = new THREE.Quaternion();
+  private identity = new THREE.Quaternion();
+  private tempR = new THREE.Vector3();
+  private tempB = new THREE.Vector3();
+  private tempPtr = new THREE.Vector3();
+  private upAxis = new THREE.Vector3(0, 1, 0);
 
   public toggleDipoleOrientation(): void {
-    // Smooth magnetic dipole reversal / field reconfiguration
     this.targetDipole.negate();
+    this.startDipole.copy(this.dipoleMoment);
+    this.rotation.setFromUnitVectors(this.startDipole, this.targetDipole);
     this.morphProgress = 0.0;
   }
 
   public update(dt: number, time: number): void {
     if (this.morphProgress < 1.0) {
-      this.morphProgress = Math.min(1.0, this.morphProgress + dt * 1.2);
-      this.dipoleMoment.lerp(this.targetDipole, dt * 4.0).normalize();
+      this.morphProgress = Math.min(1, this.morphProgress + dt / 0.9);
+      const t = this.morphProgress * this.morphProgress * (3 - 2 * this.morphProgress);
+      this.rotationStep.slerpQuaternions(this.identity, this.rotation, t);
+      this.dipoleMoment.copy(this.startDipole).applyQuaternion(this.rotationStep).normalize();
+      if (this.morphProgress === 1) this.dipoleMoment.copy(this.targetDipole);
     }
   }
 
@@ -51,19 +57,19 @@ export class DipoleFieldModel {
     outField.sub(this.tempB.copy(this.dipoleMoment).divideScalar(r3));
 
     // Ambient subtle vector field drift
-    const ambientX = Math.sin(time * 0.45 + pos.z * 0.6) * 0.12;
-    const ambientY = Math.cos(time * 0.38 + pos.x * 0.5) * 0.08;
-    const ambientZ = Math.sin(time * 0.52 + pos.y * 0.7) * 0.12;
+    const ambientX = Math.sin(time * 0.32 + pos.z * 0.35) * 0.035;
+    const ambientY = Math.cos(time * 0.27 + pos.x * 0.3) * 0.025;
+    const ambientZ = Math.sin(time * 0.37 + pos.y * 0.4) * 0.035;
     outField.x += ambientX;
     outField.y += ambientY;
     outField.z += ambientZ;
 
     // Pointer perturbation if active
     if (this.pointerActive) {
-      const ptrDistSq = this.tempPtr.subVectors(pos, this.pointerWorldPos).lengthSq() + 0.8;
-      if (ptrDistSq < 18.0) {
-        const ptrForce = (18.0 - ptrDistSq) / 18.0;
-        outField.addScaledVector(this.tempPtr.normalize(), ptrForce * 0.45);
+      const ptrDistSq = this.tempPtr.subVectors(pos, this.pointerWorldPos).lengthSq();
+      if (ptrDistSq < 12.0) {
+        const ptrForce = Math.exp(-ptrDistSq * 0.32);
+        outField.addScaledVector(this.tempPtr.normalize(), ptrForce * 0.16);
       }
     }
 

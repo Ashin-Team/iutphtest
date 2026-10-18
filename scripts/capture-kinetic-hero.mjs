@@ -15,11 +15,14 @@ async function captureScreenshots() {
   console.log('Capturing responsive screenshots...');
   const viewports = [
     { name: 'mobile-320', width: 320, height: 667 },
+    { name: 'mobile-360', width: 360, height: 667 },
     { name: 'mobile-375', width: 375, height: 667 },
     { name: 'mobile-390', width: 390, height: 844 },
     { name: 'mobile-430', width: 430, height: 932 },
+    { name: 'tablet-700', width: 700, height: 900 },
     { name: 'tablet-768', width: 768, height: 1024 },
     { name: 'tablet-1024', width: 1024, height: 768 },
+    { name: 'desktop-1280', width: 1280, height: 800 },
     { name: 'desktop-1440', width: 1440, height: 900 },
     { name: 'desktop-1920', width: 1920, height: 1080 },
   ];
@@ -28,7 +31,8 @@ async function captureScreenshots() {
     const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
     const page = await context.newPage();
     await page.goto(baseURL);
-    await page.waitForTimeout(1600); // Wait for reveal
+    await page.waitForFunction(() => document.querySelector('.hero-stage')?.dataset.ready === 'true');
+    await page.waitForTimeout(1300);
     await page.screenshot({ path: resolve(outputDir, `hero-${vp.name}.png`), fullPage: false });
     await context.close();
   }
@@ -52,7 +56,7 @@ async function captureScreenshots() {
   await page.screenshot({ path: resolve(outputDir, 'hero-interaction-hover.png') });
 
   // Dipole flip / morph capture
-  await page.locator('.hero-canvas').click();
+  await page.locator('.hero-polarity-btn').click();
   await page.waitForTimeout(600);
   await page.screenshot({ path: resolve(outputDir, 'hero-interaction-morph.png') });
   await temporalContext.close();
@@ -65,6 +69,14 @@ async function captureScreenshots() {
   await rmPage.waitForTimeout(500);
   await rmPage.screenshot({ path: resolve(outputDir, 'hero-reduced-motion.png') });
   await rmContext.close();
+
+  const fallbackContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const fallbackPage = await fallbackContext.newPage();
+  await fallbackPage.route(/\/src\/hero\/kineticHero\.ts/, route => route.abort());
+  await fallbackPage.goto(baseURL);
+  await fallbackPage.waitForTimeout(1400);
+  await fallbackPage.screenshot({ path: resolve(outputDir, 'hero-static-fallback.png') });
+  await fallbackContext.close();
 
   console.log('All visual screenshots saved to ' + outputDir);
 }
@@ -82,7 +94,7 @@ async function recordVideo() {
   await page.waitForTimeout(1500);
   await page.mouse.move(600, 240);
   await page.waitForTimeout(1500);
-  await page.locator('.hero-canvas').click(); // Morph / dipole reversal
+  await page.locator('.hero-polarity-btn').click();
   await page.waitForTimeout(2000);
   await page.mouse.move(100, 100); // Leave canvas
   await page.waitForTimeout(2000);
@@ -100,10 +112,11 @@ async function recordVideo() {
 }
 
 try {
-  await captureScreenshots();
+  if (!process.argv.includes('--video-only')) await captureScreenshots();
   await recordVideo();
 } catch (err) {
   console.error('Error during evidence capture:', err);
+  process.exitCode = 1;
 } finally {
   await browser.close();
 }

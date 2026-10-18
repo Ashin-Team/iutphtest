@@ -2,88 +2,53 @@ import * as THREE from "three";
 import { type FinState } from "./field";
 
 export function createTaperedFinGeometry(): THREE.BufferGeometry {
-  // Low-poly tapered aerodynamic fin: 5 radial facets, sleek bevel
-  const radiusTop = 0.035;
-  const radiusBottom = 0.11;
-  const height = 1.05;
-  const radialSegments = 5;
-  const geom = new THREE.CylinderGeometry(radiusTop, radiusBottom, height, radialSegments, 1);
-  geom.computeVertexNormals();
-  return geom;
+  const geometry = new THREE.CylinderGeometry(0.018, 0.075, 0.82, 4, 1);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 export function generateShellInstances(isMobile: boolean): FinState[] {
-  const finStates: FinState[] = [];
-  const targetCount = isMobile ? 220 : 720;
+  const fins: FinState[] = [];
+  const planes = isMobile ? 3 : 4;
+  const samples = isMobile ? 16 : 20;
+  const shells = [2.7, 3.8, 4.9];
+  const poleAngle = 0.36;
 
-  // 3 nested elliptical volumetric shells with central void and asymmetric aperture
-  const shells = [
-    { count: Math.round(targetCount * 0.32), a: 2.2, b: 1.6, c: 2.0, tilt: 0.2, yMin: -1.2, yMax: 1.2 },
-    { count: Math.round(targetCount * 0.42), a: 3.5, b: 2.3, c: 3.1, tilt: -0.35, yMin: -1.8, yMax: 1.8 },
-    { count: Math.round(targetCount * 0.26), a: 4.8, b: 3.1, c: 4.2, tilt: 0.5, yMin: -2.3, yMax: 2.3 },
-  ];
-
-  let id = 0;
-  shells.forEach((shell, shellIdx) => {
-    for (let i = 0; i < shell.count; i++) {
-      // Golden spiral distribution on ellipsoid surface
-      const phi = Math.acos(-1 + (2 * i) / shell.count);
-      const theta = Math.sqrt(shell.count * Math.PI) * phi;
-
-      // Deliberate asymmetry: omit or thin out a section (-0.5 to 0.4 radians) to leave an open sculptural silhouette
-      if (shellIdx === 2 && Math.sin(theta) > 0.65 && Math.cos(phi) > 0.2) {
-        continue;
+  shells.forEach((radius, shellIndex) => {
+    for (let plane = 0; plane < planes; plane++) {
+      const azimuth = (plane / planes + shellIndex * 0.025) * Math.PI * 2;
+      for (let i = 0; i < samples; i++) {
+        const theta = poleAngle + (Math.PI - poleAngle * 2) * i / (samples - 1);
+        const sin = Math.sin(theta);
+        const cos = Math.cos(theta);
+        const r = radius * sin * sin;
+        const basePos = new THREE.Vector3(
+          r * sin * Math.cos(azimuth),
+          r * cos,
+          r * sin * Math.sin(azimuth),
+        );
+        const tangent = new THREE.Vector3(
+          3 * radius * sin * sin * cos * Math.cos(azimuth),
+          radius * sin * (2 - 3 * sin * sin),
+          3 * radius * sin * sin * cos * Math.sin(azimuth),
+        ).normalize();
+        const currentQuat = new THREE.Quaternion().setFromUnitVectors(
+          new THREE.Vector3(0, 1, 0), tangent,
+        );
+        const id = fins.length;
+        const scale = 0.88 + shellIndex * 0.07 + Math.sin((id + 1) * 12.9898) * 0.045;
+        fins.push({
+          basePos,
+          currentPos: basePos.clone().multiplyScalar(0.25),
+          velocity: new THREE.Vector3(),
+          currentQuat,
+          targetQuat: currentQuat.clone(),
+          scale: new THREE.Vector3(scale, scale, scale),
+          isAccent: id % 22 === 0,
+        });
       }
-
-      // Base coordinates on ellipsoid shell
-      let x = shell.a * Math.sin(phi) * Math.cos(theta);
-      let y = shell.b * Math.cos(phi);
-      let z = shell.c * Math.sin(phi) * Math.sin(theta);
-
-      // Apply shell tilt rotation around Z and X
-      const cosT = Math.cos(shell.tilt);
-      const sinT = Math.sin(shell.tilt);
-      const tx = x * cosT - y * sinT;
-      const ty = x * sinT + y * cosT;
-      x = tx;
-      y = ty;
-
-      // Ensure clear central void (no instances within r < 1.0)
-      const dist = Math.sqrt(x * x + y * y + z * z);
-      if (dist < 1.0) {
-        const factor = 1.0 / dist;
-        x *= factor;
-        y *= factor;
-        z *= factor;
-      }
-
-      const basePos = new THREE.Vector3(x, y, z);
-      // Reveal origin: start slightly contracted near center
-      const currentPos = basePos.clone().multiplyScalar(0.25);
-      const velocity = new THREE.Vector3(0, 0, 0);
-
-      // Subtle scale variation per shell
-      const scaleMultiplier = 0.85 + (shellIdx * 0.12) + (Math.random() * 0.2 - 0.1);
-      const scale = new THREE.Vector3(scaleMultiplier, scaleMultiplier, scaleMultiplier);
-
-      // Distribute cyan focal highlights (~7% of instances) and violet accents (~3%)
-      const isAccent = (id % 14 === 0);
-
-      finStates.push({
-        basePos,
-        currentPos,
-        velocity,
-        currentQuat: new THREE.Quaternion(),
-        targetQuat: new THREE.Quaternion(),
-        scale,
-        shellIndex: shellIdx,
-        isAccent,
-        phaseOffset: Math.random() * Math.PI * 2,
-      });
-
-      id++;
     }
   });
 
-  return finStates;
+  return fins;
 }

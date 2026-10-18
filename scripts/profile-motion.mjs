@@ -1,23 +1,25 @@
-// Chromium renderer CPU and wave callback sampling, not a device FPS guarantee.
+// Chromium renderer CPU and RAF callback sampling, not a device FPS guarantee.
 import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 const baseURL = process.argv[2] || 'http://127.0.0.1:3001';
 const output = resolve(process.argv[3] || '.local/motion-evidence');
+const width = Number(process.argv[4] || 1440);
+const height = width <= 700 ? 844 : 900;
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
   args: ['--no-sandbox'],
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
+  const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'no-preference' });
   await page.addInitScript(() => {
     const nativeFrame = window.requestAnimationFrame.bind(window);
-    window.waveSamples = [];
+    window.heroSamples = [];
     window.requestAnimationFrame = callback => nativeFrame(now => {
       const start = performance.now();
       callback(now);
-      if (window.waveSamples.length < 600) window.waveSamples.push({ time: now, duration: performance.now() - start });
+      if (window.heroSamples.length < 600) window.heroSamples.push({ time: now, duration: performance.now() - start });
     });
   });
   await page.goto(baseURL);
@@ -26,11 +28,11 @@ try {
   await client.send('Performance.enable');
   const metrics = async () => Object.fromEntries((await client.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
   const profile = async () => {
-    await page.evaluate(() => { window.waveSamples = []; });
+    await page.evaluate(() => { window.heroSamples = []; });
     const before = await metrics();
     await page.waitForTimeout(5000);
     const after = await metrics();
-    const samples = await page.evaluate(() => window.waveSamples);
+    const samples = await page.evaluate(() => window.heroSamples);
     const duration = after.Timestamp - before.Timestamp;
     const deltas = {};
     for (const name of ['TaskDuration', 'ScriptDuration', 'LayoutDuration', 'RecalcStyleDuration']) deltas[name] = after[name] - before[name];
@@ -49,7 +51,7 @@ try {
   await page.waitForTimeout(200);
   const paused = await profile();
   await browser.stopTracing();
-  const result = { environment: 'Headless Chromium, Node 24 cloud Linux; one five-second window per state', active, paused };
+  const result = { environment: `Headless Chromium, Node 24 cloud Linux, ${width}x${height}; one five-second window per state`, active, paused };
   await writeFile(resolve(output, 'runtime-profile.json'), JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));
 } finally { await browser.close(); }

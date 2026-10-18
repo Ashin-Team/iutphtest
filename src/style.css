@@ -168,17 +168,24 @@ footer nav a {
 }
 
 .hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   background:
-    radial-gradient(ellipse at 55% 25%, #56d8f50a, transparent 65%),
-    radial-gradient(ellipse at 15% 50%, #9085ff08, transparent 50%);
-  padding: 48px 0 72px;
+    radial-gradient(ellipse at 30% 48%, #789eaa0d, transparent 54%),
+    linear-gradient(110deg, #101722 0%, var(--canvas) 52%, #0d121d 100%);
+  padding: 34px 0 44px;
 }
 .hero-grid {
-  display: grid;
-  grid-template-columns: 1fr 1.45fr;
+  position: relative;
+  z-index: 2;
+  display: flex;
   align-items: center;
-  gap: 48px;
-  min-height: 480px;
+  min-height: 478px;
+}
+.hero-copy {
+  width: min(52%, 600px);
+  padding-block: 24px;
 }
 @keyframes heroFadeInUp {
   from {
@@ -273,97 +280,79 @@ footer nav a {
   font-size: 13px;
   opacity: 0.8;
 }
-.wave-panel {
-  position: relative;
-  aspect-ratio: 1.15;
-  background: radial-gradient(circle at 50% 50%, rgba(27, 34, 48, 0.6) 0%, rgba(14, 19, 30, 0.25) 75%, transparent 100%);
-  border: 1px solid rgba(86, 216, 245, 0.14);
-  border-radius: 20px;
-  max-width: 620px;
-  width: 100%;
-  justify-self: stretch;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.32);
-  overflow: hidden;
-  animation: heroFadeInUp 900ms var(--ease-physics) 180ms both;
-  transition:
-    border-color var(--dur-normal) var(--ease-physics),
-    box-shadow var(--dur-normal) var(--ease-physics);
-}
-.wave-scene,
-.hero-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  border-radius: inherit;
+.hero-stage {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: min(77vw, 1120px);
+  pointer-events: none;
   direction: ltr;
 }
 .hero-canvas {
-  cursor: grab;
-  outline: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 560ms ease;
 }
-.hero-canvas:active {
-  cursor: grabbing;
-}
+.hero-stage[data-ready="true"] .hero-canvas { opacity: 1; }
 .hero-fallback {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-.hero-fallback > * {
-  pointer-events: auto;
-}
-.hero-silhouette {
   width: 100%;
   height: 100%;
-  transition: opacity 500ms ease;
+  transition: opacity 560ms ease;
 }
-.wave-panel[data-motion="running"] .hero-silhouette {
+.hero-stage[data-ready="true"] .hero-fallback {
   opacity: 0;
-  pointer-events: none;
+}
+.hero-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
 }
 .hero-pause-btn {
-  position: absolute;
-  bottom: 14px;
-  right: 14px;
   width: 44px;
   height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(23, 30, 44, 0.85);
-  border: 1px solid rgba(86, 216, 245, 0.22);
-  border-radius: 10px;
-  color: var(--muted);
+  border: 1px solid #9aafbd2b;
+  border-radius: 50%;
+  background: #171e2c8c;
+  color: #aab8c6;
   cursor: pointer;
-  backdrop-filter: blur(8px);
-  transition: all var(--dur-fast) var(--ease-physics);
-  z-index: 10;
+  transition: color var(--dur-fast) var(--ease-physics), border-color var(--dur-fast) var(--ease-physics), background var(--dur-fast) var(--ease-physics);
+}
+.hero-polarity-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #9aafbd2b;
+  border-radius: 50%;
+  background: #171e2c8c;
+  color: #aab8c6;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-physics), border-color var(--dur-fast) var(--ease-physics), background var(--dur-fast) var(--ease-physics);
 }
 .hero-pause-btn:hover,
-.hero-pause-btn:focus-visible {
+.hero-pause-btn:focus-visible,
+.hero-polarity-btn:hover,
+.hero-polarity-btn:focus-visible {
   color: var(--cyan);
   border-color: var(--cyan);
   background: rgba(34, 43, 59, 0.95);
-  transform: scale(1.05);
   outline: 2px solid var(--cyan);
   outline-offset: 2px;
 }
-.wave-caption {
-  position: absolute;
-  bottom: 18px;
-  left: 18px;
-  background: #242b39;
-  color: var(--cyan);
-  padding: 4px 15px;
-  border-radius: 7px;
-  font-family: serif;
-  font-size: 18px;
-  transition:
-    background var(--dur-fast) var(--ease-physics),
-    color var(--dur-fast) var(--ease-physics);
+.hero-pause-btn:disabled,
+.hero-polarity-btn:disabled {
+  cursor: not-allowed;
+  opacity: .55;
 }
 .collection {
   position: relative;
@@ -956,9 +945,10 @@ footer p {
     width: calc(100% - 48px);
   }
   .hero-grid {
-    gap: 32px;
-    grid-template-columns: 1.2fr 1fr;
-    min-height: 400px;
+    min-height: 430px;
+  }
+  .hero-copy {
+    width: min(56%, 580px);
   }
   .hero h1 {
     font-size: 35px;
@@ -1018,35 +1008,19 @@ footer p {
     padding: 16px 0 22px;
   }
   .hero-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
     min-height: 0;
   }
   .hero-copy {
-    display: contents;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 13px;
+    width: 100%;
+    padding: 0;
   }
   .hero .badge {
-    order: 0;
-    align-self: center;
-  }
-  .wave-panel {
-    order: 4;
-    max-width: 250px;
-    aspect-ratio: 1.7;
-    align-self: center;
-  }
-  .wave-scene {
-    padding: 0 20px;
-  }
-  .wave-legend { display: none; }
-  .wave-caption {
-    bottom: 10px;
-    left: 10px;
-    font-size: 14px;
   }
   .hero h1 {
-    order: 1;
     text-align: center;
     font-size: 28px;
     line-height: 1.7;
@@ -1056,7 +1030,6 @@ footer p {
     display: none;
   }
   .hero-copy p {
-    order: 2;
     text-align: center;
     font-size: 16px;
     line-height: 1.9;
@@ -1067,7 +1040,6 @@ footer p {
     display: none;
   }
   .hero-actions {
-    order: 3;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -1076,6 +1048,14 @@ footer p {
   }
   .hero-actions .button {
     min-height: 50px;
+  }
+  .hero-controls { margin-top: 0; }
+  .hero-stage {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: clamp(128px, 40vw, 170px);
+    margin: -8px 0 -20px;
   }
   .collection {
     padding: 28px 0 32px;
@@ -1321,7 +1301,6 @@ footer p {
     scroll-behavior: auto !important;
   }
   .hero-copy > *,
-  .wave-panel,
   .breadcrumb,
   .library-intro,
   .controls,
