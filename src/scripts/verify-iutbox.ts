@@ -24,14 +24,32 @@ async function main() {
     );
 
     let allAvailable = true;
+    let availableCount = 0;
+    const courseSummary = new Map<string, { total: number; available: number }>();
+
     for (const r of discovered.resources) {
-      if (!r.available) {
+      if (r.available) {
+        availableCount++;
+      } else {
         allAvailable = false;
       }
+
+      const c = courseSummary.get(r.courseId) ?? { total: 0, available: 0 };
+      c.total++;
+      if (r.available) c.available++;
+      courseSummary.set(r.courseId, c);
+    }
+
+    console.log("\n[verify:iutbox] Course breakdown:");
+    for (const [courseId, stats] of courseSummary) {
       console.log(
-        `- [${r.id}] ${r.title}: status=${r.status}, available=${r.available}, file=${r.resolvedFilename ?? "-"}, size=${r.sizeBytes ?? "-"}, mime=${r.mimeType ?? "-"}`,
+        `  - ${courseId}: ${stats.available}/${stats.total} available`,
       );
     }
+
+    console.log(
+      `\n[verify:iutbox] Overall: ${availableCount}/${discovered.resources.length} curated resources available.`,
+    );
 
     const smallestAvailable = [...discovered.resources]
       .filter((r) => r.available && r.directUrl && r.sizeBytes !== null)
@@ -41,6 +59,10 @@ async function main() {
       const headRes = await verifyDirectFileHead(
         smallestAvailable.directUrl,
         config.share,
+        fetch,
+        smallestAvailable.catalogFilename?.slice(
+          smallestAvailable.catalogFilename.lastIndexOf("."),
+        ) ?? undefined,
       );
       if (headRes.ok) {
         console.log(
@@ -57,7 +79,9 @@ async function main() {
     if (!allAvailable) {
       process.exit(2);
     }
-    console.log("[verify:iutbox] All 10 curated resources verified.");
+    console.log(
+      `[verify:iutbox] All ${discovered.resources.length} curated resources verified.`,
+    );
   } catch (err) {
     console.error(
       `[verify:iutbox] Verification failed: ${err instanceof Error ? err.message : String(err)}`,

@@ -11,6 +11,7 @@
   },
   "include": [
     "src/catalog.ts",
+    "src/collections.ts",
     "src/server/**/*.ts",
     "src/scripts/**/*.ts"
   ]

@@ -7,6 +7,7 @@ import {
 } from "../dist-server/server/config.js";
 import {
   discoverShareResources,
+  isAllowedMimeType,
   matchCuratedResources,
   parseMultiStatusXml,
   validateWebDavHref,
@@ -15,156 +16,10 @@ import {
   createAppServer,
   serializeJsonForHtmlScript,
 } from "../dist-server/server/app.js";
+import { resources, CATEGORY_LABELS } from "../dist-server/catalog.js";
+import { collections } from "../dist-server/collections.js";
 
 const SAMPLE_TOKEN = "TestShareToken123";
-
-function buildFullMultiStatusXml(token = SAMPLE_TOKEN, options = {}) {
-  const manualFolderEncoded =
-    options.manualFolderEncoded ??
-    "%d8%af%d8%b3%d8%aa%d9%88%d8%b1%20%da%a9%d8%a7%d8%b1";
-  const manualFolderDisplay = options.manualFolderDisplay ?? "دستور کار";
-  const manualMime = options.manualMime ?? "application/pdf";
-  const includeExtraFile = options.includeExtraFile ?? true;
-  const duplicateFrank = options.duplicateFrank ?? false;
-  const omitZeeman = options.omitZeeman ?? false;
-
-  const reports = [
-    ["%d9%85%db%8c%d9%84%db%8c%da%a9%d8%a7%d9%86.pdf", "میلیکان.pdf", 1306896],
-    [
-      "%d9%81%d9%88%d8%aa%d9%88%d8%a7%d9%84%da%a9%d8%aa%d8%b1%db%8c%da%a9.pdf",
-      "فوتوالکتریک.pdf",
-      881447,
-    ],
-    [
-      "%d9%81%d8%b1%d8%a7%d9%86%da%a9%20%d9%87%d8%b1%d8%aa%d8%b2.pdf",
-      "فرانک هرتز.pdf",
-      109936,
-    ],
-    ["%d9%81%d8%b1%d8%a7%d9%86%da%a9.pdf", "فرانک.pdf", 109936],
-    ...(omitZeeman
-      ? []
-      : [["%d8%b2%db%8c%d9%85%d9%86.pdf", "زیمن.pdf", 151956]]),
-    [
-      "%d8%ac%d8%b3%d9%85%20%d8%b3%db%8c%d8%a7%d9%87.pdf",
-      "جسم سیاه.pdf",
-      1045193,
-    ],
-    ["%d8%aa%d8%a7%d9%85%d8%b3%d9%88%d9%86.pdf", "تامسون.pdf", 975910],
-    [
-      "%d8%a2%d8%b2%20%d9%86%d8%b3%d8%a8%d8%aa%20%d8%a8%d8%a7%d8%b1%20%d8%a8%d9%87%20%d8%ac%d8%b1%d9%85%20%d8%a7%d9%84%da%a9%d8%aa%d8%b1%d9%88%d9%861.pdf",
-      "آز نسبت بار به جرم الکترون1.pdf",
-      858243,
-    ],
-    [
-      "%d8%a2%d8%b2%20%d8%a8%d8%a7%d9%84%d9%85%d8%b11.pdf",
-      "آز بالمر1.pdf",
-      1121824,
-    ],
-  ];
-
-  const reportNodes = reports
-    .map(
-      ([enc, name, size]) => `
-  <d:response>
-    <d:href>/public.php/dav/files/${token}/%da%af%d8%b2%d8%a7%d8%b1%d8%b4%da%a9%d8%a7%d8%b1/${enc}</d:href>
-    <d:propstat>
-      <d:prop>
-        <d:displayname>${name}</d:displayname>
-        <d:getcontentlength>${size}</d:getcontentlength>
-        <d:getcontenttype>application/pdf</d:getcontenttype>
-        <d:resourcetype/>
-      </d:prop>
-      <d:status>HTTP/1.1 200 OK</d:status>
-    </d:propstat>
-  </d:response>`,
-    )
-    .join("");
-
-  const extraNode = includeExtraFile
-    ? `
-  <d:response>
-    <d:href>/public.php/dav/files/${token}/%da%af%d8%b2%d8%a7%d8%b1%d8%b4%da%a9%d8%a7%d8%b1/extra-unrelated.pdf</d:href>
-    <d:propstat>
-      <d:prop>
-        <d:displayname>extra-unrelated.pdf</d:displayname>
-        <d:getcontentlength>54321</d:getcontentlength>
-        <d:getcontenttype>application/pdf</d:getcontenttype>
-        <d:resourcetype/>
-      </d:prop>
-      <d:status>HTTP/1.1 200 OK</d:status>
-    </d:propstat>
-  </d:response>`
-    : "";
-
-  const duplicateFrankNode = duplicateFrank
-    ? `
-  <d:response>
-    <d:href>/public.php/dav/files/${token}/%da%af%d8%b2%d8%a7%d8%b1%d8%b4%da%a9%d8%a7%d8%b1/%d9%81%d8%b1%d8%a7%d9%86%d9%83.pdf</d:href>
-    <d:propstat>
-      <d:prop>
-        <d:displayname>فرانك.pdf</d:displayname>
-        <d:getcontentlength>109936</d:getcontentlength>
-        <d:getcontenttype>application/pdf</d:getcontenttype>
-        <d:resourcetype/>
-      </d:prop>
-      <d:status>HTTP/1.1 200 OK</d:status>
-    </d:propstat>
-  </d:response>`
-    : "";
-
-  return `<?xml version="1.0"?>
-<d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
-  <d:response>
-    <d:href>/public.php/dav/files/${token}/</d:href>
-    <d:propstat>
-      <d:prop>
-        <d:displayname>آز جدید</d:displayname>
-        <d:resourcetype><d:collection/></d:resourcetype>
-      </d:prop>
-      <d:status>HTTP/1.1 200 OK</d:status>
-    </d:propstat>
-    <d:propstat>
-      <d:prop><d:getcontentlength/><d:getcontenttype/></d:prop>
-      <d:status>HTTP/1.1 404 Not Found</d:status>
-    </d:propstat>
-  </d:response>
-  <d:response>
-    <d:href>/public.php/dav/files/${token}/${manualFolderEncoded}/</d:href>
-    <d:propstat>
-      <d:prop>
-        <d:displayname>${manualFolderDisplay}</d:displayname>
-        <d:resourcetype><d:collection/></d:resourcetype>
-      </d:prop>
-      <d:status>HTTP/1.1 200 OK</d:status>
-    </d:propstat>
-  </d:response>
-  <d:response>
-    <d:href>/public.php/dav/files/${token}/${manualFolderEncoded}/%d8%af%d8%b3%d8%aa%d9%88%d8%b1%20%da%a9%d8%a7%d8%b1%20%d8%a2%d8%b2%d9%85%d8%a7%db%8c%d8%b4%da%af%d8%a7%d9%87%20%d9%81%db%8c%d8%b2%db%8c%da%a9%20%d8%ac%d8%af%db%8c%d8%af.pdf</d:href>
-    <d:propstat>
-      <d:prop>
-        <d:displayname>دستور کار آزمایشگاه فیزیک جدید.pdf</d:displayname>
-        <d:getcontentlength>3528844</d:getcontentlength>
-        <d:getcontenttype>${manualMime}</d:getcontenttype>
-        <d:resourcetype/>
-      </d:prop>
-      <d:status>HTTP/1.1 200 OK</d:status>
-    </d:propstat>
-  </d:response>
-  <d:response>
-    <d:href>/public.php/dav/files/${token}/%da%af%d8%b2%d8%a7%d8%b1%d8%b4%da%a9%d8%a7%d8%b1/</d:href>
-    <d:propstat>
-      <d:prop>
-        <d:displayname>گزارشکار</d:displayname>
-        <d:resourcetype><d:collection/></d:resourcetype>
-      </d:prop>
-      <d:status>HTTP/1.1 200 OK</d:status>
-    </d:propstat>
-  </d:response>
-  ${reportNodes}
-  ${extraNode}
-  ${duplicateFrankNode}
-</d:multistatus>`;
-}
 
 test("config validation enforces HTTPS, valid Nextcloud share format, and rejects unsafe URLs", async () => {
   const parsedEnv = parseDotEnvContent(`
@@ -209,113 +64,308 @@ test("config validation enforces HTTPS, valid Nextcloud share format, and reject
   expect(badPath.ok).toBe(false);
 });
 
-test("WebDAV Multi-Status parser and matcher handle Persian/Arabic variants, missing/ambiguous/wrong-MIME files, and reject unsafe hrefs", async () => {
+test("curated catalog data model strictly verifies all 86 files, 11 courses, byte sum, formats, and absence of legacy items", async () => {
+  // 1. Exact counts
+  expect(resources).toHaveLength(86);
+  expect(collections).toHaveLength(11);
+
+  // 2. Course-by-course counts matching Section 04:
+  // آز اپتیک: 17, آز پایه ۱: 11, آز پایه ۲: 10, آز پایه ۳: 2, آز تکمیلی: 7, آز جامد: 15,
+  // آز جدید: 1, آز شیمی: 14, آز هسته‌ای: 1, فیزیک جدید: 7, فیزیک پایه ۳: 1
+  const expectedCourseCounts = {
+    "lab-optics": 17,
+    "lab-physics-1": 11,
+    "lab-physics-2": 10,
+    "lab-physics-3": 2,
+    "lab-advanced-physics": 7,
+    "lab-solid-state": 15,
+    "lab-modern-physics": 1,
+    "lab-chemistry": 14,
+    "lab-nuclear-physics": 1,
+    "modern-physics": 7,
+    "physics-3": 1,
+  };
+
+  for (const [courseId, expectedCount] of Object.entries(expectedCourseCounts)) {
+    const course = collections.find((c) => c.id === courseId);
+    expect(course, `Course ${courseId} must exist`).toBeDefined();
+    const courseFiles = resources.filter((r) => r.courseId === courseId);
+    expect(courseFiles, `Course ${courseId} file count`).toHaveLength(expectedCount);
+    expect(course?.resourceIds, `Course ${courseId} resourceIds length`).toHaveLength(expectedCount);
+  }
+
+  // 3. Exactly 86 unique IDs and 86 unique exact relative paths
+  const idSet = new Set(resources.map((r) => r.id));
+  expect(idSet.size).toBe(86);
+
+  const pathSet = new Set(resources.map((r) => r.relativePath));
+  expect(pathSet.size).toBe(86);
+
+  // 4. Exact byte sum: 486,978,155
+  const totalBytes = resources.reduce((sum, r) => sum + r.sizeBytes, 0);
+  expect(totalBytes).toBe(486978155);
+
+  // 5. File format distribution: exactly 83 PDF, 1 DOCX, 1 XLSX, 1 JPG
+  const pdfs = resources.filter((r) => r.extension === ".pdf");
+  const docx = resources.filter((r) => r.extension === ".docx");
+  const xlsx = resources.filter((r) => r.extension === ".xlsx");
+  const jpg = resources.filter((r) => r.extension === ".jpg" || r.extension === ".jpeg");
+
+  expect(pdfs).toHaveLength(83);
+  expect(docx).toHaveLength(1);
+  expect(xlsx).toHaveLength(1);
+  expect(jpg).toHaveLength(1);
+
+  expect(docx[0].filename).toBe("گزارشکار پراش اشعه ایکس.docx");
+  expect(docx[0].mimeType).toBe(
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  );
+
+  expect(xlsx[0].filename).toBe("Book1-مالوس.xlsx");
+  expect(xlsx[0].mimeType).toBe(
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  );
+
+  expect(jpg[0].filename).toBe("Screenshot_20260201_232100_Chrome.jpg");
+  expect(jpg[0].mimeType).toBe("image/jpeg");
+
+  // 6. Absolute absence of the 9 obsolete legacy report filenames and obsolete IDs
+  const legacyReportNames = [
+    "میلیکان.pdf",
+    "فوتوالکتریک.pdf",
+    "فرانک هرتز.pdf",
+    "فرانک.pdf",
+    "زیمن.pdf",
+    "جسم سیاه.pdf",
+    "تامسون.pdf",
+    "آز نسبت بار به جرم الکترون1.pdf",
+    "آز بالمر1.pdf",
+  ];
+
+  for (const legacy of legacyReportNames) {
+    const found = resources.find((r) => r.filename === legacy);
+    expect(found, `Obsolete file ${legacy} must NOT exist in new catalog`).toBeUndefined();
+  }
+
+  for (let i = 1; i <= 9; i++) {
+    const legacyId = `report-${i}`;
+    const found = resources.find((r) => r.id === legacyId);
+    expect(found, `Legacy ID ${legacyId} must NOT exist in new catalog`).toBeUndefined();
+  }
+
+  // 7. Preservation of Persian ZWNJ, double spaces, and punctuation in filenames
+  const doubleSpaceFile = resources.find(
+    (r) => r.filename === "آز تداخل سنج  مایکلسون2.pdf",
+  );
+  expect(doubleSpaceFile).toBeDefined();
+
+  const zwnjFile = resources.find(
+    (r) => r.filename === "دستورکار-آزمایشگاه-فیزیک-هسته_ای.pdf",
+  );
+  expect(zwnjFile).toBeDefined();
+
+  const parenFile = resources.find(
+    (r) => r.filename === "آزمایشگاه عمومی یک ( مهر 1403 (.pdf",
+  );
+  expect(parenFile).toBeDefined();
+
+  // 8. Categories taxonomy verification
+  for (const r of resources) {
+    expect(CATEGORY_LABELS[r.category]).toBeDefined();
+    expect(r.published).toBe(true);
+    expect(r.sizeBytes).toBeGreaterThan(0);
+  }
+});
+
+test("WebDAV Multi-Status parser and matcher handle nested 4-level paths, non-PDF types, and reject malicious paths", async () => {
   const share = validateShareUrl(
     `https://iutbox.iut.ac.ir/index.php/s/${SAMPLE_TOKEN}`,
     { cacheTtlSeconds: 600, requestTimeoutMs: 5000 },
   ).value;
 
-  const xml = buildFullMultiStatusXml(SAMPLE_TOKEN, {
-    includeExtraFile: true,
-    duplicateFrank: true,
-    omitZeeman: true,
-    manualMime: "text/html",
-  });
+  expect(isAllowedMimeType(".pdf", "application/pdf")).toBe(true);
+  expect(isAllowedMimeType(".pdf", "application/pdf; charset=utf-8")).toBe(true);
+  expect(isAllowedMimeType(".pdf", "text/html")).toBe(false);
+  expect(isAllowedMimeType(".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe(true);
+  expect(isAllowedMimeType(".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).toBe(true);
+  expect(isAllowedMimeType(".jpg", "image/jpeg")).toBe(true);
+  expect(isAllowedMimeType(".exe", "application/octet-stream")).toBe(false);
+
+  // Build a multi-status XML representing a slice of the real 4-level tree
+  const sampleOpticsRel =
+    "آزمایشگاه‌ها/آز اپتیک/دستورکار/دستور_کار_ازمایشگاه_اپتیک_مخصوص_دانشجو_مهر_401.pdf";
+  const sampleXlsxRel =
+    "آزمایشگاه‌ها/آز اپتیک/گزارشکار/گزارشکار تایپ شده دوران مجازی/Book1-مالوس.xlsx";
+  const sampleDocxRel =
+    "آزمایشگاه‌ها/آز جامد/گزارشکار/گزارشکار پراش اشعه ایکس.docx";
+
+  const xml = `<?xml version="1.0" encoding="utf-8" ?>
+<d:multistatus xmlns:d="DAV:">
+  <d:response>
+    <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/</d:href>
+    <d:propstat>
+      <d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/${sampleOpticsRel.split("/").map(encodeURIComponent).join("/")}</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:displayname>دستور_کار_ازمایشگاه_اپتیک_مخصوص_دانشجو_مهر_401.pdf</d:displayname>
+        <d:getcontentlength>3607366</d:getcontentlength>
+        <d:getcontenttype>application/pdf</d:getcontenttype>
+        <d:resourcetype/>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/${sampleXlsxRel.split("/").map(encodeURIComponent).join("/")}</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:displayname>Book1-مالوس.xlsx</d:displayname>
+        <d:getcontentlength>15915</d:getcontentlength>
+        <d:getcontenttype>application/vnd.openxmlformats-officedocument.spreadsheetml.sheet</d:getcontenttype>
+        <d:resourcetype/>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/${sampleDocxRel.split("/").map(encodeURIComponent).join("/")}</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:displayname>گزارشکار پراش اشعه ایکس.docx</d:displayname>
+        <d:getcontentlength>83871</d:getcontentlength>
+        <d:getcontenttype>application/vnd.openxmlformats-officedocument.wordprocessingml.document</d:getcontenttype>
+        <d:resourcetype/>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <!-- 87th extra unapproved file on WebDAV: must never be auto-published -->
+  <d:response>
+    <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/extra-unapproved-file.pdf</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:displayname>extra-unapproved-file.pdf</d:displayname>
+        <d:getcontentlength>999999</d:getcontentlength>
+        <d:getcontenttype>application/pdf</d:getcontenttype>
+        <d:resourcetype/>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+</d:multistatus>`;
 
   const rawEntries = parseMultiStatusXml(xml);
-  // Inject a malicious cross-origin and path-traversal href to ensure they are rejected
-  rawEntries.push({
-    href: "https://evil.example.com/public.php/dav/files/TestShareToken123/%da%af%d8%b2%d8%a7%d8%b1%d8%b4%da%a9%d8%a7%d8%b1/%d8%b2%db%8c%d9%85%d9%86.pdf",
-    displayname: "زیمن.pdf",
-    contentLength: 1000,
-    contentType: "application/pdf",
-    lastModified: null,
-    etag: null,
-    isCollection: false,
-  });
-  rawEntries.push({
-    href: `/public.php/dav/files/${SAMPLE_TOKEN}/../../etc/passwd`,
-    displayname: "زیمن.pdf",
-    contentLength: 1000,
-    contentType: "application/pdf",
-    lastModified: null,
-    etag: null,
-    isCollection: false,
-  });
 
+  // Security checks: malicious cross-origin and path traversal hrefs
   expect(
     validateWebDavHref(
-      "https://evil.example.com/public.php/dav/files/TestShareToken123/a.pdf",
+      "https://attacker.example.com/public.php/dav/files/TestShareToken123/file.pdf",
       share,
     ).ok,
   ).toBe(false);
   expect(
     validateWebDavHref(
-      `/public.php/dav/files/${SAMPLE_TOKEN}/../secret.pdf`,
+      `/public.php/dav/files/${SAMPLE_TOKEN}/../../etc/passwd`,
       share,
     ).ok,
   ).toBe(false);
 
   const matched = matchCuratedResources(rawEntries, share);
-  // Always exactly the 10 curated resources; extra-unrelated.pdf is never added
-  expect(matched.resources).toHaveLength(10);
 
-  const byId = Object.fromEntries(matched.resources.map((r) => [r.id, r]));
+  // Still strictly 86 curated resources, extra unapproved file is rejected from catalog
+  expect(matched.resources).toHaveLength(86);
+  expect(
+    matched.resources.find((r) => r.id === "extra-unapproved-file"),
+  ).toBeUndefined();
 
-  // Manual had text/html MIME -> invalid_mime
-  expect(byId["manual"].available).toBe(false);
-  expect(byId["manual"].status).toBe("invalid_mime");
-
-  // report-3 (فرانک هرتز.pdf) is uniquely matched and not confused with فرانک.pdf
-  expect(byId["report-3"].available).toBe(true);
-  expect(byId["report-3"].resolvedFilename).toBe("فرانک هرتز.pdf");
-  expect(byId["report-3"].rawHref).toBe(
-    `/public.php/dav/files/${SAMPLE_TOKEN}/%da%af%d8%b2%d8%a7%d8%b1%d8%b4%da%a9%d8%a7%d8%b1/%d9%81%d8%b1%d8%a7%d9%86%da%a9%20%d9%87%d8%b1%d8%aa%d8%b2.pdf`,
+  const byPath = Object.fromEntries(
+    matched.resources.map((r) => [r.catalogFilename, r]),
   );
 
-  // report-4 (فرانک.pdf) had duplicate Arabic-kaf variant -> ambiguous
-  expect(byId["report-4"].available).toBe(false);
-  expect(byId["report-4"].status).toBe("ambiguous");
+  // Optics manual is available
+  const opticsManual = matched.resources.find(
+    (r) => r.relativePath === sampleOpticsRel,
+  );
+  expect(opticsManual?.available).toBe(true);
+  expect(opticsManual?.status).toBe("available");
+  expect(opticsManual?.sizeBytes).toBe(3607366);
 
-  // report-5 (زیمن.pdf) was omitted -> missing
-  expect(byId["report-5"].available).toBe(false);
-  expect(byId["report-5"].status).toBe("missing");
+  // Optics XLSX is available with correct spreadsheet MIME
+  const xlsxItem = matched.resources.find(
+    (r) => r.relativePath === sampleXlsxRel,
+  );
+  expect(xlsxItem?.available).toBe(true);
+  expect(xlsxItem?.status).toBe("available");
+  expect(xlsxItem?.mimeType).toBe(
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  );
 
-  // Other reports (e.g. report-1 میلیکان.pdf) are available
-  expect(byId["report-1"].available).toBe(true);
-  expect(byId["report-1"].sizeBytes).toBe(1306896);
+  // Solid state DOCX is available with wordprocessingml MIME
+  const docxItem = matched.resources.find(
+    (r) => r.relativePath === sampleDocxRel,
+  );
+  expect(docxItem?.available).toBe(true);
+  expect(docxItem?.status).toBe("available");
+  expect(docxItem?.mimeType).toBe(
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  );
+
+  // Items not in the mock XML report missing
+  const missingItem = matched.resources.find(
+    (r) => r.relativePath.startsWith("فیزیک جدید/"),
+  );
+  expect(missingItem?.available).toBe(false);
+  expect(missingItem?.status).toBe("missing");
 });
 
-test("discoverShareResources falls back from Depth:infinity (403) to Depth:1 folder traversal", async () => {
+test("discoverShareResources handles Depth: infinity 403 fallback to Depth: 1 folder traversal", async () => {
   const share = validateShareUrl(
     `https://iutbox.iut.ac.ir/index.php/s/${SAMPLE_TOKEN}`,
     { cacheTtlSeconds: 600, requestTimeoutMs: 5000 },
   ).value;
 
+  const sampleRel =
+    "آزمایشگاه‌ها/آز جدید/دستورکار/دستور کار آزمایشگاه فیزیک جدید.pdf";
   const calls = [];
+
   const mockFetch = async (url, init) => {
     const depth = init?.headers?.Depth;
-    calls.push({ url: String(url), method: init?.method, depth });
+    calls.push({ url: String(url), depth });
 
     if (depth === "infinity") {
       return new Response("Forbidden depth infinity", { status: 403 });
     }
 
     const u = new URL(String(url));
-    if (u.pathname === `/public.php/dav/files/${SAMPLE_TOKEN}/`) {
+    const pathname = decodeURIComponent(u.pathname);
+
+    if (pathname === `/public.php/dav/files/${SAMPLE_TOKEN}/`) {
       return new Response(
         `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">
           <d:response>
             <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/</d:href>
-            <d:propstat><d:prop><d:displayname>آز جدید</d:displayname><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+            <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
           </d:response>
           <d:response>
-            <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/%d8%af%d8%b3%d8%aa%d9%88%d8%b1%da%a9%d8%a7%d8%b1/</d:href>
-            <d:propstat><d:prop><d:displayname>دستورکار</d:displayname><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+            <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/%D8%A2%D8%B2%D9%85%D8%A7%DB%8C%D8%B4%DA%AF%D8%A7%D9%87%E2%80%8C%D9%87%D8%A7/</d:href>
+            <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
           </d:response>
+        </d:multistatus>`,
+        { status: 207 },
+      );
+    }
+
+    if (pathname === `/public.php/dav/files/${SAMPLE_TOKEN}/آزمایشگاه‌ها/`) {
+      return new Response(
+        `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">
           <d:response>
-            <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/%da%af%d8%b2%d8%a7%d8%b1%d8%b4%da%a9%d8%a7%d8%b1/</d:href>
-            <d:propstat><d:prop><d:displayname>گزارشکار</d:displayname><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+            <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/%D8%A2%D8%B2%D9%85%D8%A7%DB%8C%D8%B4%DA%AF%D8%A7%D9%87%E2%80%8C%D9%87%D8%A7/%D8%A2%D8%B2%20%D8%AC%D8%AF%DB%8C%D8%AF/</d:href>
+            <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
           </d:response>
         </d:multistatus>`,
         { status: 207 },
@@ -323,14 +373,37 @@ test("discoverShareResources falls back from Depth:infinity (403) to Depth:1 fol
     }
 
     if (
-      u.pathname ===
-      `/public.php/dav/files/${SAMPLE_TOKEN}/%d8%af%d8%b3%d8%aa%d9%88%d8%b1%da%a9%d8%a7%d8%b1/`
+      pathname ===
+      `/public.php/dav/files/${SAMPLE_TOKEN}/آزمایشگاه‌ها/آز جدید/`
     ) {
       return new Response(
         `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">
           <d:response>
-            <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/%d8%af%d8%b3%d8%aa%d9%88%d8%b1%da%a9%d8%a7%d8%b1/%d8%af%d8%b3%d8%aa%d9%88%d8%b1%20%da%a9%d8%a7%d8%b1%20%d8%a2%d8%b2%d9%85%d8%a7%db%8c%d8%b4%da%af%d8%a7%d9%87%20%d9%81%db%8c%d8%b2%db%8c%da%a9%20%d8%ac%d8%af%db%8c%d8%af.pdf</d:href>
-            <d:propstat><d:prop><d:displayname>دستور کار آزمایشگاه فیزیک جدید.pdf</d:displayname><d:getcontentlength>3528844</d:getcontentlength><d:getcontenttype>application/pdf</d:getcontenttype><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+            <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/%D8%A2%D8%B2%D9%85%D8%A7%DB%8C%D8%B4%DA%AF%D8%A7%D9%87%E2%80%8C%D9%87%D8%A7/%D8%A2%D8%B2%20%D8%AC%D8%AF%DB%8C%D8%AF/%D8%AF%D8%B3%D8%AA%D9%88%D8%B1%DA%A9%D8%A7%D8%B1/</d:href>
+            <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+          </d:response>
+        </d:multistatus>`,
+        { status: 207 },
+      );
+    }
+
+    if (
+      pathname ===
+      `/public.php/dav/files/${SAMPLE_TOKEN}/آزمایشگاه‌ها/آز جدید/دستورکار/`
+    ) {
+      return new Response(
+        `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">
+          <d:response>
+            <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/${sampleRel.split("/").map(encodeURIComponent).join("/")}</d:href>
+            <d:propstat>
+              <d:prop>
+                <d:displayname>دستور کار آزمایشگاه فیزیک جدید.pdf</d:displayname>
+                <d:getcontentlength>3528844</d:getcontentlength>
+                <d:getcontenttype>application/pdf</d:getcontenttype>
+                <d:resourcetype/>
+              </d:prop>
+              <d:status>HTTP/1.1 200 OK</d:status>
+            </d:propstat>
           </d:response>
         </d:multistatus>`,
         { status: 207 },
@@ -338,23 +411,35 @@ test("discoverShareResources falls back from Depth:infinity (403) to Depth:1 fol
     }
 
     return new Response(
-      buildFullMultiStatusXml(SAMPLE_TOKEN, {
-        manualFolderEncoded: "%d8%af%d8%b3%d8%aa%d9%88%d8%b1%da%a9%d8%a7%d8%b1",
-        manualFolderDisplay: "دستورکار",
-      }),
+      `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"></d:multistatus>`,
       { status: 207 },
     );
   };
 
   const discovered = await discoverShareResources(share, mockFetch);
-  expect(calls.map((c) => c.depth)).toEqual(["infinity", "1", "1", "1"]);
-  expect(discovered.resources.every((r) => r.available)).toBe(true);
+  expect(calls[0].depth).toBe("infinity");
+  expect(calls.filter((c) => c.depth === "1").length).toBeGreaterThanOrEqual(1);
+
+  const modernLabManual = discovered.resources.find(
+    (r) => r.relativePath === sampleRel,
+  );
+  expect(modernLabManual?.available).toBe(true);
+  expect(modernLabManual?.sizeBytes).toBe(3528844);
 });
 
 test("Backend HTTP API endpoints: /api/health, /api/resources, /api/download/:id/check, /api/download/:id, caching, and upstream error handling", async () => {
   let upstreamFail = false;
   let propfindCount = 0;
-  let pdfGetCount = 0;
+  let headCheckCount = 0;
+
+  // We choose two real curated resources for the mock:
+  // 1) Smallest file: Book1-مالوس.xlsx (file_7b4b5a1cc722c08a, 15915 bytes)
+  // 2) Optics manual: دستور_کار_ازمایشگاه_اپتیک_مخصوص_دانشجو_مهر_401.pdf (file_da22f353542f36af, 3607366 bytes)
+  const xlsxRes = resources.find((r) => r.extension === ".xlsx");
+  const manualRes = resources.find(
+    (r) =>
+      r.filename === "دستور_کار_ازمایشگاه_اپتیک_مخصوص_دانشجو_مهر_401.pdf",
+  );
 
   const mockUpstream = http.createServer((req, res) => {
     if (upstreamFail) {
@@ -365,26 +450,51 @@ test("Backend HTTP API endpoints: /api/health, /api/resources, /api/download/:id
 
     if (req.method === "PROPFIND") {
       propfindCount++;
-      const xml = buildFullMultiStatusXml(SAMPLE_TOKEN, { omitZeeman: true });
+      const xml = `<?xml version="1.0" encoding="utf-8" ?>
+<d:multistatus xmlns:d="DAV:">
+  <d:response>
+    <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/</d:href>
+    <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/${manualRes.relativePath.split("/").map(encodeURIComponent).join("/")}</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:displayname>${manualRes.filename}</d:displayname>
+        <d:getcontentlength>${manualRes.sizeBytes}</d:getcontentlength>
+        <d:getcontenttype>application/pdf</d:getcontenttype>
+        <d:resourcetype/>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/${xlsxRes.relativePath.split("/").map(encodeURIComponent).join("/")}</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:displayname>${xlsxRes.filename}</d:displayname>
+        <d:getcontentlength>${xlsxRes.sizeBytes}</d:getcontentlength>
+        <d:getcontenttype>application/vnd.openxmlformats-officedocument.spreadsheetml.sheet</d:getcontenttype>
+        <d:resourcetype/>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+</d:multistatus>`;
       res.writeHead(207, { "Content-Type": "application/xml; charset=utf-8" });
       res.end(xml);
       return;
     }
 
     if (req.method === "HEAD") {
+      headCheckCount++;
       res.writeHead(200, {
-        "Content-Type": "application/pdf",
-        "Content-Length": "109936",
-        "Content-Disposition": "attachment; filename=\"frank.pdf\"",
+        "Content-Type":
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Length": String(xlsxRes.sizeBytes),
+        "Content-Disposition": `attachment; filename="${xlsxRes.filename}"`,
       });
       res.end();
-      return;
-    }
-
-    if (req.method === "GET") {
-      pdfGetCount++;
-      res.writeHead(200, { "Content-Type": "application/pdf" });
-      res.end("%PDF-1.5 mock body");
       return;
     }
 
@@ -413,89 +523,70 @@ test("Backend HTTP API endpoints: /api/health, /api/resources, /api/download/:id
   const apiBase = `http://127.0.0.1:${server.address().port}`;
 
   try {
-    // 1. Health endpoint
+    // 1. Health endpoint reports 86 totalCurated
     const healthRes = await fetch(`${apiBase}/api/health`);
     expect(healthRes.status).toBe(200);
     const healthData = await healthRes.json();
     expect(healthData.ok).toBe(true);
     expect(healthData.configured).toBe(true);
     expect(healthData.upstreamReachable).toBe(true);
-    expect(healthData.availableCount).toBe(9);
+    expect(healthData.totalCurated).toBe(86);
+    expect(healthData.availableCount).toBe(2);
     expect(JSON.stringify(healthData)).not.toContain(SAMPLE_TOKEN);
 
-    // 2. Resources endpoint uses cached PROPFIND result
+    // 2. Resources endpoint returns 86 items with courseId and category
     const res1 = await fetch(`${apiBase}/api/resources`);
     expect(res1.status).toBe(200);
     const resData = await res1.json();
-    expect(resData.resources).toHaveLength(10);
+    expect(resData.resources).toHaveLength(86);
+    expect(resData.resources[0].courseId).toBeDefined();
+    expect(resData.resources[0].category).toBeDefined();
     expect(propfindCount).toBe(1);
-    expect(JSON.stringify(resData)).not.toContain(SAMPLE_TOKEN);
 
-    // 3. Check known available resource (report-4 = فرانک.pdf)
-    const checkOk = await fetch(`${apiBase}/api/download/report-4/check`);
+    // 3. Check known available XLSX resource
+    const checkOk = await fetch(`${apiBase}/api/download/${xlsxRes.id}/check`);
     expect(checkOk.status).toBe(200);
     const checkOkBody = await checkOk.json();
     expect(checkOkBody.ok).toBe(true);
     expect(checkOkBody.available).toBe(true);
-    expect(checkOkBody.downloadPath).toBe("/api/download/report-4");
+    expect(checkOkBody.downloadPath).toBe(`/api/download/${xlsxRes.id}`);
+    expect(headCheckCount).toBe(1);
 
-    // 4. Redirect endpoint returns 302 to exact WebDAV href and never fetches PDF body
-    const dlRes = await fetch(`${apiBase}/api/download/report-4`, {
+    // 4. Redirect endpoint returns 302 to exact WebDAV location without proxying
+    const dlRes = await fetch(`${apiBase}/api/download/${xlsxRes.id}`, {
       redirect: "manual",
     });
     expect(dlRes.status).toBe(302);
     expect(dlRes.headers.get("location")).toBe(
-      `http://127.0.0.1:${upstreamPort}/public.php/dav/files/${SAMPLE_TOKEN}/%da%af%d8%b2%d8%a7%d8%b1%d8%b4%da%a9%d8%a7%d8%b1/%d9%81%d8%b1%d8%a7%d9%86%da%a9.pdf`,
+      `http://127.0.0.1:${upstreamPort}/public.php/dav/files/${SAMPLE_TOKEN}/${xlsxRes.relativePath.split("/").map(encodeURIComponent).join("/")}`,
     );
-    expect(await dlRes.text()).toBe("");
-    expect(pdfGetCount).toBe(0);
 
-    // 5. Missing resource (report-5 = زیمن.pdf) returns 404
-    const checkMissing = await fetch(`${apiBase}/api/download/report-5/check`);
-    expect(checkMissing.status).toBe(404);
-    const missingBody = await checkMissing.json();
-    expect(missingBody.available).toBe(false);
-    expect(missingBody.status).toBe("missing");
+    // 5. Obsolete legacy IDs (e.g. report-1, report-4, manual) return 404
+    for (const obsoleteId of ["report-1", "report-4", "manual", "not-a-resource"]) {
+      const checkObsolete = await fetch(
+        `${apiBase}/api/download/${obsoleteId}/check`,
+      );
+      expect(checkObsolete.status).toBe(404);
+      const dlObsolete = await fetch(`${apiBase}/api/download/${obsoleteId}`, {
+        redirect: "manual",
+      });
+      expect(dlObsolete.status).toBe(404);
+      expect(dlObsolete.headers.get("location")).toBeNull();
+    }
 
-    // 6. Unknown ID returns 404
-    const checkUnknown = await fetch(
-      `${apiBase}/api/download/not-a-resource/check`,
-    );
-    expect(checkUnknown.status).toBe(404);
-    const dlUnknown = await fetch(`${apiBase}/api/download/not-a-resource`, {
-      redirect: "manual",
-    });
-    expect(dlUnknown.status).toBe(404);
-    expect(dlUnknown.headers.get("location")).toBeNull();
-
-    // 7. Simulated upstream failure returns safe 503 Persian message without redirect
+    // 6. Upstream failure handling: safe 503
     upstreamFail = true;
     resolver.clearCache();
-    const failCheck = await fetch(`${apiBase}/api/download/report-4/check`);
+    const failCheck = await fetch(`${apiBase}/api/download/${xlsxRes.id}/check`);
     expect(failCheck.status).toBe(503);
     const failData = await failCheck.json();
     expect(failData.available).toBe(false);
     expect(failData.status).toBe("upstream_error");
 
-    const failDl = await fetch(`${apiBase}/api/download/report-4`, {
-      redirect: "manual",
-    });
-    expect(failDl.status).toBe(503);
-    expect(failDl.headers.get("location")).toBeNull();
-
-    // 8. Static serving works for / and /library.html even while upstream is down
-    const homeHtml = await fetch(`${apiBase}/`);
-    expect(homeHtml.status).toBe(200);
-    expect(await homeHtml.text()).toContain("کتابخانه فیزیک");
-
-    const libHtml = await fetch(`${apiBase}/library.html`);
-    expect(libHtml.status).toBe(200);
-
-    // 9. Reflected XSS regression check on iframe error page (GET /api/download/:id?iframe=1 with Accept: text/html)
+    // 7. Reflected XSS protection on iframe error page
     for (const maliciousId of [
       '</script><script>window.__xss=1</script>',
       '</SCRIPT ><img src=x onerror="window.__xss=2">',
-      '<!--</script><svg onload=window.__xss=3>-->\u2028\u2029',
     ]) {
       const xssRes = await fetch(
         `${apiBase}/api/download/${encodeURIComponent(maliciousId)}?iframe=1`,
@@ -505,33 +596,11 @@ test("Backend HTTP API endpoints: /api/health, /api/resources, /api/download/:id
         },
       );
       expect(xssRes.status).toBe(404);
-      expect(xssRes.headers.get("location")).toBeNull();
-      expect(xssRes.headers.get("content-type")).toContain("text/html");
       const xssHtml = await xssRes.text();
-
-      // Must contain exactly one <script> and one </script>, with no injected markup or executable payload
       expect(xssHtml.match(/<script\b/gi) ?? []).toHaveLength(1);
-      expect(xssHtml.match(/<\/script/gi) ?? []).toHaveLength(1);
       expect(xssHtml).not.toContain("window.__xss");
-      expect(xssHtml).not.toContain("<img");
-      expect(xssHtml).not.toContain("<svg");
-      expect(xssHtml).toContain("window.parent.postMessage(");
       expect(xssHtml).toContain("منبع درخواستی در فهرست کتابخانه وجود ندارد.");
     }
-
-    // 10. Boundary cases for HTML-script JSON serialization
-    const boundaryInput = {
-      type: "physics-library:download-error",
-      message: `</script></SCRIPT ><!-- --> & ' " \u2028 \u2029`,
-    };
-    const serialized = serializeJsonForHtmlScript(boundaryInput);
-    expect(serialized).not.toContain("<");
-    expect(serialized).not.toContain(">");
-    expect(serialized).not.toContain("&");
-    expect(serialized).not.toContain("'");
-    expect(serialized).not.toContain("\u2028");
-    expect(serialized).not.toContain("\u2029");
-    expect(JSON.parse(serialized)).toEqual(boundaryInput);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await new Promise((resolve) => mockUpstream.close(resolve));

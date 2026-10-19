@@ -1,4 +1,9 @@
-import { normalize, resources, type Resource } from "../catalog.js";
+import {
+  normalize,
+  resources,
+  type CuratedResource,
+  type ResourceCategory,
+} from "../catalog.js";
 import type { ValidatedShareConfig } from "./config.js";
 
 export type WebDavRawEntry = {
@@ -27,9 +32,11 @@ export type ResourceAvailabilityStatus =
 
 export type ResolvedCatalogResource = {
   id: string;
+  courseId: string;
   title: string;
-  category: "manual" | "report";
+  category: ResourceCategory;
   catalogFilename: string | null;
+  relativePath: string;
   available: boolean;
   status: ResourceAvailabilityStatus;
   message: string;
@@ -56,6 +63,26 @@ const PROPFIND_XML_BODY = `<?xml version="1.0" encoding="utf-8" ?>
 
 export const normalizeCompact = (value: string): string =>
   normalize(value).replace(/\s+/g, "");
+
+export const ALLOWED_MIME_BY_EXT: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+};
+
+export function isAllowedMimeType(
+  extension: string,
+  contentType: string | null,
+): boolean {
+  if (!contentType) return false;
+  const baseMime = contentType.split(";")[0].trim().toLowerCase();
+  const ext = extension.toLowerCase();
+  const expected = ALLOWED_MIME_BY_EXT[ext];
+  return expected !== undefined && baseMime === expected;
+}
 
 function decodeXmlEntities(text: string): string {
   return text
@@ -232,48 +259,39 @@ export function validateWebDavHref(
   };
 }
 
-function isManualFolder(folderName: string): boolean {
-  return normalizeCompact(folderName) === normalizeCompact("دستورکار");
-}
-
-function isReportsFolder(folderName: string): boolean {
-  return normalizeCompact(folderName) === normalizeCompact("گزارشکار");
-}
-
-function isMatchingManualFilename(filename: string): boolean {
-  const norm = normalize(filename);
-  if (!norm.endsWith(".pdf")) return false;
-  const base = norm.slice(0, -4).trim();
-  const compactBase = normalizeCompact(base);
-  return (
-    compactBase === normalizeCompact("دستور کار فیزیک جدید") ||
-    compactBase === normalizeCompact("دستور کار آزمایشگاه فیزیک جدید")
-  );
-}
-
-function isMatchingReportFilename(
-  candidateFilename: string,
-  expectedFilename: string,
-): boolean {
-  return normalize(candidateFilename) === normalize(expectedFilename);
-}
-
-function isPdfMimeType(contentType: string | null): boolean {
-  if (!contentType) return false;
-  const baseMime = contentType.split(";")[0].trim().toLowerCase();
-  return baseMime === "application/pdf";
-}
-
 function evaluateResourceCandidate(
-  resource: Resource,
+  resource: CuratedResource,
   candidates: ValidatedWebDavEntry[],
 ): ResolvedCatalogResource {
-  if (candidates.length === 0) {
+  if (!resource.published) {
     return {
       id: resource.id,
+      courseId: resource.courseId,
       title: resource.title,
       category: resource.category,
       catalogFilename: resource.filename,
+      relativePath: resource.relativePath,
+      available: false,
+      status: "missing",
+      message: "این منبع در حال حاضر منتشر نشده است.",
+      resolvedFilename: null,
+      sizeBytes: null,
+      mimeType: null,
+      rawHref: null,
+      directUrl: null,
+      etag: null,
+      lastModified: null,
+    };
+  }
+
+  if (candidates.length === 0) {
+    return {
+      id: resource.id,
+      courseId: resource.courseId,
+      title: resource.title,
+      category: resource.category,
+      catalogFilename: resource.filename,
+      relativePath: resource.relativePath,
       available: false,
       status: "missing",
       message: "این فایل در حال حاضر در مخزن موجود نیست.",
@@ -290,9 +308,11 @@ function evaluateResourceCandidate(
   if (candidates.length > 1) {
     return {
       id: resource.id,
+      courseId: resource.courseId,
       title: resource.title,
       category: resource.category,
       catalogFilename: resource.filename,
+      relativePath: resource.relativePath,
       available: false,
       status: "ambiguous",
       message:
@@ -309,19 +329,23 @@ function evaluateResourceCandidate(
 
   const match = candidates[0];
   const leafName = match.segments[match.segments.length - 1];
-  const validExtension = leafName.toLowerCase().endsWith(".pdf");
-  const validMime = isPdfMimeType(match.contentType);
+  const validExtension = leafName
+    .toLowerCase()
+    .endsWith(resource.extension.toLowerCase());
+  const validMime = isAllowedMimeType(resource.extension, match.contentType);
   const validSize = match.contentLength !== null && match.contentLength > 0;
 
   if (!validExtension || !validMime || !validSize) {
     return {
       id: resource.id,
+      courseId: resource.courseId,
       title: resource.title,
       category: resource.category,
       catalogFilename: resource.filename,
+      relativePath: resource.relativePath,
       available: false,
       status: "invalid_mime",
-      message: "فایل مخزن از نوع PDF معتبر نیست.",
+      message: "فایل مخزن دارای نوع محتوا یا فرمت معتبر نیست.",
       resolvedFilename: leafName,
       sizeBytes: match.contentLength,
       mimeType: match.contentType,
@@ -334,15 +358,17 @@ function evaluateResourceCandidate(
 
   return {
     id: resource.id,
+    courseId: resource.courseId,
     title: resource.title,
     category: resource.category,
     catalogFilename: resource.filename,
+    relativePath: resource.relativePath,
     available: true,
     status: "available",
     message: "آماده دانلود",
     resolvedFilename: leafName,
     sizeBytes: match.contentLength,
-    mimeType: "application/pdf",
+    mimeType: match.contentType,
     rawHref: match.rawPath,
     directUrl: match.directUrl,
     etag: match.etag,
@@ -372,46 +398,20 @@ export function matchCuratedResources(
 
   const validatedEntries = [...dedupedByPath.values()];
 
-  const manualFiles = validatedEntries.filter(
-    (e) =>
-      !e.isCollection &&
-      e.segments.length === 2 &&
-      isManualFolder(e.segments[0]),
-  );
+  // Group candidate files by decoded relative path (exact segments joined by "/")
+  const filesByRelativePath = new Map<string, ValidatedWebDavEntry[]>();
 
-  const reportFiles = validatedEntries.filter(
-    (e) =>
-      !e.isCollection &&
-      e.segments.length === 2 &&
-      isReportsFolder(e.segments[0]),
-  );
+  for (const entry of validatedEntries) {
+    if (entry.isCollection) continue;
+    const relPath = entry.segments.join("/");
+    const existing = filesByRelativePath.get(relPath) ?? [];
+    existing.push(entry);
+    filesByRelativePath.set(relPath, existing);
+  }
 
   const resolvedResources: ResolvedCatalogResource[] = resources.map(
     (resource) => {
-      if (resource.category === "manual") {
-        const candidates = manualFiles.filter((file) => {
-          const leafName = file.segments[1];
-          const displayMatches =
-            !file.displayname || isMatchingManualFilename(file.displayname);
-          return isMatchingManualFilename(leafName) && displayMatches;
-        });
-        return evaluateResourceCandidate(resource, candidates);
-      }
-
-      const expectedFilename = resource.filename;
-      if (!expectedFilename) {
-        return evaluateResourceCandidate(resource, []);
-      }
-
-      const candidates = reportFiles.filter((file) => {
-        const leafName = file.segments[1];
-        const displayMatches =
-          !file.displayname ||
-          isMatchingReportFilename(file.displayname, expectedFilename);
-        return (
-          isMatchingReportFilename(leafName, expectedFilename) && displayMatches
-        );
-      });
+      const candidates = filesByRelativePath.get(resource.relativePath) ?? [];
       return evaluateResourceCandidate(resource, candidates);
     },
   );
@@ -452,7 +452,10 @@ export async function discoverShareResources(
   resources: ResolvedCatalogResource[];
 }> {
   const collectedRawEntries: WebDavRawEntry[] = [];
-  let needDepth1Root = false;
+  const visitedDirectoryPaths = new Set<string>();
+
+  let infinitySucceeded = false;
+  let needDepth1Fallback = false;
 
   const infResult = await sendPropfind(
     share.davRootUrl,
@@ -464,62 +467,115 @@ export async function discoverShareResources(
   if (infResult.status === 207) {
     const parsed = parseMultiStatusXml(infResult.xml);
     collectedRawEntries.push(...parsed);
+    infinitySucceeded = true;
   } else if ([400, 403, 405, 501].includes(infResult.status)) {
-    needDepth1Root = true;
+    needDepth1Fallback = true;
   } else {
     throw new Error(
       `پاسخ نامعتبر از سرویس WebDAV دریافت شد (کد وضعیت ${infResult.status}).`,
     );
   }
 
-  if (needDepth1Root) {
-    const rootResult = await sendPropfind(
-      share.davRootUrl,
-      "1",
-      share.requestTimeoutMs,
-      fetchImpl,
-    );
-    if (rootResult.status !== 207) {
-      throw new Error(
-        `فراخوانی PROPFIND ریشه اشتراک ناموفق بود (کد وضعیت ${rootResult.status}).`,
-      );
+  let needRecursiveExploration = needDepth1Fallback;
+
+  if (infinitySucceeded) {
+    const validated: ValidatedWebDavEntry[] = [];
+    for (const e of collectedRawEntries) {
+      const v = validateWebDavHref(e.href, share);
+      if (v.ok) {
+        validated.push({ ...e, ...v });
+      }
     }
-    collectedRawEntries.push(...parseMultiStatusXml(rootResult.xml));
+
+    for (const entry of validated) {
+      if (entry.isCollection) {
+        visitedDirectoryPaths.add(entry.rawPath);
+      }
+    }
+
+    const maxDepth = Math.max(0, ...validated.map((e) => e.segments.length));
+    const collectionsPresent = validated.filter(
+      (e) => e.isCollection && e.segments.length > 0,
+    );
+
+    // Detect shallow infinity response where collections lack expected files
+    const hasUnexpandedCollections = collectionsPresent.some((col) => {
+      const colPath = col.segments.join("/");
+      const hasChildren = validated.some(
+        (e) =>
+          !e.isCollection && e.segments.join("/").startsWith(colPath + "/"),
+      );
+      const expectsResources = resources.some((r) =>
+        r.relativePath.startsWith(colPath + "/"),
+      );
+      return expectsResources && !hasChildren;
+    });
+
+    if (maxDepth <= 1 && collectionsPresent.length > 0) {
+      needRecursiveExploration = true;
+    } else if (hasUnexpandedCollections) {
+      needRecursiveExploration = true;
+    }
   }
 
-  // Check if manual or reports collection folders need Depth: 1 traversal
-  const currentValidated = collectedRawEntries
-    .map((entry) => {
-      const v = validateWebDavHref(entry.href, share);
-      return v.ok ? { ...entry, ...v } : null;
-    })
-    .filter((v): v is ValidatedWebDavEntry & { ok: true } => v !== null);
+  if (needRecursiveExploration) {
+    const queue: string[] = [];
 
-  const relevantFolders = currentValidated.filter(
-    (entry) =>
-      entry.isCollection &&
-      entry.segments.length === 1 &&
-      (isManualFolder(entry.segments[0]) || isReportsFolder(entry.segments[0])),
-  );
+    if (!visitedDirectoryPaths.has(share.davRootPath)) {
+      visitedDirectoryPaths.add(share.davRootPath);
+      queue.push(share.davRootUrl);
+    } else {
+      const validated: ValidatedWebDavEntry[] = [];
+      for (const e of collectedRawEntries) {
+        const v = validateWebDavHref(e.href, share);
+        if (v.ok) {
+          validated.push({ ...e, ...v });
+        }
+      }
 
-  for (const folder of relevantFolders) {
-    const folderName = folder.segments[0];
-    const hasChildrenAlready = currentValidated.some(
-      (entry) =>
-        entry.segments.length >= 2 && entry.segments[0] === folderName,
-    );
-    if (!hasChildrenAlready) {
-      const subResult = await sendPropfind(
-        folder.directUrl,
+      for (const entry of validated) {
+        if (entry.isCollection) {
+          const colPath = entry.segments.join("/");
+          const hasChildren = validated.some(
+            (e) =>
+              e.segments.join("/").startsWith(colPath + "/") &&
+              e.segments.length > entry.segments.length,
+          );
+          if (!hasChildren) {
+            queue.push(entry.directUrl);
+          }
+        }
+      }
+    }
+
+    const MAX_DIRECTORIES = 150;
+    let directoriesVisited = 0;
+
+    while (queue.length > 0 && directoriesVisited < MAX_DIRECTORIES) {
+      const dirUrl = queue.shift()!;
+      directoriesVisited++;
+
+      const res = await sendPropfind(
+        dirUrl,
         "1",
         share.requestTimeoutMs,
         fetchImpl,
       );
-      if (subResult.status === 207) {
-        collectedRawEntries.push(...parseMultiStatusXml(subResult.xml));
+      if (res.status === 207) {
+        const entries = parseMultiStatusXml(res.xml);
+        for (const entry of entries) {
+          collectedRawEntries.push(entry);
+          const v = validateWebDavHref(entry.href, share);
+          if (v.ok && entry.isCollection && v.rawPath !== share.davRootPath) {
+            if (!visitedDirectoryPaths.has(v.rawPath)) {
+              visitedDirectoryPaths.add(v.rawPath);
+              queue.push(v.directUrl);
+            }
+          }
+        }
       } else {
         throw new Error(
-          `خواندن پوشه «${folderName}» در WebDAV ناموفق بود (کد وضعیت ${subResult.status}).`,
+          `خواندن پوشه در WebDAV ناموفق بود (کد وضعیت ${res.status}).`,
         );
       }
     }
@@ -532,6 +588,7 @@ export async function verifyDirectFileHead(
   directUrl: string,
   share: ValidatedShareConfig,
   fetchImpl: typeof fetch = fetch,
+  expectedExtension?: string,
 ): Promise<
   | {
       ok: true;
@@ -566,11 +623,16 @@ export async function verifyDirectFileHead(
     }
 
     const contentType = res.headers.get("content-type") ?? "";
-    if (!isPdfMimeType(contentType)) {
+    const leafName = validated.segments[validated.segments.length - 1];
+    const ext =
+      expectedExtension ??
+      (leafName.includes(".") ? "." + leafName.split(".").pop() : "");
+
+    if (!isAllowedMimeType(ext, contentType)) {
       return {
         ok: false,
         status: res.status,
-        message: "نوع محتوای بازگشتی از سرور مبدا PDF معتبر نیست.",
+        message: "نوع محتوای بازگشتی از سرور مبدا معتبر نیست.",
       };
     }
 
@@ -588,7 +650,7 @@ export async function verifyDirectFileHead(
     const contentDisposition = res.headers.get("content-disposition");
     return {
       ok: true,
-      contentType: "application/pdf",
+      contentType,
       contentLength,
       contentDisposition,
     };

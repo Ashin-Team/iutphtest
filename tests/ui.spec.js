@@ -1,24 +1,31 @@
 import { test, expect } from "@playwright/test";
+import { resources } from "../dist-server/catalog.js";
+import { collections } from "../dist-server/collections.js";
 
-test("archive artwork outage leaves reduced-motion navigation and search usable", async ({ page }) => {
+test("archive artwork outage leaves reduced-motion navigation and search usable", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.route("**/instrument-fragments.svg", route => route.abort());
+  await page.route("**/instrument-fragments.svg", (route) => route.abort());
   await page.goto("/");
   await expect(page.locator(".hero h1")).toHaveCSS("opacity", "1");
-  await expect(page.locator(".wave-scene")).toHaveAttribute("data-motion", "paused");
-  await page.locator(".collection-tile").click();
-  await expect(page).toHaveURL(/library\.html$/);
-  await page.getByRole("searchbox").fill("ميليكان");
-  await expect(page.locator(".resource")).toHaveCount(1);
-  await expect(page.locator(".resource h3")).toHaveText("آزمایش میلیکان");
+  await expect(page.locator(".wave-scene")).toHaveAttribute(
+    "data-motion",
+    "paused",
+  );
+  await page.locator(".collection-tile").first().click();
+  await expect(page).toHaveURL(/library\.html\?course=lab-optics$/);
+  await page.getByRole("searchbox").fill("مایكلسون");
+  await expect(page.locator(".resource")).toHaveCount(3);
   await expect(page.getByRole("searchbox")).toBeFocused();
 });
 
 for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
   for (const name of ["index", "library"]) {
-    test(`${name}: RTL and layout at ${width}px`, async ({
-      page,
-    }, testInfo) => {
+    test(`${name}: RTL and layout at ${width}px`, async (
+      { page },
+      testInfo,
+    ) => {
       await page.setViewportSize({ width, height: width >= 1024 ? 900 : 844 });
       const errors = [],
         external = [],
@@ -48,37 +55,24 @@ for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
         ),
       ).toBe(true);
       if (name === "library") {
-        await expect(page.locator(".resource")).toHaveCount(10);
-        await expect(page.locator(".download:disabled")).toHaveCount(10);
+        await expect(page.locator(".resource")).toHaveCount(86);
+        await expect(page.locator(".download:disabled")).toHaveCount(86);
         expect(await page.locator(".download").allTextContents()).toEqual(
-          Array(10).fill("به‌زودی"),
+          Array(86).fill("به‌زودی"),
         );
-        await expect(page.locator(".manual")).not.toContainText("PDF");
-        await expect(page.locator(".filename bdi")).toHaveText([
-          "میلیکان.pdf",
-          "فوتوالکتریک.pdf",
-          "فرانک هرتز.pdf",
-          "فرانک.pdf",
-          "زیمن.pdf",
-          "جسم سیاه.pdf",
-          "تامسون.pdf",
-          "آز نسبت بار به جرم الکترون1.pdf",
-          "آز بالمر1.pdf",
-        ]);
+        await expect(page.locator(".course-pill")).toHaveCount(12); // "همه دوره‌ها" + 11 courses
       } else {
-        await expect(page.locator(".collection-tile")).toHaveCount(1);
+        await expect(page.locator(".collection-tile")).toHaveCount(11);
         await expect(page.locator(".category-card")).toHaveCount(0);
-        await expect(page.locator(".collection-tile")).toHaveAttribute(
-          "href",
-          "./library.html",
-        );
-        await expect(page.locator(".collection-total")).toHaveText("۱۰ منبع");
-        await expect(page.locator(".collection-breakdown")).toHaveText(
-          "۱ دستورکار · ۹ گزارشکار",
-        );
+        await expect(
+          page.locator(".collection-tile").first(),
+        ).toHaveAttribute("href", "./library.html?course=lab-optics");
+        await expect(
+          page.locator(".collection-total").first(),
+        ).toHaveText("۱۷ منبع");
         await expect(page.locator('.wave-scene[role="img"]')).toBeVisible();
-        await expect(page.locator('.wave-scene')).toHaveAccessibleName(
-          'طرح نمادین تداخل موج‌های فیروزه‌ای و بنفش',
+        await expect(page.locator(".wave-scene")).toHaveAccessibleName(
+          "طرح نمادین تداخل موج‌های فیروزه‌ای و بنفش",
         );
         if (width <= 700) {
           const headlineTop = await page
@@ -115,6 +109,11 @@ for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
           expect(box.right).toBeLessThanOrEqual(width);
         }
       }
+      for (const h of await page
+        .locator(".course-pill")
+        .evaluateAll((es) => es.map((e) => e.getBoundingClientRect().height))) {
+        expect(h).toBeGreaterThanOrEqual(44);
+      }
       expect(errors).toEqual([]);
       expect(external).toEqual([]);
       expect(failures).toEqual([]);
@@ -139,9 +138,10 @@ test("collection directory scales from one to four RTL columns", async ({
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/index.html");
     const grid = page.locator(".collection-grid");
-    await expect(grid.locator(":scope > .collection-tile")).toHaveCount(1);
+    await expect(grid.locator(":scope > .collection-tile")).toHaveCount(11);
     const alignedRight = await page
       .locator(".collection-tile")
+      .first()
       .evaluate((tile) => {
         const card = tile.getBoundingClientRect();
         const parent = tile.parentElement.getBoundingClientRect();
@@ -149,26 +149,17 @@ test("collection directory scales from one to four RTL columns", async ({
       });
     expect(alignedRight).toBe(true);
 
-    const positions = await grid.evaluate((element, total) => {
+    const positions = await grid.evaluate((element) => {
       const templateColumns = getComputedStyle(element).gridTemplateColumns;
       const columns = templateColumns.trim().split(/\s+/).length;
-      const template = element.querySelector(".collection-tile");
-      for (let i = 1; i < total; i++) {
-        const tile = template.cloneNode(true);
-        tile.setAttribute("data-test-only", "true");
-        element.append(tile);
-      }
       const leftEdges = [...element.querySelectorAll(".collection-tile")].map(
         (tile) => Math.round(tile.getBoundingClientRect().left),
       );
-      element
-        .querySelectorAll("[data-test-only]")
-        .forEach((tile) => tile.remove());
       return { columns, visibleColumns: new Set(leftEdges).size };
-    }, 8);
+    });
     expect(positions.columns).toBe(expectedColumns);
     expect(positions.visibleColumns).toBe(expectedColumns);
-    await expect(grid.locator(":scope > .collection-tile")).toHaveCount(1);
+    await expect(grid.locator(":scope > .collection-tile")).toHaveCount(11);
   }
 });
 
@@ -176,34 +167,50 @@ test("navigation, filters, Persian search, empty state and safe downloads", asyn
   page,
 }, testInfo) => {
   await page.goto("/index.html");
-  await page.locator(".collection-tile").click();
-  await expect(page).toHaveURL(/library\.html$/);
+  await page.locator(".collection-tile").first().click();
+  await expect(page).toHaveURL(/library\.html\?course=lab-optics$/);
+
+  // Optics lab has 17 total items: 1 manual, 15 reports, 1 supplementary (xlsx)
+  await expect(page.locator(".resource")).toHaveCount(17);
+
   await page.locator("[data-category=report]").click();
-  await expect(page.locator(".resource")).toHaveCount(9);
+  await expect(page.locator(".resource")).toHaveCount(15);
   await expect(page.locator("[data-category=report]")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
+
   await page.locator("[data-category=manual]").click();
   await expect(page.locator(".resource")).toHaveCount(1);
+
   await page.locator("[data-category=all]").click();
-  await page.getByRole("searchbox").fill("ميليكان");
+  await expect(page.locator(".resource")).toHaveCount(17);
+
+  // Search with Arabic kaf variant "مایكلسون" matching "مایکلسون"
+  await page.getByRole("searchbox").fill("مایكلسون");
+  await expect(page.locator(".resource")).toHaveCount(3);
+
+  // Search with Fraunhofer
+  await page.getByRole("searchbox").fill("فرانهوفر");
   await expect(page.locator(".resource")).toHaveCount(1);
-  await expect(page.locator(".resource h3")).toHaveText("آزمایش میلیکان");
-  await page.getByRole("searchbox").fill("فرانک");
-  await expect(page.locator(".resource")).toHaveCount(2);
-  await page.getByRole("searchbox").fill("بدون نتیجه");
+  await expect(page.locator(".resource h3")).toContainText("فرانهوفر");
+
+  // Empty state
+  await page.getByRole("searchbox").fill("عبارت_بدون_نتیجه_تست");
   await expect(page.locator(".empty")).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("no-results.png"),
     fullPage: true,
   });
-  await page.getByRole("button", { name: "پاک کردن جست‌وجو" }).click();
-  await expect(page.locator(".resource")).toHaveCount(10);
-  await expect(page.locator(".download:disabled")).toHaveCount(10);
+
+  // Reset restores full 86 resources
+  await page.getByRole("button", { name: "پاک کردن فیلترها و جست‌وجو" }).click();
+  await expect(page.locator(".resource")).toHaveCount(86);
+  await expect(page.locator(".download:disabled")).toHaveCount(86);
   await expect(page.locator(".download").first()).toHaveAccessibleName(
-    "دانلود دستور کار فیزیک جدید؛ به‌زودی",
+    /دانلود .+؛ به‌زودی/,
   );
+
   let requestCount = 0;
   page.on("request", () => requestCount++);
   const requestCountBeforeClick = requestCount;
@@ -231,6 +238,12 @@ test("navigation, filters, Persian search, empty state and safe downloads", asyn
   await expect(
     page.locator('a[download],a[href="#"],a[href="#download"]'),
   ).toHaveCount(0);
+
+  // Course pills test: click "فیزیک جدید"
+  await page.locator('.course-pill[data-course="modern-physics"]').click();
+  await expect(page).toHaveURL(/course=modern-physics/);
+  await expect(page.locator(".resource")).toHaveCount(7);
+
   await page.reload();
-  await expect(page.locator(".resource")).toHaveCount(10);
+  await expect(page.locator(".resource")).toHaveCount(7);
 });

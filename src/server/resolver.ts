@@ -1,4 +1,4 @@
-import { resources } from "../catalog.js";
+import { resources, type ResourceCategory } from "../catalog.js";
 import type { AppConfig } from "./config.js";
 import {
   discoverShareResources,
@@ -9,6 +9,8 @@ import {
 
 export type PublicResourceItem = {
   id: string;
+  courseId: string;
+  category: ResourceCategory;
   available: boolean;
   status: ResourceAvailabilityStatus;
   sizeBytes: number | null;
@@ -80,14 +82,18 @@ export class ResourceResolver {
     status: "unconfigured" | "upstream_error",
     message: string,
   ): PublicResourceItem[] {
-    return resources.map((r) => ({
-      id: r.id,
-      available: false,
-      status,
-      sizeBytes: null,
-      mimeType: null,
-      message,
-    }));
+    return resources
+      .filter((r) => r.published)
+      .map((r) => ({
+        id: r.id,
+        courseId: r.courseId,
+        category: r.category,
+        available: false,
+        status,
+        sizeBytes: null,
+        mimeType: null,
+        message,
+      }));
   }
 
   private async ensureCatalog(forceRefresh = false): Promise<CacheState> {
@@ -146,6 +152,7 @@ export class ResourceResolver {
     totalCurated: number;
     message: string;
   }> {
+    const publishedCount = resources.filter((r) => r.published).length;
     if (!this.config.configured || !this.config.share) {
       return {
         ok: true,
@@ -153,7 +160,7 @@ export class ResourceResolver {
         upstreamReachable: false,
         cacheAgeSeconds: null,
         availableCount: 0,
-        totalCurated: resources.length,
+        totalCurated: publishedCount,
         message:
           this.config.configError ??
           "آدرس اشتراک مخزن فایل هنوز تنظیم نشده است.",
@@ -175,7 +182,7 @@ export class ResourceResolver {
         upstreamReachable: true,
         cacheAgeSeconds,
         availableCount,
-        totalCurated: resources.length,
+        totalCurated: publishedCount,
         message: "سرویس آماده است.",
       };
     } catch {
@@ -185,7 +192,7 @@ export class ResourceResolver {
         upstreamReachable: false,
         cacheAgeSeconds: null,
         availableCount: 0,
-        totalCurated: resources.length,
+        totalCurated: publishedCount,
         message:
           "ارتباط با مخزن فایل در حال حاضر برقرار نیست؛ صفحه کتابخانه فعال است.",
       };
@@ -207,27 +214,33 @@ export class ResourceResolver {
 
     try {
       const state = await this.ensureCatalog(false);
-      const publicItems: PublicResourceItem[] = resources.map((r) => {
-        const resolved = state.resourcesById.get(r.id);
-        if (!resolved) {
+      const publicItems: PublicResourceItem[] = resources
+        .filter((r) => r.published)
+        .map((r) => {
+          const resolved = state.resourcesById.get(r.id);
+          if (!resolved) {
+            return {
+              id: r.id,
+              courseId: r.courseId,
+              category: r.category,
+              available: false,
+              status: "missing",
+              sizeBytes: null,
+              mimeType: null,
+              message: "این فایل در مخزن یافت نشد.",
+            };
+          }
           return {
-            id: r.id,
-            available: false,
-            status: "missing",
-            sizeBytes: null,
-            mimeType: null,
-            message: "این فایل در مخزن یافت نشد.",
+            id: resolved.id,
+            courseId: resolved.courseId,
+            category: resolved.category,
+            available: resolved.available,
+            status: resolved.status,
+            sizeBytes: resolved.sizeBytes,
+            mimeType: resolved.mimeType,
+            message: resolved.message,
           };
-        }
-        return {
-          id: resolved.id,
-          available: resolved.available,
-          status: resolved.status,
-          sizeBytes: resolved.sizeBytes,
-          mimeType: resolved.mimeType,
-          message: resolved.message,
-        };
-      });
+        });
 
       return {
         ok: true,
@@ -261,7 +274,7 @@ export class ResourceResolver {
         message: string;
       }
   > {
-    const known = resources.find((r) => r.id === id);
+    const known = resources.find((r) => r.id === id && r.published);
     if (!known) {
       return {
         ok: false,
@@ -318,6 +331,7 @@ export class ResourceResolver {
         resolved.directUrl,
         this.config.share,
         this.fetchImpl,
+        known.extension,
       );
       if (!headCheck.ok) {
         this.clearCache();
