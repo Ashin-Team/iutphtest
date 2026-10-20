@@ -174,6 +174,11 @@ function getOrCreateHiddenDownloadFrame(): HTMLIFrameElement {
 if (isLibraryPage) {
   let params = new URLSearchParams(location.search);
   let selectedCourseSlug = params.get("course") || "all";
+  if (selectedCourseSlug !== "all" && !getCourseById(selectedCourseSlug)) {
+    selectedCourseSlug = "all";
+    params.delete("course");
+    history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params.toString() : ""));
+  }
   let selectedCategory = params.get("category") || "all";
 
   const searchInput = document.querySelector<HTMLInputElement>("#search")!;
@@ -260,6 +265,10 @@ if (isLibraryPage) {
     }
 
     coursePillsEl.innerHTML = html;
+    const activePill = coursePillsEl.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (activePill) {
+      activePill.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    }
   };
 
   const renderCategoryFilters = () => {
@@ -331,7 +340,8 @@ if (isLibraryPage) {
     }
 
     if (others.length > 0) {
-      let sectionTitle = "فایل‌ها و گزارشکارهای آزمایشگاه";
+      const currentCourse = selectedCourseSlug !== "all" ? getCourseById(selectedCourseSlug) : undefined;
+      let sectionTitle = currentCourse?.type === "theory" ? "فایل‌ها و منابع آموزشی درس" : "فایل‌ها و گزارشکارهای آزمایشگاه";
       if (selectedCategory === "report") sectionTitle = "گزارشکارهای آزمایشگاه";
       else if (selectedCategory === "lecture")
         sectionTitle = "جزوات و درسنامه‌های آموزشی";
@@ -508,6 +518,9 @@ if (isLibraryPage) {
   window.addEventListener("popstate", () => {
     const p = new URLSearchParams(location.search);
     selectedCourseSlug = p.get("course") || "all";
+    if (selectedCourseSlug !== "all" && !getCourseById(selectedCourseSlug)) {
+      selectedCourseSlug = "all";
+    }
     selectedCategory = p.get("category") || "all";
     cancelReveals();
     render();
