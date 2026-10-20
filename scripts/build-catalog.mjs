@@ -193,7 +193,7 @@ export function formatResource(f) {
     extension: f.extension,
     mimeType: f.mimeType,
     sizeBytes: f.sizeBytes,
-    published: true,
+    published: !requiresReview,
     subgroup,
     requiresReview,
   };

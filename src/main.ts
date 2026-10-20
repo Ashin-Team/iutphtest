@@ -91,6 +91,8 @@ function buildCollectionTiles(): string {
         breakdownText = `${number(reports)} گزارشکار`;
       } else if (lectures > 0 && textbooks > 0) {
         breakdownText = `${number(lectures)} جزوه <span aria-hidden="true">·</span> ${number(textbooks)} کتاب مرجع`;
+      } else if (items.length > 1) {
+        breakdownText = `${number(items.length)} منبع آموزشی`;
       } else if (lectures > 0) {
         breakdownText = `${number(lectures)} جزوه و درسنامه`;
       } else {
@@ -115,7 +117,9 @@ function buildCollectionTiles(): string {
     .join("");
 }
 
-const home = `<main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy">${badge(`کتابخانه فیزیک · ۱۱ مجموعه · ${number(resources.length)} منبع`)}<h1>دنیای فیزیک،<br> <span>منظم‌تر از همیشه</span></h1><p>دستورکارها، گزارشکارها، جزوات و کتب مرجع فیزیک،<br class="desktop-break"> در یک مجموعه، کنار هم.</p><div class="hero-actions"><a class="button primary" href="./library.html">مشاهده منابع و فایل‌ها ${icon("arrow")}</a><a class="button secondary" href="./library.html#courses">مجموعه‌های آموزشی <span class="count">${number(collections.length)}</span></a></div></div><div class="wave-panel">${waveMarkup}<span class="wave-caption" dir="ltr">ψ · λ</span></div></div></section><section class="collection" id="courses"><div class="container"><div class="section-heading"><div><span class="eyebrow">${icon("flask")} فهرست کتابخانه</span><h2>مجموعه‌های آموزشی</h2><p>دسترسی به مجموعه‌های منابع آزمایشگاهی و دروس فیزیک</p></div><span class="total"><span class="dot"></span>${number(collections.length)} مجموعه</span></div><div class="collection-grid">${buildCollectionTiles()}</div></div></section></main>`;
+const publishedTotal = resources.filter((r) => r.published).length;
+
+const home = `<main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy">${badge(`کتابخانه فیزیک · ۱۱ مجموعه · ${number(publishedTotal)} منبع`)}<h1>دنیای فیزیک،<br> <span>منظم‌تر از همیشه</span></h1><p>دستورکارها، گزارشکارها، جزوات و کتب مرجع فیزیک،<br class="desktop-break"> در یک مجموعه، کنار هم.</p><div class="hero-actions"><a class="button primary" href="./library.html">مشاهده منابع و فایل‌ها ${icon("arrow")}</a><a class="button secondary" href="./library.html#courses">مجموعه‌های آموزشی <span class="count">${number(collections.length)}</span></a></div></div><div class="wave-panel">${waveMarkup}<span class="wave-caption" dir="ltr">ψ · λ</span></div></div></section><section class="collection" id="courses"><div class="container"><div class="section-heading"><div><span class="eyebrow">${icon("flask")} فهرست کتابخانه</span><h2>مجموعه‌های آموزشی</h2><p>دسترسی به مجموعه‌های منابع آزمایشگاهی و دروس فیزیک</p></div><span class="total"><span class="dot"></span>${number(collections.length)} مجموعه</span></div><div class="collection-grid">${buildCollectionTiles()}</div></div></section></main>`;
 
 const libraryPage = `<main id="main" class="container library"><nav class="breadcrumb" aria-label="مسیر صفحه" id="breadcrumb"></nav><section class="library-intro" id="library-intro"></section><div class="course-pills" role="tablist" aria-label="انتخاب درس یا آزمایشگاه" id="course-pills"></div><section class="controls" aria-label="جست‌وجو و دسته‌بندی"><div class="categories" role="group" aria-label="دسته منابع" id="categories-group"></div><div class="search">${icon("search")}<label class="sr-only" for="search">جست‌وجو در فایل‌ها</label><input type="search" id="search" placeholder="جست‌وجو در فایل‌ها و عناوین..." autocomplete="off"></div></section><div id="download-feedback" class="download-feedback" role="status" aria-live="polite" hidden></div><div id="catalog"></div><p class="sr-only" id="results-status" role="status"></p></main>`;
 
@@ -238,8 +242,8 @@ if (isLibraryPage) {
       introEl.innerHTML = `${badge(`${courseTypeLabel} · ${number(courseItems.length)} منبع`)}<h1>${escapeHtml(currentCourse.title)}</h1><p>${escapeHtml(currentCourse.description)}</p>`;
     } else {
       document.title = "منابع آموزشی | کتابخانه فیزیک";
-      breadcrumbEl.innerHTML = `<a href="./index.html">خانه</a><span aria-hidden="true">‹</span><span aria-current="page">تمام منابع (${number(resources.length)})</span>`;
-      introEl.innerHTML = `${badge(`کتابخانه جامع · ۱۱ مجموعه آموزشی · ${number(resources.length)} منبع`)}<h1>فهرست کامل منابع و فایل‌ها</h1><p>دستورکارها، گزارشکارها، جزوات، تکالیف و کتب مرجع دانشکده فیزیک</p>`;
+      breadcrumbEl.innerHTML = `<a href="./index.html">خانه</a><span aria-hidden="true">‹</span><span aria-current="page">تمام منابع (${number(publishedTotal)})</span>`;
+      introEl.innerHTML = `${badge(`کتابخانه جامع · ۱۱ مجموعه آموزشی · ${number(publishedTotal)} منبع`)}<h1>فهرست کامل منابع و فایل‌ها</h1><p>دستورکارها، گزارشکارها، جزوات، تکالیف و کتب مرجع دانشکده فیزیک</p>`;
     }
   };
 

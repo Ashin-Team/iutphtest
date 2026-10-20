@@ -1,6 +1,6 @@
-# کتابخانه فیزیک — Phase 2 (IUTBox Direct Download Integration)
+# کتابخانه فیزیک — Physics Library (IUT Physics Department)
 
-Persian RTL web application for the **آز جدید** physics laboratory collection, with a lightweight Node.js + TypeScript backend that verifies curated resources on IUTBox via WebDAV and triggers direct browser downloads without opening the IUTBox UI or proxying PDF bytes through the server.
+Persian RTL web application for the **11 educational courses and laboratories** of the Department of Physics at Isfahan University of Technology (IUT), covering an audited 86-file library (82 published resources, 4 held for publication review) backed by Nextcloud WebDAV (`IUTBox`). Features a lightweight Node.js + TypeScript backend that verifies curated resources via WebDAV and triggers direct browser downloads without opening the IUTBox UI or proxying file bytes through the server.
 
 ## Run, build, and verify
 
@@ -16,37 +16,66 @@ cp .env.example .env
 npm run dev          # Vite dev server + same-origin /api middleware
 npm run build        # Typecheck + build backend (dist-server/) + build frontend (dist/)
 npm start            # Start production server on HOST:PORT (default 127.0.0.1:3001)
-npm run verify:iutbox # Verify configured IUTBox share and all 10 curated resources
+npm run verify:iutbox # Verify configured IUTBox share and all 82 published resources
 ```
 
-- Home: `/` or `/index.html`
-- Resource library: `/library.html` (and `/library`)
-- Category shortcuts: `/library.html?category=manual` and `?category=report`
-- Backend API endpoints:
-  - `GET /api/health`
-  - `GET /api/resources`
-  - `GET /api/download/:id/check`
-  - `GET /api/download/:id`
+- **Home**: `/` or `/index.html` (Kinetic wave hero, course directory tiles, global metrics)
+- **Resource library**: `/library.html` (and `/library`)
+- **Course shortcuts**: `/library.html?course=lab-optics`, `?course=modern-physics`, etc.
+- **Category shortcuts**: `/library.html?category=manual`, `?category=report`, `?category=lecture`, etc.
+- **Backend API endpoints**:
+  - `GET /api/health` — Service readiness, configured status, and curated counts
+  - `GET /api/resources` — Catalog list of published resources and upstream availability
+  - `GET /api/download/:id/check` — Pre-flight availability probe before download
+  - `GET /api/download/:id` — HTTP 302 redirect directly to verified WebDAV file URL
 
 ## Architecture & security highlights
 
-- **Preserved Phase 1 UI**: Both pages share `src/main.ts` and `src/style.css`. The curated ten-item catalog lives in `src/catalog.ts` and the single `آز جدید` collection lives in `src/collections.ts`. Uncurated files in IUTBox are never auto-published.
-- **Direct download without IUTBox UI**: Clicking an enabled download button checks availability via `/api/download/:id/check` and navigates a hidden `<iframe>` to `/api/download/:id`, which responds with `302 Found` to the exact verified IUTBox WebDAV file URL (`Content-Disposition: attachment`). The user remains on `/library.html` and PDF bytes travel directly from IUTBox to the browser.
-- **Environment-driven config**: All share URLs and host settings are read from environment variables / local `.env` (see `.env.example`). No share tokens or production domains are hardcoded in tracked files.
+- **86-File, 11-Course Educational Library**: Organizes resources across 9 laboratories and 2 theoretical courses (`lab-optics`, `lab-physics-1`, `lab-physics-2`, `lab-physics-3`, `lab-advanced-physics`, `lab-solid-state`, `lab-modern-physics`, `lab-chemistry`, `lab-nuclear-physics`, `modern-physics`, `physics-3`).
+- **Publication-Review Gap Resolution**: Four copyright-sensitive textbook and solution manual files are preserved in the internal catalog data model, but are marked `published: false` and kept strictly inaccessible through both UI and API endpoints until formal departmental copyright approval. Exactly 82 resources are published.
+- **Preserved Kinetic Physics Hero**: The Persian RTL dark visual interface preserves the interactive wave hero and restrained instrument aesthetic, with full responsive layouts across 320px–1920px viewports.
+- **Direct download without IUTBox UI**: Clicking an enabled download button checks availability via `/api/download/:id/check` and dispatches via an unsandboxed hidden `<iframe>` to `/api/download/:id`, which responds with `302 Found` to the exact verified IUTBox WebDAV file URL (`Content-Disposition: attachment`). The user remains on `/library.html` and file bytes travel directly from IUTBox to the browser.
+- **Strict Curated Allowlist**: Only explicitly curated, published items in `src/catalog.ts` can be enumerated, checked, or downloaded. Uncurated or held files in the remote share are never auto-published or accessible via API.
 
-## Automated tests
+## Environment variables
+
+Only the following environment variables are actually read and parsed by `src/server/config.ts`:
+
+| Variable | Required | Default | Description |
+| :--- | :---: | :---: | :--- |
+| `IUTBOX_SHARE_URL` | **Yes** (for downloads) | *none* | Full public share URL on Nextcloud / IUTBox (e.g. `https://iutbox.iut.ac.ir/index.php/s/YOUR_SHARE_TOKEN`). HTTPS is strictly required in production. Host, origin, and token are parsed directly from this URL. |
+| `IUTBOX_CACHE_TTL_SECONDS` | No | `600` | In-memory cache duration for WebDAV PROPFIND responses in seconds (integer between 5 and 86,400). |
+| `IUTBOX_REQUEST_TIMEOUT_MS` | No | `8000` | Upstream HTTP timeout for WebDAV and HEAD requests in milliseconds (integer between 500 and 60,000). |
+| `NODE_ENV` | No | `production` | Application runtime environment (`production` or `development`). |
+| `HOST` | No | `127.0.0.1` | Server bind host. |
+| `PORT` | No | `3001` | Server HTTP port (integer between 0 and 65,535). |
+| `PUBLIC_SITE_URL` | No | *null* | Public canonical origin of the frontend web application, used for reverse proxy validation. |
+| `IUTBOX_DISABLE_DOTENV` | No | *unset* | Set to `1` to bypass loading `.env` files and rely solely on process environment variables. |
+| `IUTBOX_ALLOW_INSECURE_TEST_HTTP` | No | *unset* | Set to `1` only during test suites to permit mock HTTP WebDAV upstreams. |
+
+> **Note**: Variables such as `IUTBOX_BASE_URL` or `IUTBOX_SHARE_TOKEN` are **not** read by `src/server/config.ts`. The host, origin, and share token are parsed directly from `IUTBOX_SHARE_URL`.
+
+## Automated tests & verification
 
 ```sh
-npx playwright install chromium
+# Run full automated test suite (Playwright)
 npm test
-# Or use an existing local Chromium installation:
-CHROMIUM_PATH=/usr/bin/chromium npm test
+
+# Run audit invariant validator (30/30 inventory checks)
+node docs/audits/iutbox/validate-invariants.mjs
+
+# Optional: live IUTBox WebDAV verification & download smoke test
+$env:IUTBOX_SHARE_URL="https://iutbox.iut.ac.ir/index.php/s/4sEf8iFHzTbo23e" # PowerShell
+# export IUTBOX_SHARE_URL="https://iutbox.iut.ac.ir/index.php/s/4sEf8iFHzTbo23e" # Bash
+npm run verify:iutbox
+npx playwright test tests/download.spec.js -g "LIVE IUTBox"
 ```
 
 Tests cover:
-- `tests/ui.spec.js`: Both pages across 8 viewports (`320px`–`1920px`), RTL, local fonts, 44px touch targets, 1–4 column responsive grid, category filtering, and Persian/Arabic search normalization.
-- `tests/backend.spec.js`: Environment config validation, WebDAV `207 Multi-Status` parsing, Persian/Arabic normalization, `فرانک.pdf` vs `فرانک هرتز.pdf` disambiguation, missing/ambiguous/invalid-MIME handling, `Depth: infinity` to `Depth: 1` fallback, caching, and API security.
-- `tests/download.spec.js`: Hidden-iframe browser download flow, error banner handling when upstream fails, and an optional live IUTBox smoke test when `IUTBOX_SHARE_URL` is set in the environment.
+- `tests/ui.spec.js`: Both pages across 8 viewports (`320px`–`1920px`), RTL, local fonts, 44px touch targets, 1–4 column responsive grid, category filtering, course pills, and Persian/Arabic search normalization.
+- `tests/backend.spec.js`: Environment config validation, WebDAV `207 Multi-Status` parsing, 86-resource data model, publication-review gap, 4-level deep paths, non-PDF types (.xlsx, .docx, .jpg), traversal protection, `Depth: infinity` to `Depth: 1` fallback, caching, and API security.
+- `tests/download.spec.js`: Hidden-iframe browser download flow, error banner handling, and optional live IUTBox smoke test against the live Nextcloud WebDAV share.
+- `tests/motion.spec.js`: Kinetic physics wave lifecycle, intersection observer pause/resume, search focus preservation, and reduced-motion fallbacks.
 
 ## Production deployment & service management
 
@@ -84,5 +113,4 @@ Use the repository-root management script `./manage.sh` for all service operatio
   ./manage.sh restart
   ```
 
-See [`docs/phase2-download-integration.md`](./docs/phase2-download-integration.md) and [`deploy/`](./deploy/) (`iutphtest.service.example`, `physics-library.service.example`, `nginx-physics-library.conf.example`) for full infrastructure details.
-
+See [`docs/implementation/iutbox-resource-migration-handoff.md`](./docs/implementation/iutbox-resource-migration-handoff.md) and [`deploy/`](./deploy/) (`iutphtest.service.example`, `physics-library.service.example`, `nginx-physics-library.conf.example`) for full infrastructure details.

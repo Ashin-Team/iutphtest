@@ -169,11 +169,20 @@ test("curated catalog data model strictly verifies all 86 files, 11 courses, byt
   );
   expect(parenFile).toBeDefined();
 
-  // 8. Categories taxonomy verification
+  // 8. Categories taxonomy verification and publication review status
+  const published = resources.filter((r) => r.published);
+  const requiresReview = resources.filter((r) => r.requiresReview);
+  expect(published).toHaveLength(82);
+  expect(requiresReview).toHaveLength(4);
+
   for (const r of resources) {
     expect(CATEGORY_LABELS[r.category]).toBeDefined();
-    expect(r.published).toBe(true);
     expect(r.sizeBytes).toBeGreaterThan(0);
+    if (r.requiresReview) {
+      expect(r.published).toBe(false);
+    } else {
+      expect(r.published).toBe(true);
+    }
   }
 });
 
@@ -523,25 +532,43 @@ test("Backend HTTP API endpoints: /api/health, /api/resources, /api/download/:id
   const apiBase = `http://127.0.0.1:${server.address().port}`;
 
   try {
-    // 1. Health endpoint reports 86 totalCurated
+    // 1. Health endpoint reports 82 published totalCurated
     const healthRes = await fetch(`${apiBase}/api/health`);
     expect(healthRes.status).toBe(200);
     const healthData = await healthRes.json();
     expect(healthData.ok).toBe(true);
     expect(healthData.configured).toBe(true);
     expect(healthData.upstreamReachable).toBe(true);
-    expect(healthData.totalCurated).toBe(86);
+    expect(healthData.totalCurated).toBe(82);
     expect(healthData.availableCount).toBe(2);
     expect(JSON.stringify(healthData)).not.toContain(SAMPLE_TOKEN);
 
-    // 2. Resources endpoint returns 86 items with courseId and category
+    // 2. Resources endpoint returns 82 published items with courseId and category
     const res1 = await fetch(`${apiBase}/api/resources`);
     expect(res1.status).toBe(200);
     const resData = await res1.json();
-    expect(resData.resources).toHaveLength(86);
+    expect(resData.resources).toHaveLength(82);
     expect(resData.resources[0].courseId).toBeDefined();
     expect(resData.resources[0].category).toBeDefined();
     expect(propfindCount).toBe(1);
+
+    // 2b. The 4 requiresReview items are held unpublished: inaccessible through both UI and API
+    const reviewIds = [
+      "file_5fd7bdf50974ef05",
+      "file_e78a653ba0514344",
+      "file_38095ec86e0c5941",
+      "file_d2ec0ea777f1164d",
+    ];
+    for (const revId of reviewIds) {
+      expect(resData.resources.some((r) => r.id === revId)).toBe(false);
+      const checkRev = await fetch(`${apiBase}/api/download/${revId}/check`);
+      expect(checkRev.status).toBe(404);
+      const dlRev = await fetch(`${apiBase}/api/download/${revId}`, {
+        redirect: "manual",
+      });
+      expect(dlRev.status).toBe(404);
+      expect(dlRev.headers.get("location")).toBeNull();
+    }
 
     // 3. Check known available XLSX resource
     const checkOk = await fetch(`${apiBase}/api/download/${xlsxRes.id}/check`);

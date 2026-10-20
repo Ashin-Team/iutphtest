@@ -1,3 +1,4 @@
+import { resources } from "../catalog.js";
 import { loadConfig } from "../server/config.js";
 import {
   discoverShareResources,
@@ -23,19 +24,34 @@ async function main() {
       `[verify:iutbox] Total validated WebDAV entries in share: ${discovered.validatedEntries.length}`,
     );
 
-    let allAvailable = true;
+    const publishedCatalog = new Set(
+      resources.filter((r) => r.published).map((r) => r.id),
+    );
+    let allPublishedAvailable = true;
     let availableCount = 0;
-    const courseSummary = new Map<string, { total: number; available: number }>();
+    let heldReviewCount = 0;
+    const courseSummary = new Map<
+      string,
+      { total: number; available: number; published: number }
+    >();
 
     for (const r of discovered.resources) {
+      const isPublished = publishedCatalog.has(r.id);
       if (r.available) {
         availableCount++;
+      } else if (isPublished) {
+        allPublishedAvailable = false;
       } else {
-        allAvailable = false;
+        heldReviewCount++;
       }
 
-      const c = courseSummary.get(r.courseId) ?? { total: 0, available: 0 };
+      const c = courseSummary.get(r.courseId) ?? {
+        total: 0,
+        available: 0,
+        published: 0,
+      };
       c.total++;
+      if (isPublished) c.published++;
       if (r.available) c.available++;
       courseSummary.set(r.courseId, c);
     }
@@ -43,12 +59,12 @@ async function main() {
     console.log("\n[verify:iutbox] Course breakdown:");
     for (const [courseId, stats] of courseSummary) {
       console.log(
-        `  - ${courseId}: ${stats.available}/${stats.total} available`,
+        `  - ${courseId}: ${stats.available}/${stats.published} published available (${stats.total} total cataloged)`,
       );
     }
 
     console.log(
-      `\n[verify:iutbox] Overall: ${availableCount}/${discovered.resources.length} curated resources available.`,
+      `\n[verify:iutbox] Overall: ${availableCount}/${publishedCatalog.size} published curated resources available (${heldReviewCount} held for publication review).`,
     );
 
     const smallestAvailable = [...discovered.resources]
@@ -69,18 +85,18 @@ async function main() {
           `[verify:iutbox] HEAD check passed for [${smallestAvailable.id}] (${smallestAvailable.resolvedFilename}): Content-Type=${headRes.contentType}, Content-Length=${headRes.contentLength}, Content-Disposition=${headRes.contentDisposition ?? "none"}`,
         );
       } else {
-        allAvailable = false;
+        allPublishedAvailable = false;
         console.error(
           `[verify:iutbox] HEAD check failed for [${smallestAvailable.id}]: ${headRes.message}`,
         );
       }
     }
 
-    if (!allAvailable) {
+    if (!allPublishedAvailable) {
       process.exit(2);
     }
     console.log(
-      `[verify:iutbox] All ${discovered.resources.length} curated resources verified.`,
+      `[verify:iutbox] All ${publishedCatalog.size} published curated resources verified (${heldReviewCount} held for review).`,
     );
   } catch (err) {
     console.error(
