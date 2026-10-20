@@ -247,3 +247,19 @@ test("navigation, filters, Persian search, empty state and safe downloads", asyn
   await page.reload();
   await expect(page.locator(".resource")).toHaveCount(3);
 });
+
+test("homepage hero secondary CTA jumps to educational collections section", async ({
+  page,
+}) => {
+  await page.goto("/index.html");
+  const secondaryCta = page.locator(".hero-actions a.secondary");
+  await expect(secondaryCta).toHaveAttribute("href", "#courses");
+  await expect(page.locator("section#courses")).toBeVisible();
+
+  await secondaryCta.click();
+
+  // URL should have #courses hash and remain on homepage without navigating to library.html
+  expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
+  expect(page.url()).not.toContain("library.html");
+  await expect(page.locator("#courses")).toBeInViewport();
+});
