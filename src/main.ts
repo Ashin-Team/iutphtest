@@ -348,7 +348,7 @@ if (isLibraryPage) {
             r.category === "lecture" || r.category === "textbook"
               ? "book"
               : "document";
-          return `<article class="report-row resource" data-id="${r.id}"><span class="row-number">${rowNum}</span><div class="report-title-cell"><h3>${icon(iconName)}<span>${escapeHtml(r.title)}</span></h3><div class="report-tags">${formatBadge(r.extension)}<span class="resource-size">${formatBytes(r.sizeBytes)}</span>${r.subgroup ? `<span class="resource-subgroup">${escapeHtml(r.subgroup)}</span>` : ""}${r.requiresReview ? `<span class="review-badge" title="نیاز به بازبینی دسترسی پیش از انتشار رسمی">نیازمند بازبینی</span>` : ""}</div></div><div class="filename"><bdi dir="ltr">${escapeHtml(r.filename)}</bdi></div>${downloadButtonHtml(r)}</article>`;
+          return `<article class="report-row resource" data-id="${r.id}"><span class="row-number">${rowNum}</span><div class="report-title-cell"><h3>${icon(iconName)}<span>${escapeHtml(r.title)}</span></h3><div class="report-tags">${formatBadge(r.extension)}<span class="resource-size">${formatBytes(r.sizeBytes)}</span>${r.subgroup ? `<span class="resource-subgroup">${escapeHtml(r.subgroup)}</span>` : ""}${!r.published && r.requiresReview ? `<span class="review-badge" title="نیاز به بازبینی دسترسی پیش از انتشار رسمی">نیازمند بازبینی</span>` : ""}</div></div><div class="filename"><bdi dir="ltr">${escapeHtml(r.filename)}</bdi></div>${downloadButtonHtml(r)}</article>`;
         })
         .join("")}</div></section>`;
     }

@@ -1207,7 +1207,7 @@ export const resources: CuratedResource[] = [
     "extension": ".pdf",
     "mimeType": "application/pdf",
     "sizeBytes": 11911444,
-    "published": false,
+    "published": true,
     "subgroup": "کتاب و حل‌المسائل تیپلر",
     "requiresReview": true
   },
@@ -1221,7 +1221,7 @@ export const resources: CuratedResource[] = [
     "extension": ".pdf",
     "mimeType": "application/pdf",
     "sizeBytes": 16058115,
-    "published": false,
+    "published": true,
     "subgroup": "کتاب و حل‌المسائل تیپلر",
     "requiresReview": true
   },
@@ -1235,7 +1235,7 @@ export const resources: CuratedResource[] = [
     "extension": ".pdf",
     "mimeType": "application/pdf",
     "sizeBytes": 2591256,
-    "published": false,
+    "published": true,
     "subgroup": "کتاب و حل‌المسائل کرین",
     "requiresReview": true
   },
@@ -1249,7 +1249,7 @@ export const resources: CuratedResource[] = [
     "extension": ".pdf",
     "mimeType": "application/pdf",
     "sizeBytes": 37111112,
-    "published": false,
+    "published": true,
     "subgroup": "کتاب و حل‌المسائل کرین",
     "requiresReview": true
   }

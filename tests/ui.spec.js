@@ -55,10 +55,10 @@ for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
         ),
       ).toBe(true);
       if (name === "library") {
-        await expect(page.locator(".resource")).toHaveCount(82);
-        await expect(page.locator(".download:disabled")).toHaveCount(82);
+        await expect(page.locator(".resource")).toHaveCount(86);
+        await expect(page.locator(".download:disabled")).toHaveCount(86);
         expect(await page.locator(".download").allTextContents()).toEqual(
-          Array(82).fill("به‌زودی"),
+          Array(86).fill("به‌زودی"),
         );
         await expect(page.locator(".course-pill")).toHaveCount(12); // "همه دوره‌ها" + 11 courses
       } else {
@@ -203,10 +203,10 @@ test("navigation, filters, Persian search, empty state and safe downloads", asyn
     fullPage: true,
   });
 
-  // Reset restores full 82 published resources
+  // Reset restores full 86 published resources
   await page.getByRole("button", { name: "پاک کردن فیلترها و جست‌وجو" }).click();
-  await expect(page.locator(".resource")).toHaveCount(82);
-  await expect(page.locator(".download:disabled")).toHaveCount(82);
+  await expect(page.locator(".resource")).toHaveCount(86);
+  await expect(page.locator(".download:disabled")).toHaveCount(86);
   await expect(page.locator(".download").first()).toHaveAccessibleName(
     /دانلود .+؛ به‌زودی/,
   );
@@ -239,13 +239,23 @@ test("navigation, filters, Persian search, empty state and safe downloads", asyn
     page.locator('a[download],a[href="#"],a[href="#download"]'),
   ).toHaveCount(0);
 
-  // Course pills test: click "فیزیک جدید" (3 published resources; 4 held for copyright review)
+  // Course pills test: click "فیزیک جدید" (7 published resources including textbooks and solutions)
   await page.locator('.course-pill[data-course="modern-physics"]').click();
   await expect(page).toHaveURL(/course=modern-physics/);
-  await expect(page.locator(".resource")).toHaveCount(3);
+  await expect(page.locator(".resource")).toHaveCount(7);
 
   await page.reload();
-  await expect(page.locator(".resource")).toHaveCount(3);
+  await expect(page.locator(".resource")).toHaveCount(7);
+
+  // Test textbook category filter on modern-physics: exactly 2 textbooks
+  await page.locator('button[data-category="textbook"]').click();
+  await expect(page).toHaveURL(/category=textbook/);
+  await expect(page.locator(".resource")).toHaveCount(2);
+
+  // Test solution category filter on modern-physics: exactly 2 solutions
+  await page.locator('button[data-category="solution"]').click();
+  await expect(page).toHaveURL(/category=solution/);
+  await expect(page.locator(".resource")).toHaveCount(2);
 });
 
 test("homepage hero secondary CTA jumps to educational collections section", async ({

@@ -172,17 +172,13 @@ test("curated catalog data model strictly verifies all 86 files, 11 courses, byt
   // 8. Categories taxonomy verification and publication review status
   const published = resources.filter((r) => r.published);
   const requiresReview = resources.filter((r) => r.requiresReview);
-  expect(published).toHaveLength(82);
+  expect(published).toHaveLength(86);
   expect(requiresReview).toHaveLength(4);
 
   for (const r of resources) {
     expect(CATEGORY_LABELS[r.category]).toBeDefined();
     expect(r.sizeBytes).toBeGreaterThan(0);
-    if (r.requiresReview) {
-      expect(r.published).toBe(false);
-    } else {
-      expect(r.published).toBe(true);
-    }
+    expect(r.published).toBe(true);
   }
 });
 
@@ -539,7 +535,7 @@ test("Backend HTTP API endpoints: /api/health, /api/resources, /api/download/:id
     expect(healthData.ok).toBe(true);
     expect(healthData.configured).toBe(true);
     expect(healthData.upstreamReachable).toBe(true);
-    expect(healthData.totalCurated).toBe(82);
+    expect(healthData.totalCurated).toBe(86);
     expect(healthData.availableCount).toBe(2);
     expect(JSON.stringify(healthData)).not.toContain(SAMPLE_TOKEN);
 
@@ -547,22 +543,28 @@ test("Backend HTTP API endpoints: /api/health, /api/resources, /api/download/:id
     const res1 = await fetch(`${apiBase}/api/resources`);
     expect(res1.status).toBe(200);
     const resData = await res1.json();
-    expect(resData.resources).toHaveLength(82);
+    expect(resData.resources).toHaveLength(86);
     expect(resData.resources[0].courseId).toBeDefined();
     expect(resData.resources[0].category).toBeDefined();
     expect(propfindCount).toBe(1);
 
-    // 2b. The 4 requiresReview items are held unpublished: inaccessible through both UI and API
-    const reviewIds = [
+    // 2b. The 4 approved modern physics items are published in /api/resources
+    const approvedIds = [
       "file_5fd7bdf50974ef05",
       "file_e78a653ba0514344",
       "file_38095ec86e0c5941",
       "file_d2ec0ea777f1164d",
     ];
-    for (const revId of reviewIds) {
-      expect(resData.resources.some((r) => r.id === revId)).toBe(false);
+    for (const revId of approvedIds) {
+      expect(resData.resources.some((r) => r.id === revId)).toBe(true);
+      const resItem = resData.resources.find((r) => r.id === revId);
+      expect(resItem.courseId).toBe("modern-physics");
+      expect(["textbook", "solution"]).toContain(resItem.category);
       const checkRev = await fetch(`${apiBase}/api/download/${revId}/check`);
       expect(checkRev.status).toBe(404);
+      const checkRevData = await checkRev.json();
+      expect(checkRevData.available).toBe(false);
+      expect(checkRevData.status).toBe("missing");
       const dlRev = await fetch(`${apiBase}/api/download/${revId}`, {
         redirect: "manual",
       });
@@ -631,5 +633,167 @@ test("Backend HTTP API endpoints: /api/health, /api/resources, /api/download/:id
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await new Promise((resolve) => mockUpstream.close(resolve));
+  }
+});
+
+test("all four modern-physics resources are published and correctly configured in catalog and WebDAV resolver", async () => {
+  const expectedItems = [
+    {
+      id: "file_5fd7bdf50974ef05",
+      courseId: "modern-physics",
+      category: "solution",
+      title: "حل‌المسائل فیزیک جدید تیپلر (ویرایش ششم)",
+      filename: "حل_المسائل_ویرایش_ششم_فیزیک_جدید_تیلپر_.pdf",
+      relativePath: "فیزیک جدید/تیپلر/حل_المسائل_ویرایش_ششم_فیزیک_جدید_تیلپر_.pdf",
+      subgroup: "کتاب و حل‌المسائل تیپلر",
+      extension: ".pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 11911444,
+    },
+    {
+      id: "file_e78a653ba0514344",
+      courseId: "modern-physics",
+      category: "textbook",
+      title: "کتاب فیزیک جدید تیپلر (ویرایش ششم)",
+      filename: "ویرایش ششم فیزیک جدید تیپلر .pdf",
+      relativePath: "فیزیک جدید/تیپلر/ویرایش ششم فیزیک جدید تیپلر .pdf",
+      subgroup: "کتاب و حل‌المسائل تیپلر",
+      extension: ".pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 16058115,
+    },
+    {
+      id: "file_38095ec86e0c5941",
+      courseId: "modern-physics",
+      category: "solution",
+      title: "حل تمرین‌های فیزیک جدید کرین (فصل‌های ۱ تا ۷ فارسی)",
+      filename: "حل فیزیک جدید کرین فارسی 1تا7.pdf",
+      relativePath: "فیزیک جدید/کرین/حل فیزیک جدید کرین فارسی 1تا7.pdf",
+      subgroup: "کتاب و حل‌المسائل کرین",
+      extension: ".pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 2591256,
+    },
+    {
+      id: "file_d2ec0ea777f1164d",
+      courseId: "modern-physics",
+      category: "textbook",
+      title: "کتاب فیزیک جدید کرین (ترجمه فارسی)",
+      filename: "فیزیک جدید کرین.pdf",
+      relativePath: "فیزیک جدید/کرین/فیزیک جدید کرین.pdf",
+      subgroup: "کتاب و حل‌المسائل کرین",
+      extension: ".pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 37111112,
+    },
+  ];
+
+  // 1. Verify exact fields in curated catalog
+  for (const exp of expectedItems) {
+    const res = resources.find((r) => r.id === exp.id);
+    expect(res, `Resource ${exp.id} must exist in catalog`).toBeDefined();
+    expect(res.courseId).toBe(exp.courseId);
+    expect(res.category).toBe(exp.category);
+    expect(res.title).toBe(exp.title);
+    expect(res.filename).toBe(exp.filename);
+    expect(res.relativePath).toBe(exp.relativePath);
+    expect(res.subgroup).toBe(exp.subgroup);
+    expect(res.extension).toBe(exp.extension);
+    expect(res.mimeType).toBe(exp.mimeType);
+    expect(res.sizeBytes).toBe(exp.sizeBytes);
+    expect(res.published).toBe(true);
+    expect(res.requiresReview).toBe(true);
+  }
+
+  // 2. Mock WebDAV upstream containing all 4 items and verify resolution, check, and 302 redirect
+  const mockServer = http.createServer((req, res) => {
+    if (req.method === "PROPFIND") {
+      let responsesXml = `<d:response><d:href>/public.php/dav/files/${SAMPLE_TOKEN}/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
+      for (const item of expectedItems) {
+        responsesXml += `<d:response>
+          <d:href>/public.php/dav/files/${SAMPLE_TOKEN}/${item.relativePath.split("/").map(encodeURIComponent).join("/")}</d:href>
+          <d:propstat>
+            <d:prop>
+              <d:displayname>${item.filename}</d:displayname>
+              <d:getcontentlength>${item.sizeBytes}</d:getcontentlength>
+              <d:getcontenttype>${item.mimeType}</d:getcontenttype>
+              <d:resourcetype/>
+            </d:prop>
+            <d:status>HTTP/1.1 200 OK</d:status>
+          </d:propstat>
+        </d:response>`;
+      }
+      res.writeHead(207, { "Content-Type": "application/xml; charset=utf-8" });
+      res.end(`<?xml version="1.0" encoding="utf-8" ?><d:multistatus xmlns:d="DAV:">${responsesXml}</d:multistatus>`);
+      return;
+    }
+
+    if (req.method === "HEAD") {
+      const match = expectedItems.find((item) =>
+        req.url.includes(item.relativePath.split("/").map(encodeURIComponent).join("/")),
+      );
+      if (match) {
+        res.writeHead(200, {
+          "Content-Type": match.mimeType,
+          "Content-Length": String(match.sizeBytes),
+          "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(match.filename)}`,
+        });
+        res.end();
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => mockServer.listen(0, "127.0.0.1", resolve));
+  const port = mockServer.address().port;
+  const mockShare = `http://127.0.0.1:${port}/index.php/s/${SAMPLE_TOKEN}`;
+
+  const cfg = loadConfig({
+    env: {
+      NODE_ENV: "test",
+      HOST: "127.0.0.1",
+      PORT: "0",
+      IUTBOX_SHARE_URL: mockShare,
+      IUTBOX_CACHE_TTL_SECONDS: "600",
+    },
+    ignoreDotEnv: true,
+    allowInsecureTestHttp: true,
+  });
+
+  const { server: appServer } = createAppServer({ config: cfg });
+  await new Promise((resolve) => appServer.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${appServer.address().port}`;
+
+  try {
+    const health = await fetch(`${base}/api/health`).then((r) => r.json());
+    expect(health.totalCurated).toBe(86);
+    expect(health.availableCount).toBe(4);
+
+    for (const item of expectedItems) {
+      const checkRes = await fetch(`${base}/api/download/${item.id}/check`);
+      expect(checkRes.status).toBe(200);
+      const checkData = await checkRes.json();
+      expect(checkData.ok).toBe(true);
+      expect(checkData.available).toBe(true);
+      expect(checkData.downloadPath).toBe(`/api/download/${item.id}`);
+      expect(checkData.sizeBytes).toBe(item.sizeBytes);
+
+      const dlRes = await fetch(`${base}/api/download/${item.id}`, { redirect: "manual" });
+      expect(dlRes.status).toBe(302);
+      expect(dlRes.headers.get("location")).toContain(encodeURIComponent(item.filename.trim()));
+    }
+
+    // Verify unknown/unapproved ID returns 404
+    const unapprovedRes = await fetch(`${base}/api/download/file_unapproved_fake/check`);
+    expect(unapprovedRes.status).toBe(404);
+  } finally {
+    await new Promise((resolve) => appServer.close(resolve));
+    await new Promise((resolve) => mockServer.close(resolve));
   }
 });

@@ -138,9 +138,9 @@ test("browser download flow: verified buttons trigger native download via hidden
   try {
     await page.goto(`${appOrigin}/library.html`);
 
-    // 4 resources in mock XML become enabled; remaining 78 published resources stay disabled
+    // 4 resources in mock XML become enabled; remaining 82 published resources stay disabled
     await expect(page.locator("button.download:not(:disabled)")).toHaveCount(4);
-    await expect(page.locator("button.download:disabled")).toHaveCount(78);
+    await expect(page.locator("button.download:disabled")).toHaveCount(82);
 
     await expect(
       page.locator(`[data-id="${sampleFraunhoferPdf.id}"] button.download`),
@@ -268,7 +268,7 @@ test("[LIVE IUTBox] smoke test: verifies real share metadata and performs hidden
     const resJson = await resStatus.json();
     expect(resJson.configured).toBe(true);
     expect(resJson.upstreamAvailable).toBe(true);
-    expect(resJson.resources).toHaveLength(82);
+    expect(resJson.resources).toHaveLength(86);
     expect(resJson.resources.every((r) => r.available)).toBe(true);
     for (const revId of [
       "file_5fd7bdf50974ef05",
@@ -283,7 +283,7 @@ test("[LIVE IUTBox] smoke test: verifies real share metadata and performs hidden
 
     await page.goto(`${appOrigin}/library.html`);
     await expect(page.locator("button.download:not(:disabled)")).toHaveCount(
-      82,
+      86,
     );
 
     const targetResource = sampleFraunhoferPdf;

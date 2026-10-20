@@ -145,7 +145,7 @@ test("reduced motion before load and during session; static fallback without obs
       .locator("#catalog")
       .evaluate((e) => e.getAnimations({ subtree: true }).length),
   ).toBe(0);
-  await expect(page.locator(".resource")).toHaveCount(82);
+  await expect(page.locator(".resource")).toHaveCount(86);
   await page.addInitScript(() => {
     window.IntersectionObserver = undefined;
     Element.prototype.animate = undefined;
@@ -188,7 +188,7 @@ for (const latency of [0, 150, 650, "error"]) {
     release();
     if (latency !== "error")
       await expect(page.locator(".download:not(:disabled)")).toHaveCount(2);
-    else await expect(page.locator(".download:disabled")).toHaveCount(82);
+    else await expect(page.locator(".download:disabled")).toHaveCount(86);
     expect(
       await page
         .locator(".resource-section")
@@ -262,11 +262,11 @@ test("input during mount wins; delayed availability applies only to current filt
   await search.fill("ناشناخته_xyz");
   await expect(page.locator(".empty")).toBeVisible();
   await page.locator("#reset").click();
-  await expect(page.locator(".resource")).toHaveCount(82);
+  await expect(page.locator(".resource")).toHaveCount(86);
   await expect(search).toBeFocused();
   await page.goto("/");
   await page.locator(".hero-actions .primary").click();
-  await expect(page.locator(".resource")).toHaveCount(82);
+  await expect(page.locator(".resource")).toHaveCount(86);
   await page.goBack();
   await expect(page.locator(".wave-scene")).toHaveAttribute(
     "data-motion",

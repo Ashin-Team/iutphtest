@@ -16,6 +16,13 @@ if (!fs.existsSync(auditPath)) {
 
 const audit = JSON.parse(fs.readFileSync(auditPath, "utf8"));
 
+const explicitlyEnabledIds = new Set([
+  "file_5fd7bdf50974ef05", // Tipler solutions
+  "file_e78a653ba0514344", // Tipler textbook
+  "file_38095ec86e0c5941", // Krane solutions
+  "file_d2ec0ea777f1164d", // Krane textbook
+]);
+
 export function formatResource(f) {
   const p = f.relativePath;
   const name = f.exactFilename;
@@ -193,7 +200,7 @@ export function formatResource(f) {
     extension: f.extension,
     mimeType: f.mimeType,
     sizeBytes: f.sizeBytes,
-    published: !requiresReview,
+    published: !requiresReview || explicitlyEnabledIds.has(f.stableInventoryId),
     subgroup,
     requiresReview,
   };

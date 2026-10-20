@@ -1,6 +1,6 @@
 # کتابخانه فیزیک — Physics Library (IUT Physics Department)
 
-Persian RTL web application for the **11 educational courses and laboratories** of the Department of Physics at Isfahan University of Technology (IUT), covering an audited 86-file library (82 published resources, 4 held for publication review) backed by Nextcloud WebDAV (`IUTBox`). Features a lightweight Node.js + TypeScript backend that verifies curated resources via WebDAV and triggers direct browser downloads without opening the IUTBox UI or proxying file bytes through the server.
+Persian RTL web application for the **11 educational courses and laboratories** of the Department of Physics at Isfahan University of Technology (IUT), covering the complete audited 86-file library (all 86 resources published) backed by Nextcloud WebDAV (`IUTBox`). Features a lightweight Node.js + TypeScript backend that verifies curated resources via WebDAV and triggers direct browser downloads without opening the IUTBox UI or proxying file bytes through the server.
 
 ## Run, build, and verify
 
@@ -16,7 +16,7 @@ cp .env.example .env
 npm run dev          # Vite dev server + same-origin /api middleware
 npm run build        # Typecheck + build backend (dist-server/) + build frontend (dist/)
 npm start            # Start production server on HOST:PORT (default 127.0.0.1:3001)
-npm run verify:iutbox # Verify configured IUTBox share and all 82 published resources
+npm run verify:iutbox # Verify configured IUTBox share and all 86 published resources
 ```
 
 - **Home**: `/` or `/index.html` (Kinetic wave hero, course directory tiles, global metrics)
@@ -32,7 +32,7 @@ npm run verify:iutbox # Verify configured IUTBox share and all 82 published reso
 ## Architecture & security highlights
 
 - **86-File, 11-Course Educational Library**: Organizes resources across 9 laboratories and 2 theoretical courses (`lab-optics`, `lab-physics-1`, `lab-physics-2`, `lab-physics-3`, `lab-advanced-physics`, `lab-solid-state`, `lab-modern-physics`, `lab-chemistry`, `lab-nuclear-physics`, `modern-physics`, `physics-3`).
-- **Publication-Review Gap Resolution**: Four copyright-sensitive textbook and solution manual files are preserved in the internal catalog data model, but are marked `published: false` and kept strictly inaccessible through both UI and API endpoints until formal departmental copyright approval. Exactly 82 resources are published.
+- **Complete 86-Resource Publication**: All 86 audited catalog resources are published, including the four theoretical modern physics textbooks and solution manuals (Tipler 6th edition and Krane Persian translation) under `modern-physics` (`فیزیک جدید`). Exactly 86 resources are published across 11 courses.
 - **Preserved Kinetic Physics Hero**: The Persian RTL dark visual interface preserves the interactive wave hero and restrained instrument aesthetic, with full responsive layouts across 320px–1920px viewports.
 - **Direct download without IUTBox UI**: Clicking an enabled download button checks availability via `/api/download/:id/check` and dispatches via an unsandboxed hidden `<iframe>` to `/api/download/:id`, which responds with `302 Found` to the exact verified IUTBox WebDAV file URL (`Content-Disposition: attachment`). The user remains on `/library.html` and file bytes travel directly from IUTBox to the browser.
 - **Strict Curated Allowlist**: Only explicitly curated, published items in `src/catalog.ts` can be enumerated, checked, or downloaded. Uncurated or held files in the remote share are never auto-published or accessible via API.
@@ -73,7 +73,7 @@ npx playwright test tests/download.spec.js -g "LIVE IUTBox"
 
 Tests cover:
 - `tests/ui.spec.js`: Both pages across 8 viewports (`320px`–`1920px`), RTL, local fonts, 44px touch targets, 1–4 column responsive grid, category filtering, course pills, and Persian/Arabic search normalization.
-- `tests/backend.spec.js`: Environment config validation, WebDAV `207 Multi-Status` parsing, 86-resource data model, publication-review gap, 4-level deep paths, non-PDF types (.xlsx, .docx, .jpg), traversal protection, `Depth: infinity` to `Depth: 1` fallback, caching, and API security.
+- `tests/backend.spec.js`: Environment config validation, WebDAV `207 Multi-Status` parsing, 86-resource data model, full publication of all 86 resources, 4-level deep paths, non-PDF types (.xlsx, .docx, .jpg), traversal protection, `Depth: infinity` to `Depth: 1` fallback, caching, and API security.
 - `tests/download.spec.js`: Hidden-iframe browser download flow, error banner handling, and optional live IUTBox smoke test against the live Nextcloud WebDAV share.
 - `tests/motion.spec.js`: Kinetic physics wave lifecycle, intersection observer pause/resume, search focus preservation, and reduced-motion fallbacks.
 
