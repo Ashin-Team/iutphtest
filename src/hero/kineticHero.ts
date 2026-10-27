@@ -5,6 +5,16 @@ import type { KineticHeroInstance } from "./types";
 
 type HeroState = "loading" | "running" | "paused" | "static" | "context-lost" | "disposed";
 
+export function pointerPosition(base: THREE.Vector3, pointer: THREE.Vector3, active: boolean, out: THREE.Vector3, direction: THREE.Vector3): void {
+  out.copy(base);
+  if (!active) return;
+  direction.subVectors(base, pointer);
+  const distanceSq = direction.lengthSq();
+  if (Number.isFinite(distanceSq) && distanceSq > 1e-12) {
+    out.addScaledVector(direction.normalize(), Math.exp(-distanceSq * 0.55) * 0.12);
+  }
+}
+
 export class KineticHeroEngine {
   private readonly container: HTMLElement;
   private readonly hero: HTMLElement;
@@ -18,6 +28,7 @@ export class KineticHeroEngine {
   private readonly interactionPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   private readonly pointerWorld = new THREE.Vector3();
   private readonly temp = new THREE.Vector3();
+  private readonly direction = new THREE.Vector3();
   private readonly field = new THREE.Vector3();
   private readonly pointerTarget = new THREE.Vector3();
   private pointerActive = false;
@@ -128,11 +139,16 @@ export class KineticHeroEngine {
     const { signal } = this.abort;
     this.hero.addEventListener("pointermove", this.onPointerMove, { signal, passive: true });
     this.hero.addEventListener("pointerleave", () => { this.pointerActive = false; }, { signal });
+    window.addEventListener("blur", () => { this.pointerActive = false; }, { signal });
     this.canvas.addEventListener("webglcontextlost", this.onContextLost, { signal });
     this.canvas.addEventListener("webglcontextrestored", this.onContextRestored, { signal });
     document.addEventListener("visibilitychange", () => this.syncState(), { signal });
     matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", event => {
       this.reducedMotion = event.matches;
+      if (event.matches) {
+        this.pointerActive = false;
+        this.renderStaticFrame();
+      }
       this.syncState();
     }, { signal });
     window.addEventListener("pagehide", event => {
@@ -154,7 +170,7 @@ export class KineticHeroEngine {
   }
 
   private onPointerMove = (event: PointerEvent): void => {
-    if (event.pointerType === "touch" || (event.target instanceof Element && event.target.closest(".hero-copy,a,button,input"))) {
+    if (event.pointerType !== "mouse" || this.reducedMotion || (event.target instanceof Element && event.target.closest(".hero-copy,a,button,input"))) {
       this.pointerActive = false;
       return;
     }
@@ -255,11 +271,13 @@ export class KineticHeroEngine {
     const eased = 1 - Math.pow(1 - reveal, 3);
 
     try {
+      // Camera motion changes only the viewing angle, not the sampled field.
+      const targetX = this.width > 520 ? 1.35 : 0;
+      this.camera.position.x = targetX + Math.sin(this.elapsed * 0.24) * 0.16;
+      this.camera.lookAt(targetX, 0, 0);
+      this.camera.updateMatrixWorld();
       this.fins.forEach((fin, index) => {
-        const influence = this.pointerActive && !this.reducedMotion
-          ? Math.exp(-fin.basePos.distanceToSquared(this.pointerTarget) * 0.55) * 0.12 : 0;
-        this.temp.copy(fin.basePos);
-        if (influence) this.temp.addScaledVector(this.temp.subVectors(fin.basePos, this.pointerTarget).normalize(), influence);
+        pointerPosition(fin.basePos, this.pointerTarget, this.pointerActive && !this.reducedMotion, this.temp, this.direction);
         fin.currentPos.lerp(this.temp, 1 - Math.exp(-10 * dt));
         this.fieldModel.calculateField(fin.basePos, this.elapsed, this.field);
         this.fieldModel.computeTargetQuaternion(this.field, fin.targetQuat);
@@ -288,7 +306,7 @@ export class KineticHeroEngine {
 
   private renderStaticFrame(): void {
     if (!this.renderer || !this.mesh) return;
-    if (this.frameCount === 0) this.fins.forEach(fin => fin.currentPos.copy(fin.basePos));
+    this.fins.forEach(fin => fin.currentPos.copy(fin.basePos));
     this.fins.forEach((fin, index) => {
       this.fieldModel.calculateField(fin.currentPos, this.elapsed, this.field);
       this.fieldModel.computeTargetQuaternion(this.field, fin.currentQuat);

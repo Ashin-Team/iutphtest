@@ -1,5 +1,23 @@
 import { test, expect } from "@playwright/test";
 
+test("pointer displacement stays bounded and returns to the original position", async ({ page }) => {
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const { pointerPosition } = await import("/src/hero/kineticHero.ts");
+    const { Vector3 } = await import("/node_modules/three/build/three.module.js");
+    const base = new Vector3(4, 2, 0), target = new Vector3(), direction = new Vector3();
+    const distance = (pointer, active) => {
+      pointerPosition(base, pointer, active, target, direction);
+      return target.distanceTo(base);
+    };
+    return [distance(new Vector3(4.1, 2, 0), true), distance(new Vector3(2, 2, 0), true), distance(base, true), distance(base, false)];
+  });
+  expect(result[0]).toBeGreaterThan(result[1]);
+  expect(result[0]).toBeLessThanOrEqual(0.12);
+  expect(result[2]).toBe(0);
+  expect(result[3]).toBe(0);
+});
+
 test("ideal dipole field is finite and has correct axial and equatorial directions", async ({ page }) => {
   await page.goto("/");
   const result = await page.evaluate(async () => {
