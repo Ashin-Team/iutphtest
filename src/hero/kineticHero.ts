@@ -19,6 +19,8 @@ export class KineticHeroEngine {
   private readonly pointerWorld = new THREE.Vector3();
   private readonly temp = new THREE.Vector3();
   private readonly field = new THREE.Vector3();
+  private readonly pointerTarget = new THREE.Vector3();
+  private pointerActive = false;
   private readonly abort = new AbortController();
   private renderer: THREE.WebGLRenderer | null = null;
   private mesh: THREE.InstancedMesh | null = null;
@@ -31,7 +33,6 @@ export class KineticHeroEngine {
   private elapsed = 0;
   private frameCount = 0;
   private state: HeroState = "loading";
-  private userPaused = false;
   private visible = false;
   private reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   private mobileQuality = false;
@@ -126,7 +127,7 @@ export class KineticHeroEngine {
   private bindEvents(): void {
     const { signal } = this.abort;
     this.hero.addEventListener("pointermove", this.onPointerMove, { signal, passive: true });
-    this.hero.addEventListener("pointerleave", () => { this.fieldModel.pointerActive = false; }, { signal });
+    this.hero.addEventListener("pointerleave", () => { this.pointerActive = false; }, { signal });
     this.canvas.addEventListener("webglcontextlost", this.onContextLost, { signal });
     this.canvas.addEventListener("webglcontextrestored", this.onContextRestored, { signal });
     document.addEventListener("visibilitychange", () => this.syncState(), { signal });
@@ -140,15 +141,6 @@ export class KineticHeroEngine {
     }, { signal });
     window.addEventListener("pageshow", () => this.syncState(), { signal });
 
-    this.hero.querySelector<HTMLButtonElement>(".hero-pause-btn")?.addEventListener("click", () => {
-      this.userPaused = !this.userPaused;
-      this.syncState();
-    }, { signal });
-    this.hero.querySelector<HTMLButtonElement>(".hero-polarity-btn")?.addEventListener("click", () => {
-      if (!this.renderer) return;
-      this.fieldModel.toggleDipoleOrientation();
-      if (this.state !== "running") this.renderStaticFrame();
-    }, { signal });
 
     this.intersectionObserver = new IntersectionObserver(([entry]) => {
       this.visible = entry.isIntersecting;
@@ -163,20 +155,20 @@ export class KineticHeroEngine {
 
   private onPointerMove = (event: PointerEvent): void => {
     if (event.pointerType === "touch" || (event.target instanceof Element && event.target.closest(".hero-copy,a,button,input"))) {
-      this.fieldModel.pointerActive = false;
+      this.pointerActive = false;
       return;
     }
     const rect = this.container.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
-      this.fieldModel.pointerActive = false;
+      this.pointerActive = false;
       return;
     }
     this.mouse.set(((event.clientX - rect.left) / rect.width) * 2 - 1,
       -((event.clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(this.mouse, this.camera);
     if (this.raycaster.ray.intersectPlane(this.interactionPlane, this.pointerWorld)) {
-      this.fieldModel.pointerWorldPos.copy(this.pointerWorld);
-      this.fieldModel.pointerActive = true;
+      this.pointerTarget.copy(this.pointerWorld);
+      this.pointerActive = true;
     }
   };
 
@@ -226,7 +218,7 @@ export class KineticHeroEngine {
 
   private syncState(): void {
     if (!this.renderer || this.state === "disposed" || this.state === "context-lost") return;
-    const shouldRun = this.visible && !document.hidden && !this.userPaused && !this.reducedMotion;
+    const shouldRun = this.visible && !document.hidden && !this.reducedMotion;
     if (shouldRun) {
       if (this.state !== "running") {
         this.state = "running";
@@ -239,24 +231,6 @@ export class KineticHeroEngine {
       if (this.state !== next) this.stop(next);
       if (this.reducedMotion && this.frameCount === 0) this.renderStaticFrame();
     }
-    this.updateControls();
-  }
-
-  private updateControls(): void {
-    const pause = this.hero.querySelector<HTMLButtonElement>(".hero-pause-btn");
-    const polarity = this.hero.querySelector<HTMLButtonElement>(".hero-polarity-btn");
-    const unavailable = !this.renderer || this.state === "context-lost";
-    if (pause) {
-      pause.disabled = unavailable || this.reducedMotion;
-      pause.setAttribute("aria-pressed", String(this.userPaused));
-      pause.setAttribute("aria-label", this.state === "context-lost"
-        ? "میدان در حال بازیابی است"
-        : this.reducedMotion
-        ? "حرکت مجسمه با تنظیم کاهش حرکت ثابت است"
-        : this.userPaused ? "ادامه حرکت مجسمه سینتیک" : "توقف حرکت مجسمه سینتیک");
-      pause.title = this.state === "context-lost" ? "در حال بازیابی" : this.reducedMotion ? "حرکت ثابت" : this.userPaused ? "ادامه حرکت" : "توقف حرکت";
-    }
-    if (polarity) polarity.disabled = unavailable;
   }
 
   private stop(state: Exclude<HeroState, "loading">): void {
@@ -264,7 +238,6 @@ export class KineticHeroEngine {
     this.frame = 0;
     if (this.state !== "disposed") this.state = state;
     this.container.dataset.motion = state;
-    this.updateControls();
   }
 
   private schedule(): void {
@@ -278,25 +251,20 @@ export class KineticHeroEngine {
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
     this.elapsed += dt;
-    this.fieldModel.update(dt, this.elapsed);
-    const reveal = Math.min(1, this.elapsed / 1.25);
+    const reveal = Math.min(1, this.elapsed / 0.7);
     const eased = 1 - Math.pow(1 - reveal, 3);
 
     try {
       this.fins.forEach((fin, index) => {
-        this.temp.copy(fin.basePos).multiplyScalar(eased).sub(fin.currentPos);
-        fin.velocity.addScaledVector(this.temp, 14 * dt);
-        if (this.fieldModel.pointerActive) {
-          this.temp.subVectors(fin.currentPos, this.fieldModel.pointerWorldPos);
-          const distanceSq = this.temp.lengthSq();
-          if (distanceSq < 12) fin.velocity.addScaledVector(this.temp.normalize(), Math.exp(-distanceSq * 0.32) * 3 * dt);
-        }
-        fin.velocity.multiplyScalar(Math.exp(-6 * dt));
-        fin.currentPos.addScaledVector(fin.velocity, dt);
-        this.fieldModel.calculateField(fin.currentPos, this.elapsed, this.field);
+        const influence = this.pointerActive && !this.reducedMotion
+          ? Math.exp(-fin.basePos.distanceToSquared(this.pointerTarget) * 0.55) * 0.12 : 0;
+        this.temp.copy(fin.basePos);
+        if (influence) this.temp.addScaledVector(this.temp.subVectors(fin.basePos, this.pointerTarget).normalize(), influence);
+        fin.currentPos.lerp(this.temp, 1 - Math.exp(-10 * dt));
+        this.fieldModel.calculateField(fin.basePos, this.elapsed, this.field);
         this.fieldModel.computeTargetQuaternion(this.field, fin.targetQuat);
         fin.currentQuat.slerp(fin.targetQuat, 1 - Math.exp(-7 * dt));
-        this.writeMatrix(fin, index, 0.75 + 0.25 * eased);
+        this.writeMatrix(fin, index, 0.78 + 0.22 * eased);
       });
       this.mesh!.instanceMatrix.needsUpdate = true;
       this.renderer.render(this.scene, this.camera);
@@ -321,7 +289,6 @@ export class KineticHeroEngine {
   private renderStaticFrame(): void {
     if (!this.renderer || !this.mesh) return;
     if (this.frameCount === 0) this.fins.forEach(fin => fin.currentPos.copy(fin.basePos));
-    this.fieldModel.update(0.9, this.elapsed);
     this.fins.forEach((fin, index) => {
       this.fieldModel.calculateField(fin.currentPos, this.elapsed, this.field);
       this.fieldModel.computeTargetQuaternion(this.field, fin.currentQuat);
@@ -346,19 +313,6 @@ export class KineticHeroEngine {
     this.renderer = null;
     this.canvas.remove();
     this.container.dataset.ready = "false";
-    this.updateControls();
-  }
-
-  public pause(): void {
-    if (this.state === "disposed") return;
-    this.userPaused = true;
-    this.syncState();
-  }
-
-  public resume(): void {
-    if (this.state === "disposed") return;
-    this.userPaused = false;
-    this.syncState();
   }
 
   public dispose(): void {
@@ -374,13 +328,10 @@ export class KineticHeroEngine {
     this.renderer = null;
     this.canvas.remove();
     this.container.dataset.ready = "false";
-    this.updateControls();
   }
 
   public toInstance(): KineticHeroInstance {
     return {
-      pause: () => this.pause(),
-      resume: () => this.resume(),
       dispose: () => this.dispose(),
       getState: () => this.state,
     };

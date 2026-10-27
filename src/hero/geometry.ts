@@ -39,8 +39,7 @@ export function generateShellInstances(isMobile: boolean): FinState[] {
         const scale = 0.88 + shellIndex * 0.07 + Math.sin((id + 1) * 12.9898) * 0.045;
         fins.push({
           basePos,
-          currentPos: basePos.clone().multiplyScalar(0.25),
-          velocity: new THREE.Vector3(),
+          currentPos: basePos.clone(),
           currentQuat,
           targetQuat: currentQuat.clone(),
           scale: new THREE.Vector3(scale, scale, scale),

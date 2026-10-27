@@ -301,62 +301,6 @@ footer nav a {
   transition: opacity 560ms ease;
 }
 .hero-stage[data-ready="true"] .hero-canvas { opacity: 1; }
-.hero-fallback {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  transition: opacity 560ms ease;
-}
-.hero-stage[data-ready="true"] .hero-fallback {
-  opacity: 0;
-}
-.hero-controls {
-  display: flex;
-  gap: 8px;
-  margin-top: 20px;
-}
-.hero-pause-btn {
-  width: 44px;
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #9aafbd2b;
-  border-radius: 50%;
-  background: #171e2c8c;
-  color: #aab8c6;
-  cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-physics), border-color var(--dur-fast) var(--ease-physics), background var(--dur-fast) var(--ease-physics);
-}
-.hero-polarity-btn {
-  width: 44px;
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #9aafbd2b;
-  border-radius: 50%;
-  background: #171e2c8c;
-  color: #aab8c6;
-  cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-physics), border-color var(--dur-fast) var(--ease-physics), background var(--dur-fast) var(--ease-physics);
-}
-.hero-pause-btn:hover,
-.hero-pause-btn:focus-visible,
-.hero-polarity-btn:hover,
-.hero-polarity-btn:focus-visible {
-  color: var(--cyan);
-  border-color: var(--cyan);
-  background: rgba(34, 43, 59, 0.95);
-  outline: 2px solid var(--cyan);
-  outline-offset: 2px;
-}
-.hero-pause-btn:disabled,
-.hero-polarity-btn:disabled {
-  cursor: not-allowed;
-  opacity: .55;
-}
 .collection {
   position: relative;
   isolation: isolate;
@@ -1076,7 +1020,6 @@ footer p {
   .hero-actions .button {
     min-height: 50px;
   }
-  .hero-controls { margin-top: 0; }
   .hero-stage {
     position: relative;
     inset: auto;
