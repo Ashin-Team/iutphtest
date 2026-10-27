@@ -12,7 +12,7 @@ import {
   type ResourceCategory,
 } from "./catalog.js";
 import { collections, getCourseById, type Course } from "./collections.js";
-import { waveMarkup, startWave } from "./wave.js";
+import { heroFallbackMarkup } from "./hero/fallback.js";
 import { reveal, cancelReveals, revealCollection } from "./motion.js";
 
 type ResourceRuntimeState = {
@@ -119,7 +119,7 @@ function buildCollectionTiles(): string {
 
 const publishedTotal = resources.filter((r) => r.published).length;
 
-const home = `<main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy">${badge(`کتابخانه فیزیک · ۱۱ مجموعه · ${number(publishedTotal)} منبع`)}<h1>دنیای فیزیک،<br> <span>منظم‌تر از همیشه</span></h1><p>دستورکارها، گزارشکارها، جزوات و کتب مرجع فیزیک،<br class="desktop-break"> در یک مجموعه، کنار هم.</p><div class="hero-actions"><a class="button primary" href="./library.html">مشاهده منابع و فایل‌ها ${icon("arrow")}</a><a class="button secondary" href="#courses">مجموعه‌های آموزشی <span class="count">${number(collections.length)}</span></a></div></div><div class="wave-panel">${waveMarkup}<span class="wave-caption" dir="ltr">ψ · λ</span></div></div></section><section class="collection" id="courses"><div class="container"><div class="section-heading"><div><span class="eyebrow">${icon("flask")} فهرست کتابخانه</span><h2>مجموعه‌های آموزشی</h2><p>دسترسی به مجموعه‌های منابع آزمایشگاهی و دروس فیزیک</p></div><span class="total"><span class="dot"></span>${number(collections.length)} مجموعه</span></div><div class="collection-grid">${buildCollectionTiles()}</div></div></section></main>`;
+const home = `<main id="main"><section class="hero"><div class="container hero-grid"><div class="hero-copy">${badge(`کتابخانه فیزیک · ۱۱ مجموعه · ${number(publishedTotal)} منبع`)}<h1>دنیای فیزیک،<br> <span>منظم‌تر از همیشه</span></h1><p>دستورکارها، گزارشکارها، جزوات و کتب مرجع فیزیک،<br class="desktop-break"> در یک مجموعه، کنار هم.</p><div class="hero-actions"><a class="button primary" href="./library.html">مشاهده منابع و فایل‌ها ${icon("arrow")}</a><a class="button secondary" href="#courses">مجموعه‌های آموزشی <span class="count">${number(collections.length)}</span></a></div><div class="hero-controls" aria-label="کنترل نمای میدان"><button type="button" class="hero-pause-btn" aria-label="توقف حرکت مجسمه سینتیک" aria-pressed="false" title="توقف حرکت"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true" width="19" height="19" fill="currentColor"><rect x="5" y="4" width="4" height="16" rx="1"/><rect x="15" y="4" width="4" height="16" rx="1"/></svg></button><button type="button" class="hero-polarity-btn" aria-label="تغییر جهت میدان مغناطیسی" title="تغییر جهت میدان"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3m3 3-3 3M17 17H6l3 3m-3-3 3-3"/></svg></button></div></div></div><div class="hero-stage" aria-hidden="true" data-motion="loading" data-ready="false">${heroFallbackMarkup}</div></section><section class="collection" id="courses"><div class="container"><div class="section-heading"><div><span class="eyebrow">${icon("flask")} فهرست کتابخانه</span><h2>مجموعه‌های آموزشی</h2><p>دسترسی به مجموعه‌های منابع آزمایشگاهی و دروس فیزیک</p></div><span class="total"><span class="dot"></span>${number(collections.length)} مجموعه</span></div><div class="collection-grid">${buildCollectionTiles()}</div></div></section></main>`;
 
 const libraryPage = `<main id="main" class="container library"><nav class="breadcrumb" aria-label="مسیر صفحه" id="breadcrumb"></nav><section class="library-intro" id="library-intro"></section><div class="course-pills" role="tablist" aria-label="انتخاب درس یا آزمایشگاه" id="course-pills"></div><section class="controls" aria-label="جست‌وجو و دسته‌بندی"><div class="categories" role="group" aria-label="دسته منابع" id="categories-group"></div><div class="search">${icon("search")}<label class="sr-only" for="search">جست‌وجو در فایل‌ها</label><input type="search" id="search" placeholder="جست‌وجو در فایل‌ها و عناوین..." autocomplete="off"></div></section><div id="download-feedback" class="download-feedback" role="status" aria-live="polite" hidden></div><div id="catalog"></div><p class="sr-only" id="results-status" role="status"></p></main>`;
 
@@ -128,8 +128,18 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML =
 
 if (!isLibraryPage) {
   document.title = "کتابخانه فیزیک | دانشگاه صنعتی اصفهان";
-  const scene = document.querySelector<SVGSVGElement>(".wave-scene");
-  if (scene) startWave(scene);
+  import("./hero/index")
+    .then(({ initKineticHero }) => {
+      return initKineticHero(".hero-stage");
+    }).catch(() => {
+      const scene = document.querySelector<HTMLElement>(".hero-stage");
+      if (scene) scene.dataset.motion = "static";
+      document.querySelectorAll<HTMLButtonElement>(".hero-controls button").forEach((button) => {
+        button.disabled = true;
+        button.title = "نمای متحرک در دسترس نیست";
+        button.setAttribute("aria-label", `${button.getAttribute("aria-label")}؛ نمای متحرک در دسترس نیست`);
+      });
+    });
   revealCollection();
 }
 

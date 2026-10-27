@@ -171,17 +171,24 @@ footer nav a {
 }
 
 .hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   background:
-    radial-gradient(ellipse at 55% 25%, #56d8f50a, transparent 65%),
-    radial-gradient(ellipse at 15% 50%, #9085ff08, transparent 50%);
-  padding: 48px 0 72px;
+    radial-gradient(ellipse at 30% 48%, #789eaa0d, transparent 54%),
+    linear-gradient(110deg, #101722 0%, var(--canvas) 52%, #0d121d 100%);
+  padding: 34px 0 44px;
 }
 .hero-grid {
-  display: grid;
-  grid-template-columns: 1.35fr 1fr;
+  position: relative;
+  z-index: 2;
+  display: flex;
   align-items: center;
-  gap: 64px;
-  min-height: 470px;
+  min-height: 478px;
+}
+.hero-copy {
+  width: min(52%, 600px);
+  padding-block: 24px;
 }
 @keyframes heroFadeInUp {
   from {
@@ -276,42 +283,79 @@ footer nav a {
   font-size: 13px;
   opacity: 0.8;
 }
-.wave-panel {
-  position: relative;
-  aspect-ratio: 1;
-  background: linear-gradient(140deg, #1b2230, #151b28);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  max-width: 470px;
-  width: 100%;
-  justify-self: end;
-  box-shadow: 0 20px 60px #00000018;
-  overflow: hidden;
-  animation: heroFadeInUp 900ms var(--ease-physics) 180ms both;
-  transition:
-    border-color var(--dur-normal) var(--ease-physics),
-    box-shadow var(--dur-normal) var(--ease-physics);
+.hero-stage {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: min(77vw, 1120px);
+  pointer-events: none;
+  direction: ltr;
 }
-.wave-scene {
+.hero-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
-  border-radius: inherit;
-  direction: ltr;
+  opacity: 0;
+  transition: opacity 560ms ease;
 }
-.wave-caption {
+.hero-stage[data-ready="true"] .hero-canvas { opacity: 1; }
+.hero-fallback {
   position: absolute;
-  bottom: 18px;
-  left: 18px;
-  background: #242b39;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 560ms ease;
+}
+.hero-stage[data-ready="true"] .hero-fallback {
+  opacity: 0;
+}
+.hero-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+.hero-pause-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #9aafbd2b;
+  border-radius: 50%;
+  background: #171e2c8c;
+  color: #aab8c6;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-physics), border-color var(--dur-fast) var(--ease-physics), background var(--dur-fast) var(--ease-physics);
+}
+.hero-polarity-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #9aafbd2b;
+  border-radius: 50%;
+  background: #171e2c8c;
+  color: #aab8c6;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-physics), border-color var(--dur-fast) var(--ease-physics), background var(--dur-fast) var(--ease-physics);
+}
+.hero-pause-btn:hover,
+.hero-pause-btn:focus-visible,
+.hero-polarity-btn:hover,
+.hero-polarity-btn:focus-visible {
   color: var(--cyan);
-  padding: 4px 15px;
-  border-radius: 7px;
-  font-family: serif;
-  font-size: 18px;
-  transition:
-    background var(--dur-fast) var(--ease-physics),
-    color var(--dur-fast) var(--ease-physics);
+  border-color: var(--cyan);
+  background: rgba(34, 43, 59, 0.95);
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.hero-pause-btn:disabled,
+.hero-polarity-btn:disabled {
+  cursor: not-allowed;
+  opacity: .55;
 }
 .collection {
   position: relative;
@@ -928,9 +972,10 @@ footer p {
     width: calc(100% - 48px);
   }
   .hero-grid {
-    gap: 32px;
-    grid-template-columns: 1.2fr 1fr;
-    min-height: 400px;
+    min-height: 430px;
+  }
+  .hero-copy {
+    width: min(56%, 580px);
   }
   .hero h1 {
     font-size: 35px;
@@ -990,35 +1035,19 @@ footer p {
     padding: 16px 0 22px;
   }
   .hero-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
     min-height: 0;
   }
   .hero-copy {
-    display: contents;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 13px;
+    width: 100%;
+    padding: 0;
   }
   .hero .badge {
-    order: 0;
-    align-self: center;
-  }
-  .wave-panel {
-    order: 4;
-    max-width: 250px;
-    aspect-ratio: 1.7;
-    align-self: center;
-  }
-  .wave-scene {
-    padding: 0 20px;
-  }
-  .wave-legend { display: none; }
-  .wave-caption {
-    bottom: 10px;
-    left: 10px;
-    font-size: 14px;
   }
   .hero h1 {
-    order: 1;
     text-align: center;
     font-size: 28px;
     line-height: 1.7;
@@ -1028,7 +1057,6 @@ footer p {
     display: none;
   }
   .hero-copy p {
-    order: 2;
     text-align: center;
     font-size: 16px;
     line-height: 1.9;
@@ -1039,7 +1067,6 @@ footer p {
     display: none;
   }
   .hero-actions {
-    order: 3;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -1048,6 +1075,14 @@ footer p {
   }
   .hero-actions .button {
     min-height: 50px;
+  }
+  .hero-controls { margin-top: 0; }
+  .hero-stage {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: clamp(128px, 40vw, 170px);
+    margin: -8px 0 -20px;
   }
   .collection {
     padding: 28px 0 32px;
@@ -1314,7 +1349,6 @@ footer p {
     scroll-behavior: auto !important;
   }
   .hero-copy > *,
-  .wave-panel,
   .breadcrumb,
   .library-intro,
   .controls,

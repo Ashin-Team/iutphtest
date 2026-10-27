@@ -9,9 +9,9 @@ test("archive artwork outage leaves reduced-motion navigation and search usable"
   await page.route("**/instrument-fragments.svg", (route) => route.abort());
   await page.goto("/");
   await expect(page.locator(".hero h1")).toHaveCSS("opacity", "1");
-  await expect(page.locator(".wave-scene")).toHaveAttribute(
+  await expect(page.locator(".hero-stage")).toHaveAttribute(
     "data-motion",
-    "paused",
+    "static",
   );
   await page.locator(".collection-tile").first().click();
   await expect(page).toHaveURL(/library\.html\?course=lab-optics$/);
@@ -70,22 +70,20 @@ for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
         await expect(
           page.locator(".collection-total").first(),
         ).toHaveText("۱۷ منبع");
-        await expect(page.locator('.wave-scene[role="img"]')).toBeVisible();
-        await expect(page.locator(".wave-scene")).toHaveAccessibleName(
-          "طرح نمادین تداخل موج‌های فیروزه‌ای و بنفش",
-        );
+        await expect(page.locator('.hero-stage[aria-hidden="true"]')).toBeVisible();
+        await expect(page.locator(".hero-stage")).toHaveAttribute("aria-hidden", "true");
         if (width <= 700) {
           const headlineTop = await page
             .locator("h1")
             .evaluate((e) => e.getBoundingClientRect().top);
           const waveTop = await page
-            .locator(".wave-panel")
+            .locator(".hero-stage")
             .evaluate((e) => e.getBoundingClientRect().top);
           const collectionTop = await page
             .locator(".collection")
             .evaluate((e) => e.getBoundingClientRect().top);
           const waveHeight = await page
-            .locator(".wave-panel")
+            .locator(".hero-stage")
             .evaluate((e) => e.getBoundingClientRect().height);
           expect(headlineTop).toBeLessThan(waveTop);
           expect(waveHeight).toBeLessThanOrEqual(160);
