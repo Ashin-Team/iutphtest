@@ -28,6 +28,8 @@ const paths: Record<string, string> = {
   search: "M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
   flask: "M9 2h6m-5 0v7L4 19q-1 3 2 3h12q3 0 2-3L14 9V2M7 15h10",
   atom: "M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M12 21a9 9 0 0 0 9 -9a9 9 0 0 0 -9 -9a9 9 0 0 0 -9 9a9 9 0 0 0 9 9z",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  close: "M18 6L6 18M6 6l12 12",
 };
 
 const icon = (name: string): string =>
@@ -63,7 +65,7 @@ function formatBadge(ext: string): string {
   return `<span class="format-badge format-${clean.toLowerCase()}">${clean}</span>`;
 }
 
-const header = `<a class="skip" href="#main">رفتن به محتوا</a><header class="site-header"><div class="container header-inner"><a class="brand" href="./index.html"><span class="dot"></span>کتابخانه فیزیک</a><nav aria-label="ناوبری اصلی"><a href="./index.html" ${!isLibraryPage ? 'aria-current="page"' : ""}>خانه</a><a href="./library.html" ${isLibraryPage ? 'aria-current="page"' : ""}>منابع</a></nav><a class="archive-link" href="./library.html">نمایش فایل‌ها ${icon("arrow")}</a></div></header>`;
+const header = `<a class="skip" href="#main">رفتن به محتوا</a><header class="site-header"><div class="container header-inner"><a class="brand" href="./index.html"><span class="dot"></span>کتابخانه فیزیک</a><nav class="desktop-nav" aria-label="ناوبری اصلی"><a href="./index.html" ${!isLibraryPage ? 'aria-current="page"' : ""}>خانه</a><a href="./library.html" ${isLibraryPage ? 'aria-current="page"' : ""}>منابع</a></nav><a class="archive-link" href="./library.html">نمایش فایل‌ها ${icon("arrow")}</a><button type="button" class="mobile-nav-toggle" aria-expanded="false" aria-controls="mobile-nav" aria-label="باز کردن منو"><span class="icon-menu">${icon("menu")}</span><span class="icon-close">${icon("close")}</span></button></div><div id="mobile-nav" class="mobile-nav-panel" hidden><nav aria-label="ناوبری موبایل"><a href="./index.html" ${!isLibraryPage ? 'aria-current="page"' : ""}>خانه</a><a href="./library.html" ${isLibraryPage ? 'aria-current="page"' : ""}>منابع</a></nav></div></header>`;
 
 const footer = `<footer><div class="container footer-inner"><div><a class="brand" href="./index.html"><span class="dot"></span>کتابخانه فیزیک</a><p>آرشیو جامع منابع، دستورکارها و گزارشکارهای دانشکده فیزیک دانشگاه صنعتی اصفهان</p></div><nav aria-label="ناوبری پایین صفحه"><a href="./index.html">خانه</a><a href="./library.html">منابع</a></nav></div></footer>`;
 
@@ -124,6 +126,62 @@ const libraryPage = `<main id="main" class="container library"><nav class="bread
 
 document.querySelector<HTMLDivElement>("#app")!.innerHTML =
   header + (isLibraryPage ? libraryPage : home) + footer;
+initMobileNav();
+
+function initMobileNav(): void {
+  const toggle = document.querySelector<HTMLButtonElement>(".mobile-nav-toggle");
+  const panel = document.querySelector<HTMLElement>("#mobile-nav");
+  if (!toggle || !panel) return;
+
+  const closeMenu = (returnFocus = false): void => {
+    if (toggle.getAttribute("aria-expanded") !== "true") return;
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-label", "باز کردن منو");
+    panel.hidden = true;
+    if (returnFocus) toggle.focus();
+  };
+
+  const openMenu = (): void => {
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.setAttribute("aria-label", "بستن منو");
+    panel.hidden = false;
+  };
+
+  toggle.addEventListener("click", () => {
+    const isOpen = toggle.getAttribute("aria-expanded") === "true";
+    if (isOpen) {
+      closeMenu();
+    } else {
+      openMenu();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") {
+      closeMenu(true);
+    }
+  });
+
+  document.addEventListener("pointerdown", (e) => {
+    if (toggle.getAttribute("aria-expanded") !== "true") return;
+    const target = e.target as Node;
+    if (!toggle.contains(target) && !panel.contains(target)) {
+      closeMenu();
+    }
+  });
+
+  panel.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", () => {
+      closeMenu();
+    });
+  });
+
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 700) {
+      closeMenu();
+    }
+  });
+}
 
 if (!isLibraryPage) {
   document.title = "کتابخانه فیزیک | دانشگاه صنعتی اصفهان";

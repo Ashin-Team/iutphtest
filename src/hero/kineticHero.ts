@@ -59,6 +59,7 @@ export class KineticHeroEngine {
   private height = 0;
   private baseCamPos = new THREE.Vector3();
   private currentTargetX = 0.85;
+  private currentTargetY = 0;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -238,7 +239,7 @@ export class KineticHeroEngine {
     this.camera.getWorldDirection(this.temp).negate();
     this.interactionPlane.setFromNormalAndCoplanarPoint(
       this.temp,
-      new THREE.Vector3(this.currentTargetX, 0, 0),
+      new THREE.Vector3(this.currentTargetX, this.currentTargetY, 0),
     );
 
     if (this.raycaster.ray.intersectPlane(this.interactionPlane, this.pointerWorld)) {
@@ -270,37 +271,43 @@ export class KineticHeroEngine {
     const width = this.container.clientWidth;
     const height = this.container.clientHeight;
     if (!width || !height) return;
-    const mobile = width <= 520;
-    if (width === this.width && height === this.height && mobile === this.mobileQuality) return;
+    const isMobile = width <= 700;
+    const isMobileQuality = width <= 520;
+    if (width === this.width && height === this.height && isMobileQuality === this.mobileQuality) return;
     this.width = width;
     this.height = height;
 
-    if (mobile !== this.mobileQuality && this.mesh) {
-      this.mobileQuality = mobile;
+    if (isMobileQuality !== this.mobileQuality && this.mesh) {
+      this.mobileQuality = isMobileQuality;
       this.createInstances();
     } else {
-      this.mobileQuality = mobile;
+      this.mobileQuality = isMobileQuality;
     }
 
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.15 : 1.6));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.15 : 1.6));
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
 
     // Pronounced three-quarter oblique perspective:
     // Elevated angle (~25 deg) and azimuth offset (~39 deg) reveal distinct front/back
     // structural layers, depth foreshortening, and illuminated blade sidewalls.
-    if (mobile) {
+    if (isMobile) {
       this.currentTargetX = 0;
-      const elev = 0.24;
-      const azim = 0.42;
-      const distance = 7.4;
+      this.currentTargetY = 0.15;
+      const elev = 0.28;
+      const azim = 0.44;
+      const halfWidth = 2.45;
+      const vFovRad = THREE.MathUtils.degToRad(this.camera.fov / 2);
+      const fitDistance = halfWidth / (Math.tan(vFovRad) * Math.min(this.camera.aspect, 1.15));
+      const distance = Math.max(7.2, fitDistance);
       this.baseCamPos.set(
         distance * Math.cos(elev) * Math.sin(azim),
-        distance * Math.sin(elev),
+        this.currentTargetY + distance * Math.sin(elev),
         distance * Math.cos(elev) * Math.cos(azim),
       );
     } else {
       this.currentTargetX = 0.85;
+      this.currentTargetY = 0;
       const elev = 0.44; // ~25 deg elevation
       const azim = 0.68; // ~39 deg azimuth
       const halfWidth = 4.8 + this.currentTargetX;
@@ -316,7 +323,7 @@ export class KineticHeroEngine {
     }
 
     this.camera.position.copy(this.baseCamPos);
-    this.camera.lookAt(this.currentTargetX, 0, 0);
+    this.camera.lookAt(this.currentTargetX, this.currentTargetY, 0);
     this.camera.updateProjectionMatrix();
   }
 
@@ -369,7 +376,7 @@ export class KineticHeroEngine {
         this.baseCamPos.y + camParallaxY,
         this.baseCamPos.z + camParallaxZ,
       );
-      this.camera.lookAt(this.currentTargetX, 0, 0);
+      this.camera.lookAt(this.currentTargetX, this.currentTargetY, 0);
       this.camera.updateMatrixWorld();
 
       // 2. Sculptural kinetic motion & pointer interaction
@@ -420,7 +427,7 @@ export class KineticHeroEngine {
   private renderStaticFrame(): void {
     if (!this.renderer || !this.mesh) return;
     this.camera.position.copy(this.baseCamPos);
-    this.camera.lookAt(this.currentTargetX, 0, 0);
+    this.camera.lookAt(this.currentTargetX, this.currentTargetY, 0);
     this.camera.updateMatrixWorld();
 
     this.fins.forEach(fin => {

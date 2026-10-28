@@ -20,7 +20,7 @@ test("archive artwork outage leaves reduced-motion navigation and search usable"
   await expect(page.getByRole("searchbox")).toBeFocused();
 });
 
-for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
+for (const width of [320, 360, 375, 390, 520, 600, 700, 768, 1024, 1440, 1920]) {
   for (const name of ["index", "library"]) {
     test(`${name}: RTL and layout at ${width}px`, async (
       { page },
@@ -73,27 +73,50 @@ for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
         await expect(page.locator('.hero-stage[aria-hidden="true"]')).toBeVisible();
         await expect(page.locator(".hero-stage")).toHaveAttribute("aria-hidden", "true");
         if (width <= 700) {
-          const headlineTop = await page
+          const headlineRect = await page
             .locator("h1")
-            .evaluate((e) => e.getBoundingClientRect().top);
-          const waveTop = await page
+            .evaluate((e) => {
+              const r = e.getBoundingClientRect();
+              return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) };
+            });
+          const stageRect = await page
             .locator(".hero-stage")
-            .evaluate((e) => e.getBoundingClientRect().top);
+            .evaluate((e) => {
+              const r = e.getBoundingClientRect();
+              return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) };
+            });
+          const ctaRect = await page
+            .locator(".hero-actions .primary")
+            .evaluate((e) => {
+              const r = e.getBoundingClientRect();
+              return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
+            });
           const collectionTop = await page
             .locator(".collection")
-            .evaluate((e) => e.getBoundingClientRect().top);
-          const waveHeight = await page
-            .locator(".hero-stage")
-            .evaluate((e) => e.getBoundingClientRect().height);
-          expect(headlineTop).toBeLessThan(waveTop);
-          expect(waveHeight).toBeLessThanOrEqual(160);
-          expect(collectionTop).toBeLessThan(640);
+            .evaluate((e) => Math.round(e.getBoundingClientRect().top));
+
+          // A. Stage bounds significantly overlap H1 bounds on mobile
+          expect(stageRect.top).toBeLessThanOrEqual(headlineRect.top);
+          expect(stageRect.bottom).toBeGreaterThanOrEqual(headlineRect.bottom);
+
+          // B. Stage is not an isolated block below the CTAs
+          expect(stageRect.top).toBeLessThan(ctaRect.top);
+
+          // C. Primary CTA is visible and interactive
+          await expect(page.locator(".hero-actions .primary")).toBeVisible();
+
+          // D. Hero stage has healthy full hero height (not 128-160px strip)
+          expect(stageRect.height).toBeGreaterThanOrEqual(350);
+
+          // E. Collection section starts naturally after hero
+          expect(collectionTop).toBeGreaterThanOrEqual(stageRect.bottom);
         }
       }
+      const headerInteractiveSelector = width <= 700 ? ".mobile-nav-toggle" : "header .desktop-nav a";
       for (const selector of [
         ".button",
         ".categories button",
-        "header nav a",
+        headerInteractiveSelector,
       ]) {
         for (const box of await page.locator(selector).evaluateAll((es) =>
           es.map((e) => ({
@@ -270,4 +293,110 @@ test("homepage hero secondary CTA jumps to educational collections section", asy
   expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
   expect(page.url()).not.toContain("library.html");
   await expect(page.locator("#courses")).toBeInViewport();
+});
+
+for (const pageName of ["index", "library"]) {
+  test(`${pageName}: mobile hamburger navigation matrix at 390px`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/${pageName}.html`);
+    await page.evaluate(() => document.fonts.ready);
+
+    const toggle = page.locator(".mobile-nav-toggle");
+    const panel = page.locator("#mobile-nav");
+    const desktopNav = page.locator(".desktop-nav");
+
+    // 1. Initial state: mobile menu is closed, desktop links hidden
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toHaveAttribute("aria-label", "باز کردن منو");
+    await expect(panel).toBeHidden();
+    await expect(desktopNav).toBeHidden();
+
+    // 2. Minimum 44x44px touch target for toggle
+    const toggleBox = await toggle.boundingBox();
+    expect(toggleBox).not.toBeNull();
+    expect(toggleBox.width).toBeGreaterThanOrEqual(44);
+    expect(toggleBox.height).toBeGreaterThanOrEqual(44);
+
+    // 3. Click opens menu
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle).toHaveAttribute("aria-label", "بستن منو");
+    await expect(panel).toBeVisible();
+
+    // 4. Mobile links are visible and correctly labeled
+    const homeLink = panel.locator('a[href="./index.html"]');
+    const libraryLink = panel.locator('a[href="./library.html"]');
+    await expect(homeLink).toBeVisible();
+    await expect(homeLink).toHaveText("خانه");
+    await expect(libraryLink).toBeVisible();
+    await expect(libraryLink).toHaveText("منابع");
+
+    // 5. Active page marked by aria-current
+    if (pageName === "index") {
+      await expect(homeLink).toHaveAttribute("aria-current", "page");
+      await expect(libraryLink).not.toHaveAttribute("aria-current");
+    } else {
+      await expect(libraryLink).toHaveAttribute("aria-current", "page");
+      await expect(homeLink).not.toHaveAttribute("aria-current");
+    }
+
+    // 6. Escape closes menu and restores aria-expanded
+    await page.keyboard.press("Escape");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(panel).toBeHidden();
+
+    // 7. Click outside closes menu
+    await toggle.click();
+    await expect(panel).toBeVisible();
+    await page.mouse.click(10, 500); // click outside in the main body
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(panel).toBeHidden();
+
+    // 8. Resizing to desktop hides toggle and closes menu
+    await toggle.click();
+    await expect(panel).toBeVisible();
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expect(toggle).toBeHidden();
+    await expect(panel).toBeHidden();
+    await expect(desktopNav).toBeVisible();
+  });
+}
+
+test("mobile hamburger navigation link interaction navigates correctly", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/index.html");
+  await page.click(".mobile-nav-toggle");
+  await page.click('#mobile-nav a[href="./library.html"]');
+  await expect(page).toHaveURL(/library.html$/);
+  await expect(page.locator(".resource")).toHaveCount(86);
+
+  // From library back to home
+  await page.click(".mobile-nav-toggle");
+  await page.click('#mobile-nav a[href="./index.html"]');
+  await expect(page).toHaveURL(/\/(index\.html)?$/);
+  await expect(page.locator(".hero-stage")).toBeVisible();
+});
+
+test("mobile primary CTA click is not obstructed by background canvas or overlays", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/index.html");
+  await page.waitForSelector('.hero-stage[data-ready="true"]');
+
+  // Verify hit testing resolves directly to the button
+  const cta = page.locator(".hero-actions a.primary");
+  await expect(cta).toBeVisible();
+  const ctaBox = await cta.boundingBox();
+  expect(ctaBox).not.toBeNull();
+
+  const hitElementTag = await page.evaluate(({ x, y }) => {
+    const el = document.elementFromPoint(x, y);
+    return el ? el.closest("a.primary") !== null : false;
+  }, { x: ctaBox.x + ctaBox.width / 2, y: ctaBox.y + ctaBox.height / 2 });
+
+  expect(hitElementTag).toBe(true);
+
+  // Click navigates to library.html
+  await cta.click();
+  await expect(page).toHaveURL(/library.html$/);
 });
