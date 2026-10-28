@@ -2,7 +2,17 @@ import * as THREE from "three";
 import { type FinState } from "./field";
 
 export function createTaperedFinGeometry(): THREE.BufferGeometry {
-  const geometry = new THREE.CylinderGeometry(0.018, 0.065, 0.58, 4, 1);
+  // A swept, faceted blade: local Y follows the field, with a broad face
+  // and a narrow bevel that catches the light from different viewpoints.
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.045, -0.42);
+  shape.lineTo(0.065, -0.38);
+  shape.lineTo(0.19, 0.08);
+  shape.lineTo(0.09, 0.43);
+  shape.lineTo(-0.04, 0.19);
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 1, steps: 1 });
+  geometry.translate(0, 0, -0.0225);
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -35,8 +45,10 @@ export function generateShellInstances(isMobile: boolean): FinState[] {
 
   shells.forEach((radius, shellIndex) => {
     for (let plane = 0; plane < planes; plane++) {
-      const azimuth = (plane / planes + shellIndex * 0.025) * Math.PI * 2;
+      const azimuth = (plane / planes + shellIndex * 0.055) * Math.PI * 2 + 0.32;
       for (let i = 0; i < samples; i++) {
+        // Stagger the ends of adjacent sweeps to open the dense source region.
+        if ((i === 0 || i === samples - 1) && (plane + shellIndex) % 2 === 0) continue;
         const theta = thetaAt(i);
         const sin = Math.sin(theta);
         const cos = Math.cos(theta);
@@ -55,7 +67,7 @@ export function generateShellInstances(isMobile: boolean): FinState[] {
           new THREE.Vector3(0, 1, 0), tangent,
         );
         const id = fins.length;
-        const scale = 0.88 + shellIndex * 0.07 + Math.sin((id + 1) * 12.9898) * 0.045;
+        const scale = (shellIndex === 2 ? 1.12 : shellIndex === 1 ? 0.91 : 0.78) * (0.92 + 0.08 * Math.sin((id + 1) * 2.4));
         fins.push({
           basePos,
           currentPos: basePos.clone(),

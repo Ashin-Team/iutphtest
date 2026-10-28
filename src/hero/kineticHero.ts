@@ -227,7 +227,7 @@ export class KineticHeroEngine {
     const targetX = width > 520 ? 1.35 : 0;
     const halfWidth = 5.2 + targetX;
     const distance = Math.max(mobile ? 9.8 : 11.2, halfWidth / (Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect));
-    this.camera.position.set(targetX, 0.15, distance);
+    this.camera.position.set(targetX + 2.2, 1.0, distance);
     this.camera.lookAt(targetX, 0, 0);
     this.camera.updateProjectionMatrix();
   }
@@ -273,7 +273,7 @@ export class KineticHeroEngine {
     try {
       // Camera motion changes only the viewing angle, not the sampled field.
       const targetX = this.width > 520 ? 1.35 : 0;
-      this.camera.position.x = targetX + Math.sin(this.elapsed * 0.24) * 0.16;
+      this.camera.position.x = targetX + 2.2 + Math.sin(this.elapsed * 0.24) * 0.45;
       this.camera.lookAt(targetX, 0, 0);
       this.camera.updateMatrixWorld();
       this.fins.forEach((fin, index) => {
