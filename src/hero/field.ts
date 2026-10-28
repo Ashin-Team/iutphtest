@@ -5,8 +5,13 @@ export interface FinState {
   currentPos: THREE.Vector3;
   currentQuat: THREE.Quaternion;
   targetQuat: THREE.Quaternion;
+  baseQuat: THREE.Quaternion;
   scale: THREE.Vector3;
   isAccent: boolean;
+  shellIndex: number;
+  planeIndex: number;
+  sampleIndex: number;
+  phase: number;
 }
 
 /** Ideal point-dipole direction, evaluated only outside the source. */

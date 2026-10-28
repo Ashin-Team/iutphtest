@@ -1,11 +1,17 @@
 import * as THREE from "three";
 import { DipoleFieldModel, type FinState } from "./field";
-import { createTaperedFinGeometry, generateShellInstances } from "./geometry";
+import { createTaperedFinGeometry, generateShellInstances, type HeroCandidate } from "./geometry";
 import type { KineticHeroInstance } from "./types";
 
 type HeroState = "loading" | "running" | "paused" | "static" | "context-lost" | "disposed";
 
-export function pointerPosition(base: THREE.Vector3, pointer: THREE.Vector3, active: boolean, out: THREE.Vector3, direction: THREE.Vector3): void {
+export function pointerPosition(
+  base: THREE.Vector3,
+  pointer: THREE.Vector3,
+  active: boolean,
+  out: THREE.Vector3,
+  direction: THREE.Vector3,
+): void {
   out.copy(base);
   if (!active) return;
   direction.subVectors(base, pointer);
@@ -31,6 +37,8 @@ export class KineticHeroEngine {
   private readonly direction = new THREE.Vector3();
   private readonly field = new THREE.Vector3();
   private readonly pointerTarget = new THREE.Vector3();
+  private readonly rollAxis = new THREE.Vector3();
+  private readonly rollQuat = new THREE.Quaternion();
   private pointerActive = false;
   private readonly abort = new AbortController();
   private renderer: THREE.WebGLRenderer | null = null;
@@ -49,6 +57,8 @@ export class KineticHeroEngine {
   private mobileQuality = false;
   private width = 0;
   private height = 0;
+  private baseCamPos = new THREE.Vector3();
+  private currentTargetX = 0.85;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -68,7 +78,7 @@ export class KineticHeroEngine {
       });
       this.renderer.setClearColor(0x000000, 0);
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.12;
+      this.renderer.toneMappingExposure = 1.15;
       this.addLighting();
       this.resizeObserver = new ResizeObserver(() => this.updateSize());
       this.resizeObserver.observe(this.container);
@@ -82,13 +92,31 @@ export class KineticHeroEngine {
     }
   }
 
+  private getCandidate(): HeroCandidate {
+    if (typeof window !== "undefined") {
+      const p = new URLSearchParams(window.location.search).get("candidate");
+      if (p === "B" || p === "C") return p;
+    }
+    return "A";
+  }
+
   private addLighting(): void {
-    this.scene.add(new THREE.HemisphereLight(0xb8c8d8, 0x111a27, 2.1));
-    const key = new THREE.DirectionalLight(0xe4edf4, 2.4);
-    key.position.set(-4, 6, 8);
+    // 1. Hemisphere ambient: soft steel-blue sky with deep charcoal ground
+    this.scene.add(new THREE.HemisphereLight(0x94b4cf, 0x0c1420, 1.8));
+
+    // 2. Key directional light: crisp cool titanium light sculpting blade ridges
+    const key = new THREE.DirectionalLight(0xf2f7fc, 2.9);
+    key.position.set(-5, 7, 7);
     this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0x82bbc3, 1.8);
-    rim.position.set(5, -3, -5);
+
+    // 3. Fill directional light: muted deep slate luminous fill from below-rear
+    const fill = new THREE.DirectionalLight(0x384d63, 1.8);
+    fill.position.set(6, -3, -3);
+    this.scene.add(fill);
+
+    // 4. Rim directional light: ice-cyan accent carving blade edges against dark hero
+    const rim = new THREE.DirectionalLight(0x72d5e6, 2.5);
+    rim.position.set(4, 5, -8);
     this.scene.add(rim);
   }
 
@@ -98,38 +126,50 @@ export class KineticHeroEngine {
       this.mesh.geometry.dispose();
       (this.mesh.material as THREE.Material).dispose();
     }
-    this.fins = generateShellInstances(this.mobileQuality);
+
+    const candidate = this.getCandidate();
+    this.fins = generateShellInstances(this.mobileQuality, candidate);
+
+    // Refined architectural metallic material
     const material = new THREE.MeshStandardMaterial({
-      color: 0xd0dbe2,
-      metalness: 0.3,
-      roughness: 0.46,
-      emissive: 0x111b24,
-      emissiveIntensity: 0.18,
+      color: 0xd2dde8,
+      metalness: 0.72,
+      roughness: 0.32,
+      emissive: 0x0e1722,
+      emissiveIntensity: 0.16,
     });
+
     this.mesh = new THREE.InstancedMesh(
-      createTaperedFinGeometry(),
+      createTaperedFinGeometry(candidate),
       material,
       this.fins.length,
     );
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    const slate = new THREE.Color(0x8294a5);
-    const steel = new THREE.Color(0x627488);
-    const cyan = new THREE.Color(0x83b9c1);
-    const lavender = new THREE.Color(0x9e9ab1);
+
+    // Cohesive dark palette: titanium, gunmetal, steel, with rare cyan and lavender accents
+    const titanium = new THREE.Color(0x6e8296);
+    const gunmetal = new THREE.Color(0x4e6175);
+    const steel = new THREE.Color(0x889db0);
+    const iceCyan = new THREE.Color(0x5dd8ea);
+    const violetSlate = new THREE.Color(0x9894b8);
 
     this.fins.forEach((fin, index) => {
-      this.mesh!.setColorAt(index, fin.isAccent
-        ? index % 72 === 0 ? lavender : cyan
-        : index % 2 ? slate : steel);
-      this.fieldModel.calculateField(fin.basePos, 0, this.field);
-      this.fieldModel.computeTargetQuaternion(this.field, fin.currentQuat);
-      fin.targetQuat.copy(fin.currentQuat);
+      let color: THREE.Color;
+      if (fin.isAccent) {
+        color = index % 36 === 0 ? violetSlate : iceCyan;
+      } else {
+        const mod = index % 3;
+        color = mod === 0 ? titanium : mod === 1 ? gunmetal : steel;
+      }
+      this.mesh!.setColorAt(index, color);
+
       this.dummy.position.copy(fin.currentPos);
       this.dummy.quaternion.copy(fin.currentQuat);
       this.dummy.scale.copy(fin.scale);
       this.dummy.updateMatrix();
       this.mesh!.setMatrixAt(index, this.dummy.matrix);
     });
+
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.scene.add(this.mesh);
@@ -157,12 +197,12 @@ export class KineticHeroEngine {
     }, { signal });
     window.addEventListener("pageshow", () => this.syncState(), { signal });
 
-
     this.intersectionObserver = new IntersectionObserver(([entry]) => {
       this.visible = entry.isIntersecting;
       this.syncState();
     }, { threshold: 0.02 });
     this.intersectionObserver.observe(this.container);
+
     this.removalObserver = new MutationObserver(() => {
       if (!this.container.isConnected) this.dispose();
     });
@@ -170,18 +210,37 @@ export class KineticHeroEngine {
   }
 
   private onPointerMove = (event: PointerEvent): void => {
-    if (event.pointerType !== "mouse" || this.reducedMotion || (event.target instanceof Element && event.target.closest(".hero-copy,a,button,input"))) {
+    if (
+      event.pointerType !== "mouse" ||
+      this.reducedMotion ||
+      (event.target instanceof Element && event.target.closest(".hero-copy,a,button,input"))
+    ) {
       this.pointerActive = false;
       return;
     }
     const rect = this.container.getBoundingClientRect();
-    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+    if (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    ) {
       this.pointerActive = false;
       return;
     }
-    this.mouse.set(((event.clientX - rect.left) / rect.width) * 2 - 1,
-      -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    this.mouse.set(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    );
     this.raycaster.setFromCamera(this.mouse, this.camera);
+
+    // Interaction plane coplanar with the sculpture's 3D center and facing the camera
+    this.camera.getWorldDirection(this.temp).negate();
+    this.interactionPlane.setFromNormalAndCoplanarPoint(
+      this.temp,
+      new THREE.Vector3(this.currentTargetX, 0, 0),
+    );
+
     if (this.raycaster.ray.intersectPlane(this.interactionPlane, this.pointerWorld)) {
       this.pointerTarget.copy(this.pointerWorld);
       this.pointerActive = true;
@@ -215,20 +274,49 @@ export class KineticHeroEngine {
     if (width === this.width && height === this.height && mobile === this.mobileQuality) return;
     this.width = width;
     this.height = height;
+
     if (mobile !== this.mobileQuality && this.mesh) {
       this.mobileQuality = mobile;
       this.createInstances();
     } else {
       this.mobileQuality = mobile;
     }
+
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.15 : 1.6));
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
-    const targetX = width > 520 ? 1.35 : 0;
-    const halfWidth = 5.2 + targetX;
-    const distance = Math.max(mobile ? 9.8 : 11.2, halfWidth / (Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect));
-    this.camera.position.set(targetX + 2.2, 1.0, distance);
-    this.camera.lookAt(targetX, 0, 0);
+
+    // Pronounced three-quarter oblique perspective:
+    // Elevated angle (~25 deg) and azimuth offset (~39 deg) reveal distinct front/back
+    // structural layers, depth foreshortening, and illuminated blade sidewalls.
+    if (mobile) {
+      this.currentTargetX = 0;
+      const elev = 0.24;
+      const azim = 0.42;
+      const distance = 7.4;
+      this.baseCamPos.set(
+        distance * Math.cos(elev) * Math.sin(azim),
+        distance * Math.sin(elev),
+        distance * Math.cos(elev) * Math.cos(azim),
+      );
+    } else {
+      this.currentTargetX = 0.85;
+      const elev = 0.44; // ~25 deg elevation
+      const azim = 0.68; // ~39 deg azimuth
+      const halfWidth = 4.8 + this.currentTargetX;
+      const distance = Math.max(
+        10.2,
+        halfWidth / (Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect),
+      );
+      this.baseCamPos.set(
+        this.currentTargetX + distance * Math.cos(elev) * Math.sin(azim),
+        distance * Math.sin(elev),
+        distance * Math.cos(elev) * Math.cos(azim),
+      );
+    }
+
+    this.camera.position.copy(this.baseCamPos);
+    this.camera.lookAt(this.currentTargetX, 0, 0);
     this.camera.updateProjectionMatrix();
   }
 
@@ -267,23 +355,48 @@ export class KineticHeroEngine {
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
     this.elapsed += dt;
+
     const reveal = Math.min(1, this.elapsed / 0.7);
     const eased = 1 - Math.pow(1 - reveal, 3);
 
     try {
-      // Camera motion changes only the viewing angle, not the sampled field.
-      const targetX = this.width > 520 ? 1.35 : 0;
-      this.camera.position.x = targetX + 2.2 + Math.sin(this.elapsed * 0.24) * 0.45;
-      this.camera.lookAt(targetX, 0, 0);
+      // 1. Multi-axis orbital camera drift producing gentle continuous parallax
+      const camParallaxX = Math.sin(this.elapsed * 0.18) * 0.28;
+      const camParallaxY = Math.cos(this.elapsed * 0.22) * 0.16;
+      const camParallaxZ = Math.sin(this.elapsed * 0.14) * 0.22;
+      this.camera.position.set(
+        this.baseCamPos.x + camParallaxX,
+        this.baseCamPos.y + camParallaxY,
+        this.baseCamPos.z + camParallaxZ,
+      );
+      this.camera.lookAt(this.currentTargetX, 0, 0);
       this.camera.updateMatrixWorld();
+
+      // 2. Sculptural kinetic motion & pointer interaction
       this.fins.forEach((fin, index) => {
-        pointerPosition(fin.basePos, this.pointerTarget, this.pointerActive && !this.reducedMotion, this.temp, this.direction);
-        fin.currentPos.lerp(this.temp, 1 - Math.exp(-10 * dt));
-        this.fieldModel.calculateField(fin.basePos, this.elapsed, this.field);
-        this.fieldModel.computeTargetQuaternion(this.field, fin.targetQuat);
-        fin.currentQuat.slerp(fin.targetQuat, 1 - Math.exp(-7 * dt));
+        // A. Ambient magnetic flux breathing wave along streamline
+        const fluxPulse = 1.0 + 0.032 * Math.sin(0.70 * this.elapsed + fin.phase);
+        const wavePos = this.temp.copy(fin.basePos).multiplyScalar(fluxPulse);
+
+        // B. Mouse pointer displacement (bounded deflection, smooth spring easing)
+        pointerPosition(
+          wavePos,
+          this.pointerTarget,
+          this.pointerActive && !this.reducedMotion,
+          fin.currentPos,
+          this.direction,
+        );
+
+        // C. Dynamic highlight roll along the streamline (specular ripple)
+        this.rollAxis.set(0, 1, 0).applyQuaternion(fin.baseQuat);
+        const rollAngle = 0.038 * Math.sin(0.85 * this.elapsed + fin.phase);
+        this.rollQuat.setFromAxisAngle(this.rollAxis, rollAngle);
+        fin.targetQuat.copy(fin.baseQuat).premultiply(this.rollQuat);
+        fin.currentQuat.slerp(fin.targetQuat, 1 - Math.exp(-8 * dt));
+
         this.writeMatrix(fin, index, 0.78 + 0.22 * eased);
       });
+
       this.mesh!.instanceMatrix.needsUpdate = true;
       this.renderer.render(this.scene, this.camera);
       if (this.container.dataset.ready !== "true") this.container.dataset.ready = "true";
@@ -306,11 +419,16 @@ export class KineticHeroEngine {
 
   private renderStaticFrame(): void {
     if (!this.renderer || !this.mesh) return;
-    this.fins.forEach(fin => fin.currentPos.copy(fin.basePos));
+    this.camera.position.copy(this.baseCamPos);
+    this.camera.lookAt(this.currentTargetX, 0, 0);
+    this.camera.updateMatrixWorld();
+
+    this.fins.forEach(fin => {
+      fin.currentPos.copy(fin.basePos);
+      fin.currentQuat.copy(fin.baseQuat);
+      fin.targetQuat.copy(fin.baseQuat);
+    });
     this.fins.forEach((fin, index) => {
-      this.fieldModel.calculateField(fin.currentPos, this.elapsed, this.field);
-      this.fieldModel.computeTargetQuaternion(this.field, fin.currentQuat);
-      fin.targetQuat.copy(fin.currentQuat);
       this.writeMatrix(fin, index, 1);
     });
     this.mesh.instanceMatrix.needsUpdate = true;
