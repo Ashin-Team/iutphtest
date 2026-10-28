@@ -295,72 +295,82 @@ test("homepage hero secondary CTA jumps to educational collections section", asy
   await expect(page.locator("#courses")).toBeInViewport();
 });
 
-for (const pageName of ["index", "library"]) {
-  test(`${pageName}: mobile hamburger navigation matrix at 390px`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/${pageName}.html`);
-    await page.evaluate(() => document.fonts.ready);
+for (const width of [320, 390, 700]) {
+  for (const pageName of ["index", "library"]) {
+    test(`${pageName}: mobile hamburger navigation matrix at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`/${pageName}.html`);
+      await page.evaluate(() => document.fonts.ready);
 
-    const toggle = page.locator(".mobile-nav-toggle");
-    const panel = page.locator("#mobile-nav");
-    const desktopNav = page.locator(".desktop-nav");
+      const toggle = page.locator(".mobile-nav-toggle");
+      const panel = page.locator("#mobile-nav");
+      const desktopNav = page.locator(".desktop-nav");
 
-    // 1. Initial state: mobile menu is closed, desktop links hidden
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(toggle).toHaveAttribute("aria-label", "باز کردن منو");
-    await expect(panel).toBeHidden();
-    await expect(desktopNav).toBeHidden();
+      // 1. Initial state: mobile menu is closed, desktop links hidden
+      await expect(toggle).toBeVisible();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await expect(toggle).toHaveAttribute("aria-label", "باز کردن منو");
+      await expect(panel).toBeHidden();
+      await expect(desktopNav).toBeHidden();
 
-    // 2. Minimum 44x44px touch target for toggle
-    const toggleBox = await toggle.boundingBox();
-    expect(toggleBox).not.toBeNull();
-    expect(toggleBox.width).toBeGreaterThanOrEqual(44);
-    expect(toggleBox.height).toBeGreaterThanOrEqual(44);
+      // Verify no duplicate visible navigation links while menu is closed
+      await expect(page.locator("header nav:visible a")).toHaveCount(0);
 
-    // 3. Click opens menu
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(toggle).toHaveAttribute("aria-label", "بستن منو");
-    await expect(panel).toBeVisible();
+      // 2. Minimum 44x44px touch target for toggle
+      const toggleBox = await toggle.boundingBox();
+      expect(toggleBox).not.toBeNull();
+      expect(toggleBox.width).toBeGreaterThanOrEqual(44);
+      expect(toggleBox.height).toBeGreaterThanOrEqual(44);
 
-    // 4. Mobile links are visible and correctly labeled
-    const homeLink = panel.locator('a[href="./index.html"]');
-    const libraryLink = panel.locator('a[href="./library.html"]');
-    await expect(homeLink).toBeVisible();
-    await expect(homeLink).toHaveText("خانه");
-    await expect(libraryLink).toBeVisible();
-    await expect(libraryLink).toHaveText("منابع");
+      // 3. Click opens menu
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await expect(toggle).toHaveAttribute("aria-label", "بستن منو");
+      await expect(panel).toBeVisible();
 
-    // 5. Active page marked by aria-current
-    if (pageName === "index") {
-      await expect(homeLink).toHaveAttribute("aria-current", "page");
-      await expect(libraryLink).not.toHaveAttribute("aria-current");
-    } else {
-      await expect(libraryLink).toHaveAttribute("aria-current", "page");
-      await expect(homeLink).not.toHaveAttribute("aria-current");
-    }
+      // Exactly 2 visible navigation links when open
+      await expect(page.locator("header nav:visible a")).toHaveCount(2);
 
-    // 6. Escape closes menu and restores aria-expanded
-    await page.keyboard.press("Escape");
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(panel).toBeHidden();
+      // 4. Mobile links are visible and correctly labeled
+      const homeLink = panel.locator('a[href="./index.html"]');
+      const libraryLink = panel.locator('a[href="./library.html"]');
+      await expect(homeLink).toBeVisible();
+      await expect(homeLink).toHaveText("خانه");
+      await expect(libraryLink).toBeVisible();
+      await expect(libraryLink).toHaveText("منابع");
 
-    // 7. Click outside closes menu
-    await toggle.click();
-    await expect(panel).toBeVisible();
-    await page.mouse.click(10, 500); // click outside in the main body
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(panel).toBeHidden();
+      // 5. Active page marked by aria-current
+      if (pageName === "index") {
+        await expect(homeLink).toHaveAttribute("aria-current", "page");
+        await expect(libraryLink).not.toHaveAttribute("aria-current");
+      } else {
+        await expect(libraryLink).toHaveAttribute("aria-current", "page");
+        await expect(homeLink).not.toHaveAttribute("aria-current");
+      }
 
-    // 8. Resizing to desktop hides toggle and closes menu
-    await toggle.click();
-    await expect(panel).toBeVisible();
-    await page.setViewportSize({ width: 1024, height: 800 });
-    await expect(toggle).toBeHidden();
-    await expect(panel).toBeHidden();
-    await expect(desktopNav).toBeVisible();
-  });
+      // 6. Escape closes menu, hides panel, and restores focus to toggle
+      await page.keyboard.press("Escape");
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await expect(panel).toBeHidden();
+      await expect(toggle).toBeFocused();
+
+      // 7. Click outside closes menu
+      await toggle.click();
+      await expect(panel).toBeVisible();
+      await page.mouse.click(10, 500); // click outside in the main body
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await expect(panel).toBeHidden();
+
+      // 8. Resizing to desktop (701px) hides toggle, closes panel, and displays desktop nav
+      await toggle.click();
+      await expect(panel).toBeVisible();
+      await page.setViewportSize({ width: 701, height: 800 });
+      await expect(toggle).toBeHidden();
+      await expect(panel).toBeHidden();
+      await expect(desktopNav).toBeVisible();
+      await expect(page.locator("header .desktop-nav a:visible")).toHaveCount(2);
+    });
+  }
 }
 
 test("mobile hamburger navigation link interaction navigates correctly", async ({ page }) => {
@@ -399,4 +409,15 @@ test("mobile primary CTA click is not obstructed by background canvas or overlay
   // Click navigates to library.html
   await cta.click();
   await expect(page).toHaveURL(/library.html$/);
+});
+
+test("mobile secondary CTA click jumps to educational collections section", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/index.html");
+  await page.waitForSelector('.hero-stage[data-ready="true"]');
+
+  const secondaryCta = page.locator(".hero-actions a.secondary");
+  await expect(secondaryCta).toBeVisible();
+  await secondaryCta.click();
+  await expect(page.locator(".collection")).toBeInViewport();
 });

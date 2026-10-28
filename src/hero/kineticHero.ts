@@ -86,6 +86,7 @@ export class KineticHeroEngine {
       this.updateSize();
       this.createInstances();
       this.bindEvents();
+      (this.container as unknown as { __heroSnapshot?: () => unknown }).__heroSnapshot = () => this.getCameraSnapshot();
       this.syncState();
     } catch (error) {
       console.warn("[KineticHero] WebGL unavailable; showing the static field.", error);
@@ -454,6 +455,7 @@ export class KineticHeroEngine {
     this.mesh = null;
     this.renderer?.dispose();
     this.renderer = null;
+    delete (this.container as unknown as { __heroSnapshot?: unknown }).__heroSnapshot;
     this.canvas.remove();
     this.container.dataset.ready = "false";
   }
@@ -469,8 +471,28 @@ export class KineticHeroEngine {
     (this.mesh?.material as THREE.Material | undefined)?.dispose();
     this.renderer?.dispose();
     this.renderer = null;
+    delete (this.container as unknown as { __heroSnapshot?: unknown }).__heroSnapshot;
     this.canvas.remove();
     this.container.dataset.ready = "false";
+  }
+
+  public getCameraSnapshot(): {
+    distance: number;
+    targetX: number;
+    targetY: number;
+    fov: number;
+    aspect: number;
+    isMobile: boolean;
+  } {
+    const target = new THREE.Vector3(this.currentTargetX, this.currentTargetY, 0);
+    return {
+      distance: this.baseCamPos.distanceTo(target),
+      targetX: this.currentTargetX,
+      targetY: this.currentTargetY,
+      fov: this.camera.fov,
+      aspect: this.camera.aspect,
+      isMobile: this.width <= 700,
+    };
   }
 
   public toInstance(): KineticHeroInstance {

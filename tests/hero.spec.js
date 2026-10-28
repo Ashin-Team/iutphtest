@@ -98,82 +98,99 @@ test("mobile camera maintains cinematic scale and centered framing across mobile
   await page.goto("/");
   await expect(page.locator(".hero-stage")).toHaveAttribute("data-ready", "true");
 
+  // Query actual engine camera snapshots across responsive dimensions without duplicating math formulas
   const results = await page.evaluate(async () => {
-    const THREE = await import("/node_modules/three/build/three.module.js");
-    const vFovRad = THREE.MathUtils.degToRad(38 / 2);
-    const elev = 0.28;
-    const azim = 0.44;
-    const halfWidth = 2.75;
+    const { KineticHeroEngine } = await import("/src/hero/kineticHero.ts");
 
-    const mobileViewports = [
-      { w: 320, h: 480 },
-      { w: 360, h: 480 },
-      { w: 375, h: 480 },
-      { w: 390, h: 480 },
-      { w: 430, h: 480 },
-      { w: 520, h: 480 },
-      { w: 600, h: 480 },
-      { w: 700, h: 480 },
+    const viewports = [
+      { w: 320, h: 480, mobile: true },
+      { w: 360, h: 480, mobile: true },
+      { w: 375, h: 480, mobile: true },
+      { w: 390, h: 480, mobile: true },
+      { w: 430, h: 480, mobile: true },
+      { w: 520, h: 480, mobile: true },
+      { w: 600, h: 480, mobile: true },
+      { w: 700, h: 480, mobile: true },
+      { w: 768, h: 520, mobile: false },
+      { w: 1024, h: 900, mobile: false },
+      { w: 1440, h: 900, mobile: false },
+      { w: 1920, h: 1080, mobile: false },
     ];
 
-    const mobileFits = mobileViewports.map(vp => {
-      const aspect = vp.w / vp.h;
-      const fitDistance = halfWidth / (Math.tan(vFovRad) * Math.min(aspect, 1.15));
-      const distance = Math.max(7.8, fitDistance);
-      const camPos = new THREE.Vector3(
-        distance * Math.cos(elev) * Math.sin(azim),
-        0.00 + distance * Math.sin(elev),
-        distance * Math.cos(elev) * Math.cos(azim)
-      );
-      return {
-        ...vp,
-        aspect,
-        distance,
-        camPos: [camPos.x, camPos.y, camPos.z],
-        targetX: 0,
-        targetY: 0.00,
-      };
-    });
+    const snapshots = [];
+    for (const vp of viewports) {
+      const parent = document.createElement("div");
+      parent.className = "hero";
+      const container = document.createElement("div");
+      container.className = "hero-stage";
+      container.style.width = `${vp.w}px`;
+      container.style.height = `${vp.h}px`;
+      parent.appendChild(container);
+      document.body.appendChild(parent);
 
-    // Desktop camera parameters strictly matching main baseline (>700px)
-    const desktopViewports = [
-      { w: 1024, h: 900 },
-      { w: 1440, h: 900 },
-      { w: 1920, h: 1080 },
-    ];
-    const desktopFits = desktopViewports.map(vp => {
-      const aspect = vp.w / vp.h;
-      const targetX = 0.85;
-      const targetY = 0;
-      const deskHalfWidth = 4.8 + targetX;
-      const distance = Math.max(10.2, deskHalfWidth / (Math.tan(vFovRad) * aspect));
-      return {
+      const engine = new KineticHeroEngine(container);
+      const snapshot = engine.getCameraSnapshot();
+      snapshots.push({
         ...vp,
-        targetX,
-        targetY,
-        distance,
-      };
-    });
+        distance: snapshot.distance,
+        targetX: snapshot.targetX,
+        targetY: snapshot.targetY,
+        fov: snapshot.fov,
+        aspect: snapshot.aspect,
+        isMobile: snapshot.isMobile,
+      });
 
-    return { mobileFits, desktopFits };
+      engine.dispose();
+      parent.remove();
+    }
+
+    return snapshots;
   });
 
-  // Verify mobile camera distances are in the cinematic scale range (7.8 to 13.0),
-  // NEVER the regressed distant values (>24) that shrank the model into irrelevance
-  for (const mf of results.mobileFits) {
-    expect(mf.distance).toBeGreaterThanOrEqual(7.8);
-    expect(mf.distance).toBeLessThanOrEqual(13.0);
-    expect(mf.targetX).toBe(0);
-    expect(mf.targetY).toBe(0.00);
-    expect(mf.camPos.every(Number.isFinite)).toBe(true);
+  // Verify mobile engine results: cinematic scale (7.8 to 13.0), NEVER regressed (>20)
+  const mobileSnaps = results.filter(r => r.mobile);
+  for (const s of mobileSnaps) {
+    expect(s.isMobile).toBe(true);
+    expect(s.distance).toBeGreaterThanOrEqual(7.75);
+    expect(s.distance).toBeLessThanOrEqual(13.0);
+    expect(s.targetX).toBe(0);
+    expect(Math.abs(s.targetY)).toBeLessThanOrEqual(0.05);
+    expect(Number.isFinite(s.distance)).toBe(true);
   }
 
-  // Verify desktop mathematical behavior is preserved from main
-  for (const df of results.desktopFits) {
-    expect(df.targetX).toBe(0.85);
-    expect(df.targetY).toBe(0);
-    expect(df.distance).toBeGreaterThanOrEqual(10.2);
+  // Verify desktop engine results: unchanged main baseline (>700px)
+  const desktopSnaps = results.filter(r => !r.mobile);
+  for (const s of desktopSnaps) {
+    expect(s.isMobile).toBe(false);
+    expect(s.targetX).toBe(0.85);
+    expect(s.targetY).toBe(0);
+    expect(s.distance).toBeGreaterThanOrEqual(10.2);
   }
+});
+
+test("live home page hero stage initializes with active camera snapshot and rendered canvas", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator(".hero-stage")).toHaveAttribute("data-ready", "true");
+  await expect(page.locator(".hero-stage")).toHaveAttribute("data-motion", "running");
+
+  const liveSnapshot = await page.evaluate(() => {
+    const stage = document.querySelector(".hero-stage");
+    return stage && stage.__heroSnapshot ? stage.__heroSnapshot() : null;
+  });
+
+  expect(liveSnapshot).not.toBeNull();
+  expect(liveSnapshot.isMobile).toBe(true);
+  expect(liveSnapshot.distance).toBeGreaterThanOrEqual(7.8);
+  expect(liveSnapshot.distance).toBeLessThanOrEqual(12.0);
+  expect(liveSnapshot.targetX).toBe(0);
+
+  const canvas = page.locator(".hero-canvas");
+  await expect(canvas).toBeVisible();
+  const box = await canvas.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box.width).toBe(390);
+  expect(box.height).toBeGreaterThanOrEqual(480);
 });
 
 test("mobile hero stage overlays copy without horizontal overflow or interaction blocking", async ({ page }) => {

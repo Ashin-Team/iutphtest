@@ -339,10 +339,21 @@ test("keyboard skip link, focus and mobile touch scrolling", async ({
     "data-motion",
     "running",
   );
-  await expect(mobile.locator(".header-inner nav [aria-current]")).toHaveCSS(
-    "color",
-    "rgb(86, 216, 245)",
-  );
+  // Verify real mobile navigation toggle and active menu panel styling
+  const toggle = mobile.locator(".mobile-nav-toggle");
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+  const activeLink = mobile.locator("#mobile-nav nav [aria-current='page']");
+  await expect(activeLink).toBeVisible();
+  await expect(activeLink).toHaveCSS("color", "rgb(86, 216, 245)");
+
+  await mobile.keyboard.press("Escape");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(mobile.locator("#mobile-nav")).toBeHidden();
+  await expect(toggle).toBeFocused();
   await mobile.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   expect(
     await mobile.evaluate(
