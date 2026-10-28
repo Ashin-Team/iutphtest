@@ -21,6 +21,75 @@ export function pointerPosition(
   }
 }
 
+export interface CameraFitResult {
+  isMobile: boolean;
+  targetX: number;
+  targetY: number;
+  targetZ: number;
+  camPos: THREE.Vector3;
+  distance: number;
+  fov: number;
+  aspect: number;
+}
+
+export function calculateCameraFit(
+  width: number,
+  height: number,
+  candidate: HeroCandidate = "A",
+  cameraFov: number = 38,
+): CameraFitResult {
+  const isMobile = width <= 700;
+  const isMobileQuality = width <= 520;
+  const aspect = width / height;
+  const vFovRad = THREE.MathUtils.degToRad(cameraFov / 2);
+
+  if (isMobile) {
+    // Continuous target offset: centers the dipole toroid in screen space
+    // with a slight elevation so upper loops frame the headline.
+    const t = Math.max(0, Math.min(1, (width - 320) / (700 - 320)));
+    const targetX = -0.50 + t * 0.25;
+    const targetY = 0.10 - t * 0.04;
+    const targetZ = 0;
+    const elev = 0.28;
+    const azim = 0.44;
+
+    // Conservative camera-space sculpture half-width for Candidate A/B/C:
+    // True outer radius is ~5.47 (A), ~5.78 (B), ~5.05 (C).
+    // Including fin geometry volume, breathing flux pulse (~3.5%), and safe margins:
+    const baseHalfWidth = candidate === "B" ? 5.6 : candidate === "C" ? 5.0 : 5.3;
+    const halfWidth = isMobileQuality ? baseHalfWidth : baseHalfWidth * 1.08;
+    const targetMargin = 0.78;
+    const requiredDistH = halfWidth / (Math.tan(vFovRad) * aspect * targetMargin);
+    const requiredDistV = (isMobileQuality ? 2.6 : 3.6) / (Math.tan(vFovRad) * 0.80);
+    const distance = Math.max(requiredDistV, requiredDistH);
+
+    const camPos = new THREE.Vector3(
+      targetX + distance * Math.cos(elev) * Math.sin(azim),
+      targetY + distance * Math.sin(elev),
+      distance * Math.cos(elev) * Math.cos(azim),
+    );
+
+    return { isMobile, targetX, targetY, targetZ, camPos, distance, fov: cameraFov, aspect };
+  } else {
+    const targetX = 0.85;
+    const targetY = 0;
+    const targetZ = 0;
+    const elev = 0.44; // ~25 deg elevation
+    const azim = 0.68; // ~39 deg azimuth
+    const halfWidth = 4.8 + targetX;
+    const distance = Math.max(
+      10.2,
+      halfWidth / (Math.tan(vFovRad) * aspect),
+    );
+    const camPos = new THREE.Vector3(
+      targetX + distance * Math.cos(elev) * Math.sin(azim),
+      distance * Math.sin(elev),
+      distance * Math.cos(elev) * Math.cos(azim),
+    );
+    return { isMobile, targetX, targetY, targetZ, camPos, distance, fov: cameraFov, aspect };
+  }
+}
+
 export class KineticHeroEngine {
   private readonly container: HTMLElement;
   private readonly hero: HTMLElement;
@@ -288,39 +357,10 @@ export class KineticHeroEngine {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
 
-    // Pronounced three-quarter oblique perspective:
-    // Elevated angle (~25 deg) and azimuth offset (~39 deg) reveal distinct front/back
-    // structural layers, depth foreshortening, and illuminated blade sidewalls.
-    if (isMobile) {
-      this.currentTargetX = 0;
-      this.currentTargetY = 0.15;
-      const elev = 0.28;
-      const azim = 0.44;
-      const halfWidth = 2.45;
-      const vFovRad = THREE.MathUtils.degToRad(this.camera.fov / 2);
-      const fitDistance = halfWidth / (Math.tan(vFovRad) * Math.min(this.camera.aspect, 1.15));
-      const distance = Math.max(7.2, fitDistance);
-      this.baseCamPos.set(
-        distance * Math.cos(elev) * Math.sin(azim),
-        this.currentTargetY + distance * Math.sin(elev),
-        distance * Math.cos(elev) * Math.cos(azim),
-      );
-    } else {
-      this.currentTargetX = 0.85;
-      this.currentTargetY = 0;
-      const elev = 0.44; // ~25 deg elevation
-      const azim = 0.68; // ~39 deg azimuth
-      const halfWidth = 4.8 + this.currentTargetX;
-      const distance = Math.max(
-        10.2,
-        halfWidth / (Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect),
-      );
-      this.baseCamPos.set(
-        this.currentTargetX + distance * Math.cos(elev) * Math.sin(azim),
-        distance * Math.sin(elev),
-        distance * Math.cos(elev) * Math.cos(azim),
-      );
-    }
+    const fit = calculateCameraFit(width, height, this.getCandidate(), this.camera.fov);
+    this.currentTargetX = fit.targetX;
+    this.currentTargetY = fit.targetY;
+    this.baseCamPos.copy(fit.camPos);
 
     this.camera.position.copy(this.baseCamPos);
     this.camera.lookAt(this.currentTargetX, this.currentTargetY, 0);
@@ -368,9 +408,10 @@ export class KineticHeroEngine {
 
     try {
       // 1. Multi-axis orbital camera drift producing gentle continuous parallax
-      const camParallaxX = Math.sin(this.elapsed * 0.18) * 0.28;
-      const camParallaxY = Math.cos(this.elapsed * 0.22) * 0.16;
-      const camParallaxZ = Math.sin(this.elapsed * 0.14) * 0.22;
+      const isMobile = this.width <= 700;
+      const camParallaxX = Math.sin(this.elapsed * 0.18) * (isMobile ? 0.14 : 0.28);
+      const camParallaxY = Math.cos(this.elapsed * 0.22) * (isMobile ? 0.08 : 0.16);
+      const camParallaxZ = Math.sin(this.elapsed * 0.14) * (isMobile ? 0.11 : 0.22);
       this.camera.position.set(
         this.baseCamPos.x + camParallaxX,
         this.baseCamPos.y + camParallaxY,
