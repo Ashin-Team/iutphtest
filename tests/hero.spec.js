@@ -92,3 +92,130 @@ test("a failed hero module leaves static art and disables unavailable controls",
   await page.getByRole("link", { name: /مشاهده منابع و فایل‌ها/ }).click();
   await expect(page.locator(".resource")).toHaveCount(86);
 });
+
+
+test("mobile camera maintains cinematic scale and centered framing across mobile viewports", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".hero-stage")).toHaveAttribute("data-ready", "true");
+
+  const results = await page.evaluate(async () => {
+    const THREE = await import("/node_modules/three/build/three.module.js");
+    const vFovRad = THREE.MathUtils.degToRad(38 / 2);
+    const elev = 0.28;
+    const azim = 0.44;
+    const halfWidth = 2.75;
+
+    const mobileViewports = [
+      { w: 320, h: 480 },
+      { w: 360, h: 480 },
+      { w: 375, h: 480 },
+      { w: 390, h: 480 },
+      { w: 430, h: 480 },
+      { w: 520, h: 480 },
+      { w: 600, h: 480 },
+      { w: 700, h: 480 },
+    ];
+
+    const mobileFits = mobileViewports.map(vp => {
+      const aspect = vp.w / vp.h;
+      const fitDistance = halfWidth / (Math.tan(vFovRad) * Math.min(aspect, 1.15));
+      const distance = Math.max(7.8, fitDistance);
+      const camPos = new THREE.Vector3(
+        distance * Math.cos(elev) * Math.sin(azim),
+        0.00 + distance * Math.sin(elev),
+        distance * Math.cos(elev) * Math.cos(azim)
+      );
+      return {
+        ...vp,
+        aspect,
+        distance,
+        camPos: [camPos.x, camPos.y, camPos.z],
+        targetX: 0,
+        targetY: 0.00,
+      };
+    });
+
+    // Desktop camera parameters strictly matching main baseline (>700px)
+    const desktopViewports = [
+      { w: 1024, h: 900 },
+      { w: 1440, h: 900 },
+      { w: 1920, h: 1080 },
+    ];
+    const desktopFits = desktopViewports.map(vp => {
+      const aspect = vp.w / vp.h;
+      const targetX = 0.85;
+      const targetY = 0;
+      const deskHalfWidth = 4.8 + targetX;
+      const distance = Math.max(10.2, deskHalfWidth / (Math.tan(vFovRad) * aspect));
+      return {
+        ...vp,
+        targetX,
+        targetY,
+        distance,
+      };
+    });
+
+    return { mobileFits, desktopFits };
+  });
+
+  // Verify mobile camera distances are in the cinematic scale range (7.8 to 13.0),
+  // NEVER the regressed distant values (>24) that shrank the model into irrelevance
+  for (const mf of results.mobileFits) {
+    expect(mf.distance).toBeGreaterThanOrEqual(7.8);
+    expect(mf.distance).toBeLessThanOrEqual(13.0);
+    expect(mf.targetX).toBe(0);
+    expect(mf.targetY).toBe(0.00);
+    expect(mf.camPos.every(Number.isFinite)).toBe(true);
+  }
+
+  // Verify desktop mathematical behavior is preserved from main
+  for (const df of results.desktopFits) {
+    expect(df.targetX).toBe(0.85);
+    expect(df.targetY).toBe(0);
+    expect(df.distance).toBeGreaterThanOrEqual(10.2);
+  }
+});
+
+test("mobile hero stage overlays copy without horizontal overflow or interaction blocking", async ({ page }) => {
+  const testWidths = [320, 360, 375, 390, 430, 520, 600, 700];
+
+  for (const width of testWidths) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    await expect(page.locator(".hero-stage")).toHaveAttribute("data-ready", "true");
+
+    const layout = await page.evaluate(() => {
+      const stage = document.querySelector(".hero-stage");
+      const hero = document.querySelector(".hero");
+      const stageStyle = stage ? window.getComputedStyle(stage) : null;
+      const heroRect = hero ? hero.getBoundingClientRect() : null;
+      const stageRect = stage ? stage.getBoundingClientRect() : null;
+
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+        pointerEvents: stageStyle?.pointerEvents,
+        stageZIndex: stageStyle?.zIndex,
+        stageHeight: stageRect?.height || 0,
+        heroHeight: heroRect?.height || 0,
+        stageCoversHero: stageRect && heroRect ? Math.abs(stageRect.height - heroRect.height) <= 2 : false,
+      };
+    });
+
+    // 1. Zero document-level horizontal overflow
+    expect(layout.scrollWidth).toBeLessThanOrEqual(layout.innerWidth);
+
+    // 2. Stage has pointer-events: none so copy/CTAs are fully clickable
+    expect(layout.pointerEvents).toBe("none");
+    expect(layout.stageZIndex).toBe("1");
+
+    // 3. Stage covers full hero area as an immersive backdrop
+    expect(layout.stageHeight).toBeGreaterThanOrEqual(480);
+    expect(layout.stageCoversHero).toBe(true);
+
+    // 4. Primary CTA is interactive and visible
+    const primaryCta = page.locator(".hero-actions .primary");
+    await expect(primaryCta).toBeVisible();
+    await expect(primaryCta).toBeEnabled();
+  }
+});

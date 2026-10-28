@@ -1069,6 +1069,8 @@ footer p {
     pointer-events: none;
     z-index: 1;
     direction: ltr;
+    -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
   }
   .hero-grid {
     position: relative;

@@ -293,13 +293,13 @@ export class KineticHeroEngine {
     // structural layers, depth foreshortening, and illuminated blade sidewalls.
     if (isMobile) {
       this.currentTargetX = 0;
-      this.currentTargetY = 0.15;
+      this.currentTargetY = 0.00;
       const elev = 0.28;
       const azim = 0.44;
-      const halfWidth = 2.45;
+      const halfWidth = 2.75;
       const vFovRad = THREE.MathUtils.degToRad(this.camera.fov / 2);
       const fitDistance = halfWidth / (Math.tan(vFovRad) * Math.min(this.camera.aspect, 1.15));
-      const distance = Math.max(7.2, fitDistance);
+      const distance = Math.max(7.8, fitDistance);
       this.baseCamPos.set(
         distance * Math.cos(elev) * Math.sin(azim),
         this.currentTargetY + distance * Math.sin(elev),
