@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "skills": {
+    "threejs-animation": {
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-animation/SKILL.md",
+      "computedHash": "396a8ee74c2eedac8ee56ef939e956187491a3dcf3e302a24850f87b64b0dae5"
+    },
+    "threejs-geometry": {
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-geometry/SKILL.md",
+      "computedHash": "d541ed8fc41aa0f9b427b730570e23e9cdc6f7a66a4d9506a0e11d1660f46994"
+    },
+    "threejs-interaction": {
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-interaction/SKILL.md",
+      "computedHash": "216eebae5b41436043663d3eb6f87378eaf2be9038b4ce62e1fb537351b873ca"
+    },
+    "threejs-lighting": {
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-lighting/SKILL.md",
+      "computedHash": "4a4b74699c0c8e25d65b6a8591ad98240e68f7d68bb92606c1d4d3342fe6bafe"
+    },
+    "threejs-materials": {
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-materials/SKILL.md",
+      "computedHash": "85644169f4565a3aaff2a5e9a4eb3b070c67e92bbd002f544fad6898cb7c2f64"
+    },
+    "threejs-performance": {
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-performance/SKILL.md",
+      "computedHash": "dc201e2c85d85a36fe322011db4eaf25257747c2bb641e161c085b1e03862be2"
+    },
+    "threejs-scene": {
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-scene/SKILL.md",
+      "computedHash": "5f1d2c2a6a7bd65f767186eb6f8b59fafc4e0ae98cfa2fb604b344d456716db7"
+    },
+    "threejs-testing": {
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-testing/SKILL.md",
+      "computedHash": "558f51872918b03ecf6521c49dde61ca0b0b2263c1d95b17a99c96e32d4929bf"
+    }
+  }
+}
