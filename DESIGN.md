@@ -118,7 +118,7 @@ This is a dark, scholarly physics laboratory interface that treats educational r
 
 The system serves Isfahan University of Technology's Physics Department as a Persian RTL resource library. Its density is deliberately restrained: generous negative space, muted metallic textures, and two accent colors (cyan and violet) wielded sparingly against an abyss-deep dark canvas. The interface never competes with its content. It presents, organizes, and steps back.
 
-The kinetic 3D hero sculpture — a dipole magnetic field of instanced metallic fins rendered in Three.js — is the site's only expressive gesture. It is physics made visible, not decoration. Everything else is structural, quiet, and precise.
+The kinetic 3D hero sculpture — a dipole magnetic field of instanced metallic fins rendered in Three.js — is currently the homepage's signature expressive gesture. Future course pages may introduce their own physics-native hero visualizations without competing with navigation or resource access. It is physics made visible, not decoration. Everything else is structural, quiet, and precise.
 
 **Key Characteristics:**
 - **Deep dark canvas** with layered tonal surfaces, never pure black
@@ -153,7 +153,7 @@ A cold observatory palette with two precisely placed spectral accents and one wa
 - **Line** (rgba(180, 206, 232, 0.1)): Borders, dividers, and structural separators. Always translucent, never solid.
 
 ### Named Rules
-**The Three-Family Rule.** The palette has exactly three color families: cyan (action), violet (content), archive-metal (collection). Each family owns its section of the interface. Mixing families — a violet button, a cyan collection icon, a metal-toned action link — breaks the system's spatial color logic.
+**The Three-Family Rule (shared UI).** The shared interface uses three accent families: cyan (action), violet (content), archive-metal (collection). Each owns its structural role. A course-specific scientific visualization may depict physically meaningful wavelengths, spectra, or materials using additional colors *inside the scene only*; those colors do not become new global UI or navigation accents.
 
 **The Never-Pure Rule.** No pure black (#000000) or pure white (#ffffff) anywhere. Every neutral carries a blue undertone. The darkest surface is #080d18; the lightest text is #f2f5fa.
 
@@ -293,7 +293,7 @@ Shadows appear only as **hover responses** on pointer-capable devices (gated beh
 - **Material:** MeshStandardMaterial — color #d2dde8, metalness 0.72, roughness 0.32, emissive #0e1722. ACES filmic tone mapping at 1.15 exposure. Instance colors: titanium (#6e8296), gunmetal (#4e6175), steel (#889db0), with rare ice-cyan (#5dd8ea) and violet-slate (#9894b8) accents at 1-in-18 frequency.
 - **Lighting:** 4-light rig — hemisphere ambient (steel-blue sky #94b4cf / charcoal ground #0c1420), key directional (cool titanium #f2f7fc from upper-left), fill directional (deep slate #384d63 from lower-right), rim directional (ice-cyan #72d5e6 from upper-rear).
 - **Camera:** 38° FOV perspective. Desktop: oblique three-quarter view (~25° elevation, ~39° azimuth), target offset at x=0.85. Mobile: centered frontal-oblique with fit-to-viewport distance calculation.
-- **Animation:** Ambient magnetic flux breathing wave (0.032 amplitude, 0.70 Hz), specular highlight roll along streamlines (0.038 amplitude, 0.85 Hz), and multi-axis orbital camera drift (0.18/0.22/0.14 Hz at 0.28/0.16/0.22 amplitude). Mouse pointer creates bounded displacement via exponential falloff (0.12 max, 0.55 decay).
+- **Animation:** Ambient magnetic flux breathing oscillation (0.032 relative amplitude, angular frequency 0.70 rad/s), specular highlight roll along streamlines (0.038 rad amplitude, angular frequency 0.85 rad/s), and multi-axis orbital camera drift (angular frequencies 0.18/0.22/0.14 rad/s with position amplitudes 0.28/0.16/0.22 scene units). These coefficients occur in `sin(ωt + φ)` with `t` in seconds: ordinary frequency is `f = ω / (2π)` Hz, not `ω` Hz. Mouse pointer creates bounded displacement via exponential falloff (0.12 maximum scene units, 0.55 distance-squared decay coefficient).
 - **Lifecycle:** IntersectionObserver pause/resume, document visibility pause, `prefers-reduced-motion` renders a single static frame and stops the loop, WebGL context loss recovery, requestAnimationFrame with 50ms frame cap. Canvas opacity transitions from 0 to 1 over 560ms when ready.
 - **Pixel ratio:** Desktop max 1.6, mobile max 1.15 to conserve GPU fill rate.
 
@@ -307,7 +307,7 @@ Shadows appear only as **hover responses** on pointer-capable devices (gated beh
 ## Do's and Don'ts
 
 ### Do:
-- **Do** use `--ease-physics` (cubic-bezier(0.16, 1, 0.3, 1)) for all interactive transitions and `--ease-soft` (cubic-bezier(0.25, 1, 0.5, 1)) for container reveals. These are the only two easing curves in the system.
+- **Do** prefer `--ease-physics` (cubic-bezier(0.16, 1, 0.3, 1)) for existing UI transitions and `--ease-soft` (cubic-bezier(0.25, 1, 0.5, 1)) for existing container reveals. These are shared **UI motion tokens**, not universal laws for scientific visualization. Physics-native simulation, camera damping, and field oscillations must use appropriate time-based dynamics instead of being forced into CSS easing curves.
 - **Do** gate all hover effects behind `@media (hover: hover) and (pointer: fine)`. Touch devices get no hover animations — only active (press) and focus-visible states.
 - **Do** respect `prefers-reduced-motion: reduce` universally. All CSS animations and transitions are killed via `!important` override. The 3D hero renders one static frame and stops. Reveal animations never start. This is a hard accessibility requirement.
 - **Do** use logical properties (`margin-inline-start`, `padding-inline`, `border-inline-start`) for all directional spacing. The site is `dir="rtl"` and must remain correct if direction changes.
@@ -315,19 +315,19 @@ Shadows appear only as **hover responses** on pointer-capable devices (gated beh
 - **Do** use `text-wrap: balance` on all h1, h2, h3 elements. Persian text with orphaned numbers or particles on the last line is a typographic failure.
 - **Do** provide explicit `aria-label` attributes in Persian for all buttons, inputs, and navigation landmarks. All download buttons include the resource title in their label.
 - **Do** use CSS `animation-delay` with the `--stagger-step` token (60ms) to create measured entrance choreography, not simultaneous reveals.
-- **Do** scope all Three.js rendering to the `.hero-stage` container. Never allow WebGL to touch DOM outside this boundary. The canvas must carry `aria-hidden="true"` and `tabIndex=-1`.
+- **Do** keep each Three.js renderer scoped to its **own dedicated host container**, with proper initialization, resize, lifecycle, cleanup, and fallback. The existing homepage uses `.hero-stage`; future course pages may use `.course-hero-stage` or another namespaced container. Decorative canvases use `aria-hidden="true"` and `tabIndex=-1`; any meaningful controls must remain accessible in semantic HTML outside the canvas.
 - **Do** keep the primary font import size minimal — only Arabic-400, Arabic-500, Arabic-600 for Vazirmatn and Arabic-600, Arabic-700 for Estedad. No Latin subsets are loaded.
 
 ### Don't:
 - **Don't** use gradient text anywhere except the hero `h1 span`. That gradient (violet → cyan → ice) is a hero-only signature. Applying it to section headings, card titles, or any other text element cheapens the system instantly.
 - **Don't** add decorative blur (`backdrop-filter: blur`) or glass effects to any surface. The depth system is tonal layering (deep → canvas → surface → raised), not frosted glass.
-- **Don't** introduce new accent colors. The three-family system (cyan, violet, archive-metal) is closed. A new page that needs differentiation achieves it through layout, typography weight, or spatial arrangement — not through introducing orange, green, or red accents.
+- **Don't** introduce new **shared UI** accent colors or recolor site-wide navigation, buttons, and resource controls. Course visualizations may use scientifically justified colors (e.g., spectral light) within their visual scene, without turning them into arbitrary decorations or UI-wide accent schemes.
 - **Don't** use `box-shadow` on elements at rest. Shadows are earned through interaction (hover, focus). The only exceptions are the mobile download toast and the active course pill.
 - **Don't** add a kicker, eyebrow, or overline label above section headings. The `.eyebrow` component exists only inside the `.section-heading` pattern alongside the heading — it is a contextual sibling, not a decorative prefix. The heading speaks for itself.
 - **Don't** use icon fonts or emoji. All icons are inline SVGs with consistent `viewBox="0 0 24 24"`, `stroke-width="1.6"`, `stroke-linecap="round"`, `stroke-linejoin="round"`. The icon vocabulary is defined in `main.ts` paths object.
 - **Don't** use `white-space: nowrap` on Persian text content without `overflow: hidden` and `text-overflow: ellipsis`. Unbounded nowrap on Persian in narrow containers causes catastrophic overflow in RTL layout (documented in UI_UX_MOBILE_ISSUES_REPORT.md, Issue #1).
 - **Don't** nest cards inside cards. The collection tile, manual card, and report row are flat — they contain text, icons, and buttons, never other cards.
-- **Don't** auto-play sound, video, or high-frequency animation on page load. The 3D hero is the single continuous animation at rest. All other motion is entrance-only (runs once) or interaction-driven (runs while the user acts).
+- **Don't** auto-play sound, video, or distracting high-frequency animation on page load. The homepage has one continuous visual scene; a course page may likewise have one restrained, curriculum-specific continuous hero animation. Pause work when hidden or offscreen, respect reduced-motion, and never animate decorative elements continuously in competition with content.
 - **Don't** add new Three.js scenes to non-hero sections of existing pages. The homepage hero is the only 3D viewport. Future course-specific pages may introduce their own scientific Three.js visualizations (see guidelines below), but they must follow the same lifecycle, performance, and accessibility patterns.
 
 ---
@@ -338,20 +338,22 @@ Future pages for individual courses (e.g., "Optics Laboratory") should extend th
 
 ### Identity Extension
 - Each course page inherits the full base system: dark canvas, typography, spacing, component library, motion tokens.
-- A course page may introduce **one** course-specific accent color derived from its scientific domain (e.g., a warm amber for optics, a magnetic blue for electromagnetism). This accent supplements but does not replace the cyan/violet/metal families.
-- The accent appears in the page's own hero, section markers, and interactive highlights — never in shared navigation or footer.
+- The global UI retains the existing cyan/violet/archive-metal roles. A course-specific scientific **scene** may use physically meaningful colors (e.g., visible-spectrum wavelengths in optics) confined to the visualization. A course page does **not** introduce a new global action, navigation, or interface accent color.
+- Course identity comes from the phenomenon, geometry, material, composition, and editorial copy. Scientific scene colors should not automatically spill into section markers, buttons, filters, shared navigation, or the footer.
 
 ### Scientific Three.js Animations (Integration Standards)
 - **Physics-native only.** Every Three.js visualization must depict a real physical phenomenon from that course's curriculum (Snell's law, diffraction patterns, lens optics, wave interference). Never use abstract particle effects, floating orbs, or geometric decorations.
 - **Same lifecycle contract as the homepage hero.** Every Three.js scene must implement: IntersectionObserver pause/resume, document.visibilitychange pause, prefers-reduced-motion static frame, WebGL context loss recovery, AbortController cleanup, requestAnimationFrame with frame-time capping.
-- **Performance budget:** Max 1.6 device pixel ratio on desktop, 1.15 on mobile. Instanced geometry for repeated elements. Mobile instance count ≤50% of desktop count. Geometry updates capped at 30fps desktop / 20fps mobile.
-- **Container isolation:** Each scene lives in a dedicated container element with `pointer-events: none` (allowing click-through to overlaid text), `aria-hidden="true"`, and a CSS opacity transition for graceful appearance.
+- **Performance approach:** Use the homepage's current pixel-ratio ceilings (1.6 desktop, 1.15 mobile) as initial guidelines, not universal invariants for every new effect. Prefer instancing for repeated objects, bound GPU cost, and tune mobile detail using profiling and screenshot comparisons. Avoid fixed instance-ratio or frame-rate mandates unless measured performance warrants them; animation speed must remain elapsed-time-correct.
+- **Container isolation and input:** Each scene lives in its own dedicated container. A decorative canvas should be pointer-transparent, while optional subtle interactions (such as mouse proximity) may be handled on a suitable parent without intercepting text, links, or downloads. Any essential controls must be keyboard- and touch-accessible in HTML. Use graceful appearance and static fallbacks.
 - **Fallback behavior:** If WebGL is unavailable or the dynamic import fails, the page must remain fully functional with a static representation (SVG diagram, CSS illustration, or simply the text content over the dark canvas).
 - **No competition with content.** The visualization occupies a hero or section background — never inline with reading text, never as a required interactive widget that blocks task completion.
 
 ### Layout Continuity
 - Same container widths, same breakpoints, same spacing tokens.
-- Course pages should use the library-intro card pattern for their header (breadcrumb → intro card → content), not a full-height hero. The full-height hero is reserved for the homepage.
+- Course pages should use a **compact, borderless, course-specific scientific hero** that blends into the dark page background (breadcrumb → course title and useful summary alongside a scientifically accurate visualization → immediately accessible resources). Do not wrap the visualization in the legacy `.library-intro` card or introduce an artificial frame. The homepage keeps its larger signature dipole hero; course heroes remain shorter so students can reach files quickly.
+- The current `.library-intro` is a **legacy implementation detail**, not a template requirement for the future redesigned course page. Preserve its behavior until that page is deliberately implemented, tested, and approved.
+- Course hero scenes are optional enhancements: if WebGL fails or motion is reduced, title, metadata, resource filters, and downloads remain fully usable.
 
 ---
 
