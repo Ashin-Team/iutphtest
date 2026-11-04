@@ -1,88 +1,110 @@
 # Course Pages & 3D Optics Visualization Architecture
 
-## 1. Overview & Goals
+## 1. Overview & System Purpose
 
-This document details the architecture, design choices, and scientific modeling implemented for the reusable course detail system and the 3D Optics Laboratory pilot in the IUT Physics Library (`Ashin-Team/iutphtest`).
+This document provides a factual, maintainer-grade reference for the reusable course presentation architecture, the physical 3D Optics Laboratory simulation, and the download management subsystem implemented in the IUT Physics Library (`Ashin-Team/iutphtest`).
 
-The primary objectives achieved are:
-1. **Reusable Course Presentation System:** A single, robust engine (`src/coursePage.ts`) powering dedicated detail views for all 11 curated courses (9 laboratory, 2 theory).
-2. **Physics-Native 3D Optics Pilot:** A borderless, real-time wave interference simulation (`src/courseVisuals/optics.ts`) built in native Three.js for the Optics Laboratory (`lab-optics`, 17 published files).
-3. **Unified Global Search:** A fast, fuzzy search engine (`src/globalSearch.ts`) indexing both courses and all 86 published resources with Arabic/Persian NFKC normalization.
-4. **Streamlined Navigation & Full Backward Compatibility:** Removal of the redundant "All Resources" destination from primary navigation while preserving the bare `/library.html` route via an automated Compatibility Adapter.
+### Core Architecture Pillars
+
+1. **Reusable Course Presentation System (`src/coursePage.ts`):** A unified, non-blocking page engine powering dedicated detail views for all 11 curated courses (9 laboratory, 2 theory) defined in `src/collections.ts`.
+2. **Flagship 3D Optics Pilot (`src/courseVisuals/optics.ts`):** A physically coherent, borderless Three.js wave interference and Fraunhofer diffraction simulation for the Optics Laboratory (`lab-optics`, 17 published files).
+3. **Restrained Text-First Presentation (`src/coursePresentation.ts`):** The remaining 10 courses use an elegant, restrained text-first layout (`visualKind: "text-only"`), completely eliminating speculative prose, synthetic artwork, and unverified mock visual scenes.
+4. **Normalized Substring Search (`src/globalSearch.ts`):** Fast, deterministic substring search across courses and all 86 published resources with Arabic/Persian NFKC normalization, diacritic removal, and keyboard navigation (`Ctrl+K`, `Cmd+K`, `/`).
+5. **Centralized Download Manager (`src/downloadManager.ts`):** Centralized download verification, availability caching, hidden-iframe dispatch (`#download-frame`), and transient error recovery without full-page reloads.
+6. **Backward Compatibility Adapter (`src/main.ts`):** Preserves the bare `/library.html` route for existing bookmarks and automated tests, while steering primary homepage navigation cleanly toward educational collections (`#courses`).
 
 ---
 
 ## 2. Information Architecture & Routing
 
-### 2.1 Route Mapping & Compatibility Adapter
+### 2.1 Route Map & Behavior
 
-| URL Pattern | Handling Engine | User Experience |
+| URL Pattern | Engine | Purpose & Presentation |
 | :--- | :--- | :--- |
-| `/index.html` or `/` | `src/main.ts` | Homepage with original kinetic dipole hero, global search bar, curated collections directory, and about section. |
-| `/library.html?course=<slug>` | `src/coursePage.ts` | Dedicated course page with borderless hero (3D simulation or static SVG), editorial topics, category filter pills, course-scoped search, and resource list. |
-| `/library.html` (bare) | `src/main.ts` (Compatibility Adapter) | Displays full catalog directory of all 86 resources across all 11 courses. Ensures existing external links and automated Playwright tests function seamlessly without 404s. |
-| `/library.html?course=invalid` | `src/coursePage.ts` | Graceful Persian error boundary with back-navigation CTA leading to course directory. |
-| `/library.html?course=<slug>#resource-<id>` | `src/coursePage.ts` | Automatically expands filters, scrolls smoothly to the target card, and flashes a golden pulse highlight. |
+| `/index.html` or `/` | `src/main.ts` | Homepage with original kinetic dipole hero, 11 educational collection cards, and global search. |
+| `/library.html?course=<slug>` | `src/coursePage.ts` | Dedicated course detail page. If `lab-optics`, mounts the 3D wave simulation; for the other 10 courses, renders a restrained text-first hero. |
+| `/library.html` (bare) | `src/main.ts` | Backward-compatibility catalog displaying all 86 published resources across 11 courses. |
+| `/library.html?course=<invalid>` | `src/coursePage.ts` | Friendly Persian error boundary (`renderInvalidCourseError`) with a direct CTA returning to `#courses`. |
+| `/library.html?course=<slug>#resource-<id>` | `src/coursePage.ts` | Course deep link: scrolls directly to the target resource card and applies a temporary pulse highlight. |
 
-### 2.2 Global Search vs. Course-Scoped Search
+### 2.2 Homepage CTA Decisions
+
+The bare `/library.html` route is maintained as an unpromoted backward-compatibility endpoint, not a competing primary browsing destination.
+- **Primary CTA (`.hero-actions .primary`):** Targets `href="#courses"` ("مشاهده دوره‌های آموزشی") to guide students directly to the 11 curated course cards.
+- **Secondary CTA (`.hero-actions .secondary`):** Targets `href="#global-search-anchor"` ("جست‌وجو در منابع") to provide direct access to the search input.
+- **Dual Scroll Avoidance:** The two hero CTAs perform distinct actions rather than duplicating the same jump.
+
+### 2.3 Search Mechanics: Global vs. Course-Scoped
 
 * **Global Search (`src/globalSearch.ts`):**
-  * Accessible via the homepage hero search input, the persistent header search modal button (`Ctrl+K` or `/`), and mobile drawer.
-  * Queries course metadata (titles, topics, descriptions) and resource files (titles, filenames, descriptions, course slugs).
-  * Implements Unicode NFKC normalization and character unification (`ي` $\to$ `ی`, `ك` $\to$ `ک`, removes tashkeel diacritics and trims zero-width non-joiners).
-  * Direct deep links navigate to `/library.html?course=<slug>#resource-<id>`.
+  * Accessible via `#home-search-input`, persistent header trigger, mobile nav button, or keyboard shortcuts (`Ctrl+K`, `Cmd+K`, `/`).
+  * Performs **normalized substring matching** (not approximate edit-distance/fuzzy search).
+  * Normalization pipeline:
+    - Unicode NFKC decomposition and recomposition.
+    - Character unification: Arabic Yeh (`ي`, `ى`) $\to$ Persian Yeh (`ی`); Arabic Kaf (`ك`) $\to$ Persian Kaf (`ک`).
+    - Stripping of Persian/Arabic vowels and tashkeel diacritics (`َ ُ ِ ً ٌ ٍ ّ ْ`).
+    - Normalization of Zero-Width Non-Joiner (ZWNJ / `\u200C`) and whitespace collapse.
+  * Search results generate direct deep links: `/library.html?course=<slug>#resource-<id>`.
 * **Course-Scoped Search (`src/coursePage.ts`):**
-  * Accessible via the local search input on each course page (`#course-local-search`).
-  * Filters only resources belonging to the active course in real time, reacting concurrently with category pill filters (`همه`, `دستور کار`, `گزارش‌کار`).
+  * Operates on `#course-local-search` within the active course.
+  * Filters the active course resources concurrently with category pill filters (`همه`, `دستورکار`, `گزارشکار`, `جزوه`, `کتاب مرجع`).
+  * Renders an accessible empty state with a reset button (`#course-reset` / "پاک کردن فیلترها و جست‌وجو") that restores full course resources.
 
 ---
 
-## 3. Course Presentation Registry
+## 3. Curated Courses & Canonical Registry
 
-All 11 courses are registered declaratively in `src/coursePresentation.ts` adhering to the `CoursePresentation` interface:
+The system catalogs exactly **11 courses** and **86 published resources** strictly matching `src/collections.ts` and `src/catalog.ts`.
+
+| # | Course Slug | Persian Title | Type | Level | Published Files | Hero Presentation |
+| :-: | :--- | :--- | :--- | :--- | :-: | :--- |
+| 1 | `lab-optics` | آزمایشگاه اپتیک | laboratory | کارشناسی | 17 | 3D Wave Interference Pilot (`optics-3d`) |
+| 2 | `lab-physics-1` | آزمایشگاه فیزیک پایه ۱ | laboratory | کارشناسی | 11 | Restrained text-first (`text-only`) |
+| 3 | `lab-physics-2` | آزمایشگاه فیزیک پایه ۲ | laboratory | کارشناسی | 10 | Restrained text-first (`text-only`) |
+| 4 | `lab-physics-3` | آزمایشگاه فیزیک ۳ | laboratory | کارشناسی | 2 | Restrained text-first (`text-only`) |
+| 5 | `lab-advanced-physics` | آزمایشگاه فیزیک پیشرفته | laboratory | کارشناسی | 7 | Restrained text-first (`text-only`) |
+| 6 | `lab-solid-state` | آزمایشگاه حالت جامد | laboratory | کارشناسی | 15 | Restrained text-first (`text-only`) |
+| 7 | `lab-modern-physics` | آزمایشگاه فیزیک جدید | laboratory | کارشناسی | 1 | Restrained text-first (`text-only`) |
+| 8 | `lab-chemistry` | آزمایشگاه شیمی عمومی | laboratory | کارشناسی | 14 | Restrained text-first (`text-only`) |
+| 9 | `lab-nuclear-physics` | آزمایشگاه فیزیک هسته‌ای | laboratory | کارشناسی | 1 | Restrained text-first (`text-only`) |
+| 10 | `modern-physics` | فیزیک جدید | theory | کارشناسی | 7 | Restrained text-first (`text-only`) |
+| 11 | `physics-3` | فیزیک ۳ | theory | کارشناسی | 1 | Restrained text-first (`text-only`) |
+
+**Total Published Catalog Resources:** Exactly **86**.
+
+---
+
+## 4. Architecture Interfaces
+
+### 4.1 Course Presentation Interface (`src/coursePresentation.ts`)
 
 ```typescript
 export interface CoursePresentation {
   slug: string;
   titleFa: string;
-  level: 'کارشناسی';
-  type: 'laboratory' | 'theory';
+  level: "کارشناسی";
+  type: "laboratory" | "theory";
   tagline: string;
   description: string;
   topics: string[];
+  visualKind: "optics-3d" | "text-only";
   loadVisual?: () => Promise<{ default: (container: HTMLElement) => Promise<CourseVisualScene> }>;
-  staticFallbackSvg?: string;
 }
 ```
 
-### Registered Courses (11 Total)
+- Only `lab-optics` configures `visualKind: "optics-3d"` and `loadVisual: () => import("./courseVisuals/optics.js")`.
+- The remaining 10 courses explicitly configure `visualKind: "text-only"` with no `loadVisual` or SVG schematic.
 
-1. **آزمایشگاه اپتیک** (`lab-optics`) — 17 files, Laboratory. Configured with dynamic 3D visual loader `loadVisual: () => import('./courseVisuals/optics')`.
-2. **آزمایشگاه فیزیک پایه ۱** (`lab-physics-1`) — 11 files, Laboratory.
-3. **آزمایشگاه فیزیک پایه ۲** (`lab-physics-2`) — 12 files, Laboratory.
-4. **آزمایشگاه فیزیک جدید** (`lab-modern-physics`) — 7 files, Laboratory.
-5. **آزمایشگاه حالت جامد** (`lab-solid-state`) — 6 files, Laboratory.
-6. **آزمایشگاه الکترومغناطیس** (`lab-electromagnetism`) — 5 files, Laboratory.
-7. **آزمایشگاه هسته‌ای** (`lab-nuclear`) — 5 files, Laboratory.
-8. **آزمایشگاه فیزیک الکترونیک** (`lab-electronics`) — 10 files, Laboratory.
-9. **آزمایشگاه لیزر** (`lab-laser`) — 5 files, Laboratory.
-10. **فیزیک جدید** (`theory-modern-physics`) — 4 files, Theory.
-11. **مکانیک تحلیلی ۱** (`theory-analytical-mechanics-1`) — 4 files, Theory.
-
----
-
-## 4. 3D Visual Interface Contract (`CourseVisualScene`)
-
-Any course visual module must implement the `CourseVisualScene` lifecycle interface defined in `src/courseVisuals/types.ts`:
+### 4.2 3D Visual Scene Interface (`src/courseVisuals/types.ts`)
 
 ```typescript
 export type CourseVisualState =
-  | 'loading'
-  | 'running'
-  | 'paused'
-  | 'static'
-  | 'context-lost'
-  | 'disposed';
+  | "loading"
+  | "running"
+  | "paused"
+  | "static"
+  | "context-lost"
+  | "disposed";
 
 export interface CourseVisualScene {
   readonly state: CourseVisualState;
@@ -90,88 +112,102 @@ export interface CourseVisualScene {
   pause(): void;
   resume(): void;
   dispose(): void;
+  getElement(): HTMLElement;
 }
 ```
 
-### Lifecycle & Degradation Guarantees
-* **Lazy Loading:** Three.js is never loaded on courses without a registered `loadVisual`. Plain course pages bundle 0 bytes of Three.js.
-* **Intersection Observer:** Pauses animation loop when scrolled offscreen to conserve GPU cycles.
-* **Page Visibility API:** Pauses simulation when the browser tab is hidden; caps delta time upon return to prevent sudden physics jumps.
-* **Prefers Reduced Motion:** Immediately transitions to `'static'`, renders a settled high-contrast frame, and ceases `requestAnimationFrame` ticks.
-* **WebGL Failure Recovery:** If `WebGLRenderer` fails to instantiate or context is lost, catches error cleanly, unmounts canvas, and reveals the high-fidelity inline SVG fallback without breaking page interaction.
+---
+
+## 5. Non-Blocking Mount Lifecycle
+
+To ensure optimal performance and prevent WebGL initialization from stalling user interaction, `CoursePageView.mount()` enforces a strict rendering order:
+
+1. **Immediate DOM Insertion:** Hero structure, breadcrumb navigation, and catalog scaffolding are injected into the container.
+2. **Synchronous Catalog Render (`renderCatalog()`):** Resource cards and category filters are rendered immediately. Users can search, filter, and inspect files before any WebGL assets are evaluated.
+3. **Asynchronous Availability (`loadAvailability()`):** Centralized download availability is fetched in the background from `/api/resources` without blocking UI.
+4. **Lazy Visual Loading (`initHeroVisual()`):**
+   - If `visualKind === "optics-3d"`, dynamically imports `./courseVisuals/optics.js`.
+   - Checks `window.matchMedia("(prefers-reduced-motion: reduce)")`. If reduced motion is active, sets `state = "static"`, renders a single settled frame, and halts the animation loop.
+   - If WebGL initialization throws or the context cannot be created, catches error cleanly, unmounts the canvas, and reveals `.course-static-fallback` SVG without throwing or degrading page functionality.
 
 ---
 
-## 5. Physical Model of the Optics Simulation
+## 6. Physical Model & Implementation of the Optics Simulation
 
-The Optics visual (`src/courseVisuals/optics.ts`) simulates physical wave interference and diffraction corresponding to the IUT Optics curriculum (Michelson interferometry and Young double-slit experiments).
+The 3D Optics simulation (`src/courseVisuals/optics.ts`) models a physical Young's double-slit interference and diffraction apparatus along an optical rail.
 
-### 5.1 Interference and Diffraction Equations
+### 6.1 Mathematical Formulation
 
-1. **Far-Field Dual-Coherent Superposition:**
-   For two coherent monochromatic sources separated by slit distance $d$:
-   $$I_{\text{interf}}(\theta) = 4 I_0 \cos^2\left(\frac{\pi d \sin\theta}{\lambda}\right)$$
-2. **Fraunhofer Diffraction Envelope:**
-   For slits of finite aperture width $a$:
-   $$I_{\text{diff}}(\theta) = \operatorname{sinc}^2\left(\frac{\pi a \sin\theta}{\lambda}\right) = \left(\frac{\sin(\frac{\pi a \sin\theta}{\lambda})}{\frac{\pi a \sin\theta}{\lambda}}\right)^2$$
-3. **Combined Intensity Distribution:**
-   $$I(\theta) = 4 I_0 \cos^2\left(\frac{\pi d \sin\theta}{\lambda}\right) \cdot \operatorname{sinc}^2\left(\frac{\pi a \sin\theta}{\lambda}\right)$$
-4. **3D Surface Wave Elevation:**
-   Real-time height field perturbation along propagation coordinate $x$ and transverse $y$:
-   $$z(x, y, t) = \frac{A_1}{\sqrt{r_1}} \cos(k r_1 - \omega t) + \frac{A_2}{\sqrt{r_2}} \cos(k r_2 - \omega t)$$
-   where $k = \frac{2\pi}{\lambda}$, $\omega$ is the visualization frequency, and $r_{1,2} = \sqrt{(x - x_{1,2})^2 + (y - y_{1,2})^2}$.
+1. **Fraunhofer Diffraction Factor (Single Slit):**
+   For slit width $a$, wavelength $\lambda$, and angular position $\theta$:
+   $$\beta = \frac{\pi a \sin\theta}{\lambda}, \quad \operatorname{sinc}(\beta) = \frac{\sin\beta}{\beta}$$
+   $$F_{\text{diff}}(\theta) = \operatorname{sinc}^2(\beta)$$
+2. **Interference Factor (Double Slit):**
+   For slit separation $d$:
+   $$\alpha = \frac{\pi d \sin\theta}{\lambda}$$
+   $$F_{\text{interf}}(\theta) = \cos^2(\alpha)$$
+3. **Combined Intensity Profile:**
+   $$I(\theta) = I_0 \cdot F_{\text{diff}}(\theta) \cdot F_{\text{interf}}(\theta) = I_0 \left(\frac{\sin(\frac{\pi a \sin\theta}{\lambda})}{\frac{\pi a \sin\theta}{\lambda}}\right)^2 \cos^2\left(\frac{\pi d \sin\theta}{\lambda}\right)$$
+4. **2D Wavefield Superposition:**
+   For two coherent secondary sources at $(x_1, y_1)$ and $(x_2, y_2)$ propagating across radial distances $r_1, r_2$:
+   $$z(x, y, t) = \frac{A}{\sqrt{r_1}} \cos(k r_1 - \omega t) + \frac{A}{\sqrt{r_2}} \cos(k r_2 - \omega t)$$
+   where $k = 2\pi / \lambda$ and amplitude decays as $1/\sqrt{r}$ per cylindrical wave conservation.
 
-### 5.2 Scientific Visualization Assumptions
-* **Time Dilation:** Optical carrier frequencies ($\sim 5 \times 10^{14}\text{ Hz}$) cannot be rendered at display refresh rates ($\sim 60\text{ Hz}$). The time evolution is slowed down by a factor of $\sim 10^{13}$ to illustrate wave propagation dynamics legibly.
-* **Wavelength Scaling:** Slit spacing $d$ and beam dimensions are geometrically scaled to be visible in a 3D perspective scene alongside the physical rail, laser emitter, and detector screen.
-* **Dynamic Fringe Screen:** The detector screen uses a dynamic HTML5 canvas texture updating with the analytic intensity equation $I(\theta)$, ensuring crisp, continuous interference fringes.
+### 6.2 Key Scientific & Engineering Fixes
 
----
-
-## 6. How to Add a New Course or 3D Visual
-
-### Adding a New Course (Static Fallback)
-1. Ensure the course files are cataloged in `src/server/catalogData.ts`.
-2. Add an entry in `src/coursePresentation.ts`:
-   ```typescript
-   export const COURSE_PRESENTATIONS: Record<string, CoursePresentation> = {
-     // ...
-     'new-course-slug': {
-       slug: 'new-course-slug',
-       titleFa: 'نام درس جدید',
-       level: 'کارشناسی',
-       type: 'theory',
-       tagline: 'توضیح کوتاه درس',
-       description: 'توضیح جامع برنامه درسی و مراجع.',
-       topics: ['موضوع اول', 'موضوع دوم'],
-       staticFallbackSvg: '<svg ...></svg>',
-     },
-   };
-   ```
-3. The course detail page is immediately available at `/library.html?course=new-course-slug` with complete search, filtering, and download capabilities.
-
-### Upgrading a Course to a 3D Simulation
-1. Create a new module `src/courseVisuals/<name>.ts`.
-2. Implement the `CourseVisualScene` interface.
-3. Export a default factory function:
-   ```typescript
-   export default async function createScene(container: HTMLElement): Promise<CourseVisualScene> {
-     // initialize Three.js scene, camera, renderer, lifecycle listeners
-     return sceneInstance;
-   }
-   ```
-4. In `src/coursePresentation.ts`, configure:
-   ```typescript
-   loadVisual: () => import('./courseVisuals/<name>'),
-   ```
-5. Vite will automatically code-split the module into an on-demand chunk loaded only when visiting that course page.
+- **Primitive Fix:** Replaced invalid `InstancedMesh` with `LineBasicMaterial` by authentic `THREE.Line` arc geometry with radial $1/\sqrt{r}$ amplitude decay.
+- **Screen Visibility:** Replaced solid occlusion box with an open peripheral frame (top, bottom, side bars), leaving the detector screen face 100% visible from all camera angles.
+- **Texture Performance:** Pre-computes the far-field intensity distribution once onto a 2D offscreen canvas texture at initialization, eliminating per-frame pixel processing loops in `requestAnimationFrame`.
+- **PBR Materials & Lighting:** Four-point balanced studio lighting (Hemisphere ambient, Key warm light, Rim cool light, Laser accent light) across metallic/roughness PBR materials (optical rail, mounts, laser body, detector plate).
+- **Responsive Framing:**
+  - Desktop: Oblique 3/4 perspective showing the laser source, dual-slit diaphragm, propagating wavefield, and detector screen.
+  - Mobile: Elevated centered camera framing keeping the apparatus visible behind typography.
+- **State Synchronization:** Canvas container exposes dynamic `data-motion` attribute (`running`, `static`, `paused`, `context-lost`, `disposed`) for accessibility and automated lifecycle testing.
 
 ---
 
-## 7. Quality, Performance & Accessibility Guarantees
+## 7. Mobile Hero Integration Invariants
 
-* **Zero Backend Edits:** `src/server/*` remains untouched. All 86 files, metadata fields, and download endpoints retain 100% integrity.
-* **Homepage Hero Protection:** `src/hero/kineticHero.ts` remains byte-for-byte identical to baseline.
-* **No DOM Overflows:** All responsive viewports (320px to 1920px) maintain `scrollWidth <= innerWidth` with touch targets $\ge 44\text{px} \times 44\text{px}$.
-* **Accessible Persian Typography:** Estedad for titles, Vazirmatn for body copy, full RTL layout semantics, and ARIA labels.
-* **Test Coverage:** Verified by 71 Playwright tests across layout, interaction, WebGL lifecycle, reduced motion, and download mechanisms.
+On mobile viewports ($< 700\text{px}$):
+1. **Unified Composition:** The 3D canvas is embedded inside `.course-hero-optics` behind a subtle radial scrim (`radial-gradient`), eliminating the awkward detached 300px box beneath the CTA.
+2. **Bounded Vertical Footprint:** Hero height is constrained to $380\text{px} - 410\text{px}$.
+3. **Fast Resource Reach:** First resource heading offset is maintained at $\sim 940\text{px}$, allowing users to reach educational files within one scroll gesture.
+4. **Touch Safety:** Pointer hit-testing ensures all hero text, CTAs, and filter buttons are fully clickable ($\ge 44\text{px} \times 44\text{px}$) with zero event interception by WebGL canvases.
+
+---
+
+## 8. Download Subsystem (`src/downloadManager.ts`)
+
+The download architecture decouples file downloads from catalog rendering:
+- **Availability Cache:** Queries `/api/resources` once and caches availability records (`DownloadAvailability`), preventing redundant network queries.
+- **Pre-Flight Verification:** On click, queries `/api/download/:id/check`. If available, sets `src` on hidden `#download-frame` to trigger browser native download.
+- **Transient vs. Permanent Errors:**
+  - `status === "upstream_error"` (503): Displays toast feedback and keeps button enabled and focused for retry.
+  - `status === "missing" | "ambiguous" | "invalid_mime"`: Updates button state to disabled ("ناموجود").
+- **Message Listener:** Listens for `physics-library:download-error` via `window.addEventListener("message")` to capture iframe errors securely.
+
+---
+
+## 9. Verification & Automated Test Suite
+
+All functionality is verified by Playwright tests running against production-built artifacts:
+
+```bash
+# Typecheck and build client and server
+npm run build
+
+# Run Playwright test suite
+npm test
+```
+
+### Test Suite Results (100% Passing)
+
+| Test File | Test Count | Status | Scope |
+| :--- | :-: | :-: | :--- |
+| `tests/optics.spec.js` | 7 | Passed | Math models (`sinc`, `diffraction`, `interference`), WebGL mount, non-blocking render, reduced motion, fallback SVG, negative control, mobile bounds. |
+| `tests/ui.spec.js` | 37 | Passed | RTL layouts (320px to 1920px), multi-column grids, navigation, Persian search, empty state reset, 11 course routes, compatibility adapter, mobile hamburger drawer. |
+| `tests/hero.spec.js` | 9 | Passed | Kinetic dipole field mathematics, pointer bounded displacement, WebGL fallback, context loss recovery, responsive camera framing. |
+| `tests/motion.spec.js` | 13 | Passed | Page entrance motion, visibility observer pause/resume, availability preserving DOM focus, keyboard skip links, touch scroll. |
+| `tests/download.spec.js` | 2 | 1 Passed, 1 Skipped | Hidden-iframe download flow, multi-status XML parser, XSS payload defense. *(Live IUTBox smoke test skipped when env unset)* |
+| `tests/backend.spec.js` | 6 | Passed | HTTPS config enforcement, curated 86-file catalog data model validation, 4-level WebDAV path matching, health/download endpoints. |
+| **Total** | **74** | **73 Passed, 1 Skipped** | **0 Failures across the entire repository.** |

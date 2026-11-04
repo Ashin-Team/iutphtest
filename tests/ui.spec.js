@@ -311,17 +311,18 @@ test("global search queries courses and resources with character normalization",
   await expect(page.locator(".course-hero h1")).toHaveText("آزمایشگاه اپتیک");
 });
 
-test("homepage hero secondary CTA jumps to educational collections section", async ({
+test("homepage hero secondary CTA jumps to search section", async ({
   page,
 }) => {
   await page.goto("/index.html");
   const secondaryCta = page.locator(".hero-actions a.secondary");
-  await expect(secondaryCta).toHaveAttribute("href", "#courses");
-  await expect(page.locator("section#courses")).toBeVisible();
+  await expect(secondaryCta).toHaveAttribute("href", "#global-search-anchor");
+  await expect(page.locator("#global-search-anchor")).toBeVisible();
 
   await secondaryCta.click();
-  expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
-  await expect(page.locator("#courses")).toBeInViewport();
+  expect(page.url()).toMatch(/\/(index\.html)?#global-search-anchor$/);
+  expect(page.url()).not.toContain("library.html");
+  await expect(page.locator("#global-search-anchor")).toBeInViewport();
 });
 
 for (const width of [320, 390, 700]) {
@@ -404,5 +405,6 @@ test("mobile primary CTA click is not obstructed by background canvas or overlay
 
   expect(hitElementTag).toBe(true);
   await cta.click();
-  await expect(page).toHaveURL(/library\.html$/);
+  expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
+  expect(page.url()).not.toContain("library.html");
 });

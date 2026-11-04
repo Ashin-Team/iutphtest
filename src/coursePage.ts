@@ -1,9 +1,12 @@
 /**
- * Reusable Course Page Component
+ * Reusable Course Detail Page Engine
  *
- * Renders any of the 11 course detail pages with consistent typography,
- * borderless course hero, lazy-loaded scientific visualization (Optics pilot)
- * or static fallback, and course-scoped resource catalog discovery.
+ * Provides a unified course presentation, category filtering,
+ * course-scoped search, and asynchronous download handling
+ * for all 11 curated courses in the IUT Physics Library.
+ *
+ * Only Optics Laboratory (lab-optics) mounts the 3D scientific scene.
+ * All other courses use a clean, focused, text-only academic layout.
  */
 
 import {
@@ -11,20 +14,23 @@ import {
   CATEGORY_LABELS,
   type CuratedResource,
   type ResourceCategory,
-  normalize,
 } from "./catalog.js";
-import { getCourseById, type Course } from "./collections.js";
-import { getCoursePresentation } from "./coursePresentation.js";
+import { type Course } from "./collections.js";
+import {
+  getCoursePresentation,
+  type CoursePresentation,
+} from "./coursePresentation.js";
 import type { CourseVisualScene } from "./courseVisuals/types.js";
-import { reveal, cancelReveals } from "./motion.js";
-
-type ResourceRuntimeState = {
-  available: boolean;
-  status: string;
-  message: string;
-};
-
-const number = (n: number): string => n.toLocaleString("fa-IR");
+import {
+  fetchAllAvailability,
+  getCachedAvailability,
+  checkSingleDownload,
+  triggerHiddenDownload,
+  setupDownloadErrorListener,
+  renderDownloadButtonHtml,
+  type ResourceRuntimeState,
+} from "./downloadManager.js";
+import { cancelReveals } from "./motion.js";
 
 function escapeHtml(str: string): string {
   return str
@@ -32,46 +38,63 @@ function escapeHtml(str: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+    .replace(/'/g, "&#039;");
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${number(bytes)} بایت`;
-  if (bytes < 1024 * 1024) {
-    const kb = (bytes / 1024).toFixed(1).replace(".", "٫");
-    return `${kb} ک.ب`;
+function normalize(s: string): string {
+  return s
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/\u064A/g, "\u06CC")
+    .replace(/\u0643/g, "\u06A9")
+    .replace(/\u200C/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function number(n: number): string {
+  const digits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+  return String(n).replace(/\d/g, (d) => digits[Number(d)] ?? d);
+}
+
+function formatBytes(bytes?: number): string {
+  if (!bytes || bytes <= 0) return "";
+  const units = ["B", "KB", "MB", "GB"];
+  let i = 0;
+  let val = bytes;
+  while (val >= 1024 && i < units.length - 1) {
+    val /= 1024;
+    i++;
   }
-  const mb = (bytes / (1024 * 1024)).toFixed(1).replace(".", "٫");
-  return `${mb} م.ب`;
+  return `${number(Math.round(val))} ${units[i]}`;
 }
 
 function formatBadge(ext: string): string {
-  const clean = ext.replace(".", "").toUpperCase();
+  const clean = ext.replace(/^\./, "").toUpperCase();
   return `<span class="format-badge format-${clean.toLowerCase()}">${clean}</span>`;
 }
 
 const icons: Record<string, string> = {
-  arrow: "M19 12H5m6 6-6-6 6-6",
-  download: "M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4",
-  book: "M12 6c-3-3-7-3-10-2v15c3-1 7-1 10 2m0-15c3-3 7-3 10-2v15c-3-1-7-1-10 2V6",
-  document: "M14 2H5v20h14V7l-5-5Zm0 0v5h5M8 12h8M8 16h8",
-  search: "M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
-  flask: "M9 2h6m-5 0v7L4 19q-1 3 2 3h12q3 0 2-3L14 9V2M7 15h10",
-  atom: "M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M12 21a9 9 0 0 0 9 -9a9 9 0 0 0 -9 -9a9 9 0 0 0 -9 9a9 9 0 0 0 9 9z",
-  check: "M20 6L9 17l-5-5",
+  arrow: "M5 12h14M12 5l7 7-7 7",
+  search: "M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z",
+  book: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z",
+  document: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6",
+  flask: "M10 2v7.31L4.14 18.2A2 2 0 0 0 5.8 21h12.4a2 2 0 0 0 1.66-2.8L14 9.31V2M8.5 2h7M7 14h10",
+  atom: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z",
 };
 
 const icon = (name: string): string =>
   `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name] || icons.document}"/></svg>`;
 
 export class CoursePageView {
-  private course: Course;
-  private container: HTMLElement;
+  private readonly course: Course;
+  private readonly container: HTMLElement;
   private activeVisual: CourseVisualScene | null = null;
   private selectedCategory: string = "all";
   private localQuery: string = "";
-  private resourceStates = new Map<string, ResourceRuntimeState>();
   private checkingResourceId: string | null = null;
+  private disposed = false;
+  private downloadErrorUnbind: (() => void) | null = null;
 
   constructor(course: Course, container: HTMLElement) {
     this.course = course;
@@ -81,38 +104,39 @@ export class CoursePageView {
   public async mount(): Promise<void> {
     document.title = `${this.course.title} | کتابخانه فیزیک`;
 
-    // Read initial URL category parameter
+    // Read initial category parameter from URL
     const params = new URLSearchParams(window.location.search);
     this.selectedCategory = params.get("category") || "all";
 
+    // Build static HTML skeleton immediately
     this.container.innerHTML = this.buildPageHtml();
 
-    // Initialize local search & category interactions
+    // Attach event listeners for local search, categories, and downloads
     this.attachEvents();
 
-    // Lazy load scientific 3D visual or render static fallback
-    await this.initHeroVisual();
-
-    // Render initial resource catalog
+    // RENDER CORE RESOURCE CATALOG IMMEDIATELY (Non-blocking)
     this.renderCatalog();
 
-    // Fetch availability asynchronously
+    // Trigger async availability check in the background
     void this.loadAvailability();
 
-    // Handle deep-link anchor scroll/highlight
+    // Handle deep-link anchor scroll/highlight if fragment is present
     this.handleInitialAnchor();
+
+    // Initialize optional 3D visual independently in the background
+    void this.initHeroVisual();
   }
 
   private buildPageHtml(): string {
     const pres = getCoursePresentation(this.course.slug);
     const courseItems = resources.filter(
-      (r) => r.courseId === this.course.id && r.published
+      (r) => r.courseId === this.course.id && r.published,
     );
     const typeLabel =
       this.course.type === "laboratory" ? "مجموعه آزمایشگاه" : "درس نظری";
     const typeIcon = this.course.type === "laboratory" ? "flask" : "atom";
 
-    // Topics chips
+    // Topic chips (if any)
     const topicsHtml =
       pres.topics && pres.topics.length > 0
         ? `<div class="course-topics" aria-label="مباحث کلیدی دوره">
@@ -121,6 +145,18 @@ export class CoursePageView {
               .join("")}
           </div>`
         : "";
+
+    // Differentiate Optics (bespoke 3D hero) from other courses (clean text-only header)
+    const isOptics = this.course.slug === "lab-optics";
+    const heroClass = isOptics ? "course-hero course-hero-optics" : "course-hero course-hero-text";
+
+    const stageHtml = isOptics
+      ? `
+        <div class="course-hero-stage" aria-hidden="true" data-motion="loading" data-ready="false">
+          ${this.buildOpticsFallbackSvg()}
+        </div>
+      `
+      : "";
 
     return `
       <main id="main" class="course-page">
@@ -132,8 +168,8 @@ export class CoursePageView {
           </nav>
         </div>
 
-        <!-- Borderless Course Hero -->
-        <section class="course-hero" aria-label="معرفی ${escapeHtml(this.course.title)}">
+        <!-- Course Hero Section -->
+        <section class="${heroClass}" aria-label="معرفی ${escapeHtml(this.course.title)}">
           <div class="container course-hero-inner">
             <div class="course-hero-copy">
               <span class="badge">
@@ -146,15 +182,11 @@ export class CoursePageView {
               ${topicsHtml}
               <div class="course-hero-actions">
                 <a class="button primary" href="#catalog-section">
-                  مشاهده فایل‌ها و منابع ${icon("arrow")}
+                  مشاهده فایل‌ها (${number(courseItems.length)}) ${icon("arrow")}
                 </a>
               </div>
             </div>
-
-            <!-- Stage for 3D visual or scientific fallback -->
-            <div class="course-hero-stage" aria-hidden="true" data-motion="loading" data-ready="false">
-              ${this.buildStaticFallbackSvg()}
-            </div>
+            ${stageHtml}
           </div>
         </section>
 
@@ -195,14 +227,11 @@ export class CoursePageView {
     `;
   }
 
-  private buildStaticFallbackSvg(): string {
-    // Elegant SVG fallback depicting optical wave interference fringes
+  private buildOpticsFallbackSvg(): string {
     return `
-      <div class="course-static-fallback">
+      <div class="course-static-fallback" hidden>
         <svg viewBox="0 0 600 400" fill="none" xmlns="http://www.w3.org/2000/svg" class="fallback-diagram" aria-hidden="true">
-          <!-- Background glow -->
           <circle cx="300" cy="200" r="160" fill="url(#optics-glow)" opacity="0.16"/>
-          <!-- Wavefront rings from two coherent sources -->
           <g stroke="#56d8f5" stroke-width="1.2" opacity="0.25">
             <circle cx="240" cy="160" r="40" stroke-dasharray="4 4"/>
             <circle cx="240" cy="160" r="80"/>
@@ -213,11 +242,9 @@ export class CoursePageView {
             <circle cx="240" cy="240" r="120" stroke-dasharray="6 6"/>
             <circle cx="240" cy="240" r="160"/>
           </g>
-          <!-- Coherent source slits -->
           <line x1="240" y1="110" x2="240" y2="152" stroke="#c8bea8" stroke-width="3" stroke-linecap="round"/>
           <line x1="240" y1="168" x2="240" y2="232" stroke="#c8bea8" stroke-width="3" stroke-linecap="round"/>
           <line x1="240" y1="248" x2="240" y2="290" stroke="#c8bea8" stroke-width="3" stroke-linecap="round"/>
-          <!-- Detector screen with fringes -->
           <line x1="480" y1="90" x2="480" y2="310" stroke="#1f2736" stroke-width="6"/>
           <line x1="480" y1="185" x2="480" y2="215" stroke="#56d8f5" stroke-width="5" opacity="0.9"/>
           <line x1="480" y1="155" x2="480" y2="175" stroke="#56d8f5" stroke-width="4" opacity="0.6"/>
@@ -243,29 +270,26 @@ export class CoursePageView {
     if (pres.visualKind === "optics-3d" && pres.visualLoader) {
       try {
         const mod = await pres.visualLoader();
+        if (this.disposed) return;
         const visual = (await mod.initCourseVisual(stage)) as CourseVisualScene;
+        if (this.disposed) {
+          visual.dispose();
+          return;
+        }
         this.activeVisual = visual;
-        // Hide static fallback svg once 3D canvas is mounted
-        const fallback = stage.querySelector<HTMLElement>(".course-static-fallback");
-        if (fallback) fallback.style.display = "none";
       } catch {
-        // Keep static fallback
+        if (this.disposed) return;
         stage.setAttribute("data-motion", "static");
         stage.setAttribute("data-ready", "true");
         const fallback = stage.querySelector<HTMLElement>(".course-static-fallback");
-        if (fallback) fallback.style.display = "flex";
+        if (fallback) fallback.removeAttribute("hidden");
       }
-    } else {
-      stage.setAttribute("data-motion", "static");
-      stage.setAttribute("data-ready", "true");
-      const fallback = stage.querySelector<HTMLElement>(".course-static-fallback");
-      if (fallback) fallback.style.display = "flex";
     }
   }
 
   private attachEvents(): void {
     const searchInput = this.container.querySelector<HTMLInputElement>(
-      "#course-local-search"
+      "#course-local-search",
     );
     if (searchInput) {
       searchInput.addEventListener("input", () => {
@@ -276,7 +300,7 @@ export class CoursePageView {
     }
 
     const categoriesEl = this.container.querySelector<HTMLElement>(
-      "#course-categories"
+      "#course-categories",
     );
     if (categoriesEl) {
       categoriesEl.addEventListener("click", (e) => {
@@ -290,35 +314,39 @@ export class CoursePageView {
       });
     }
 
-    // Catalog click for downloads
+    // Catalog click for downloads and reset
     const catalogEl = this.container.querySelector<HTMLElement>(
-      "#course-catalog-items"
+      "#course-catalog-items",
     );
     if (catalogEl) {
       catalogEl.addEventListener("click", (e) => {
         const target = e.target as HTMLElement | null;
-        const btn = target?.closest<HTMLButtonElement>(
-          "button.download[data-download-id]"
-        );
+        const resetBtn = target?.closest<HTMLButtonElement>("#course-reset");
+        if (resetBtn) {
+          this.localQuery = "";
+          this.selectedCategory = "all";
+          const input = this.container.querySelector<HTMLInputElement>(
+            "#course-local-search",
+          );
+          if (input) input.value = "";
+          this.syncUrl();
+          cancelReveals();
+          this.renderCatalog();
+          return;
+        }
+
+        const btn = target?.closest<HTMLButtonElement>("button.download[data-id]");
         if (!btn || btn.disabled) return;
-        const id = btn.dataset.downloadId;
+        const id = btn.dataset.id;
         if (id) {
           void this.handleDownload(id);
         }
       });
     }
 
-    // Message listener for hidden-iframe download errors
-    window.addEventListener("message", (event) => {
-      if (event.origin !== window.location.origin) return;
-      const payload = event.data as {
-        type?: string;
-        id?: string;
-        message?: string;
-      } | null;
-      if (payload?.type === "physics-library:download-error") {
-        this.showFeedback(payload.message || "خطا در دریافت فایل از مخزن.", "error");
-      }
+    // Global download error listener
+    this.downloadErrorUnbind = setupDownloadErrorListener((msg) => {
+      this.showFeedback(msg, "error");
     });
 
     // Popstate support
@@ -342,12 +370,12 @@ export class CoursePageView {
 
   private renderCategories(): void {
     const categoriesEl = this.container.querySelector<HTMLElement>(
-      "#course-categories"
+      "#course-categories",
     );
     if (!categoriesEl) return;
 
     const courseResources = resources.filter(
-      (r) => r.courseId === this.course.id && r.published
+      (r) => r.courseId === this.course.id && r.published,
     );
     const existingCats = new Set<ResourceCategory>();
     for (const r of courseResources) {
@@ -386,7 +414,7 @@ export class CoursePageView {
     this.renderCategories();
 
     const catalogEl = this.container.querySelector<HTMLElement>(
-      "#course-catalog-items"
+      "#course-catalog-items",
     );
     if (!catalogEl) return;
 
@@ -397,7 +425,7 @@ export class CoursePageView {
         return false;
       if (!normQuery) return true;
       const target = normalize(
-        `${r.title} ${r.filename} ${r.subgroup ?? ""} ${CATEGORY_LABELS[r.category] ?? ""}`
+        `${r.title} ${r.filename} ${r.subgroup ?? ""} ${CATEGORY_LABELS[r.category] ?? ""}`,
       );
       return target.includes(normQuery);
     });
@@ -432,8 +460,8 @@ export class CoursePageView {
                       <div class="filename"><bdi dir="ltr">${escapeHtml(r.filename)}</bdi></div>
                     </div>
                   </div>
-                  ${this.downloadButtonHtml(r)}
-                </article>`
+                  ${this.getDownloadButton(r)}
+                </article>`,
               )
               .join("")}
           </div>
@@ -486,7 +514,7 @@ export class CoursePageView {
                       </div>
                     </div>
                     <div class="filename"><bdi dir="ltr">${escapeHtml(r.filename)}</bdi></div>
-                    ${this.downloadButtonHtml(r)}
+                    ${this.getDownloadButton(r)}
                   </article>`;
               })
               .join("")}
@@ -499,262 +527,139 @@ export class CoursePageView {
         <section class="empty">
           <span class="icon-tile">${icon("search")}</span>
           <h2>فایلی با این مشخصات یافت نشد</h2>
-          <p>کلیدواژه جست‌وجو یا دسته‌بندی انتخابی را تغییر دهید.</p>
-          <button class="button secondary" id="course-reset-filters" type="button">
-            پاک کردن فیلترها و جست‌وجو
-          </button>
+          <p>کلیدواژه جست‌وجو، دسته‌بندی یا دوره انتخابی را تغییر دهید.</p>
+          <button class="button secondary" id="course-reset" type="button">پاک کردن فیلترها و جست‌وجو</button>
         </section>`;
     }
 
     catalogEl.innerHTML = catalogHtml;
-
-    const statusEl = this.container.querySelector("#course-results-status");
-    if (statusEl) {
-      statusEl.textContent = `${number(matches.length)} منبع در این دوره یافت شد`;
-    }
-
-    // Reset button handler
-    const resetBtn = this.container.querySelector("#course-reset-filters");
-    if (resetBtn) {
-      resetBtn.addEventListener("click", () => {
-        this.selectedCategory = "all";
-        this.localQuery = "";
-        const searchInput = this.container.querySelector<HTMLInputElement>(
-          "#course-local-search"
-        );
-        if (searchInput) searchInput.value = "";
-        this.syncUrl();
-        cancelReveals();
-        this.renderCatalog();
-        if (searchInput) searchInput.focus();
-      });
-    }
-
-    // Trigger reveal transitions
-    catalogEl
-      .querySelectorAll(".resource-section")
-      .forEach((section, i) => reveal(section as HTMLElement, 120 + i * 80, 20));
   }
 
-  private downloadButtonHtml(r: CuratedResource): string {
-    if (this.checkingResourceId === r.id) {
-      return `<button class="button download checking" type="button" data-download-id="${r.id}" disabled aria-busy="true" title="در حال بررسی فایل..." aria-label="در حال آماده‌سازی دانلود ${escapeHtml(r.title)}"><span class="download-spinner">${icon("download")}</span><span>بررسی...</span></button>`;
-    }
-    const state = this.resourceStates.get(r.id);
-    if (state?.available) {
-      return `<button class="button download" type="button" data-download-id="${r.id}" title="دانلود ${escapeHtml(r.title)}" aria-label="دانلود ${escapeHtml(r.title)}">${icon("download")}<span>دانلود</span></button>`;
-    }
-    if (
-      state &&
-      (state.status === "missing" ||
-        state.status === "ambiguous" ||
-        state.status === "invalid_mime")
-    ) {
-      const reason = state.message || "این فایل در حال حاضر در دسترس نیست";
-      return `<button class="button download" type="button" disabled title="${escapeHtml(reason)}" aria-label="دانلود ${escapeHtml(r.title)}؛ ناموجود">${icon("download")}<span>ناموجود</span></button>`;
-    }
-    return `<button class="button download" type="button" disabled title="دانلود به‌زودی" aria-label="دانلود ${escapeHtml(r.title)}؛ به‌زودی">${icon("download")}<span>به‌زودی</span></button>`;
+  private getDownloadButton(r: CuratedResource): string {
+    const isChecking = this.checkingResourceId === r.id;
+    const avail = getCachedAvailability(r.id);
+    const state: ResourceRuntimeState | undefined = avail
+      ? {
+          available: avail.available,
+          status: avail.available ? "ready" : "unavailable",
+          message: avail.error || "",
+        }
+      : undefined;
+    return renderDownloadButtonHtml(r, isChecking, state);
   }
 
   private updateDownloadsInDom(): void {
-    const catalogEl = this.container.querySelector<HTMLElement>(
-      "#course-catalog-items"
-    );
-    if (!catalogEl) return;
+    const rows = Array.from(this.container.querySelectorAll<HTMLElement>(".resource"));
+    for (const row of rows) {
+      const id = row.dataset.id;
+      if (!id) continue;
+      const resource = resources.find((item) => item.id === id);
+      const btn = row.querySelector(".download") as HTMLButtonElement | null;
+      if (!resource || !btn) continue;
+      const isChecking = this.checkingResourceId === id;
+      const avail = getCachedAvailability(id);
+      const state: ResourceRuntimeState | undefined = avail
+        ? {
+            available: avail.available,
+            status: avail.available ? "ready" : "unavailable",
+            message: avail.error || "",
+          }
+        : undefined;
 
-    catalogEl.querySelectorAll<HTMLElement>(".resource").forEach((row) => {
-      const resource = resources.find((r) => r.id === row.dataset.id);
-      const button = row.querySelector<HTMLButtonElement>(".download");
-      if (!resource || !button) return;
       const template = document.createElement("template");
-      template.innerHTML = this.downloadButtonHtml(resource);
+      template.innerHTML = renderDownloadButtonHtml(resource, isChecking, state);
       const next = template.content.firstElementChild as HTMLButtonElement;
-      if (button.outerHTML === next.outerHTML) return;
-      for (const attr of Array.from(button.attributes))
-        button.removeAttribute(attr.name);
-      for (const attr of Array.from(next.attributes))
-        button.setAttribute(attr.name, attr.value);
-      button.innerHTML = next.innerHTML;
-    });
-  }
+      if (!next || btn.outerHTML === next.outerHTML) continue;
 
-  private showFeedback(message: string, tone: "info" | "error"): void {
-    const feedbackEl = this.container.querySelector<HTMLElement>(
-      "#course-download-feedback"
-    );
-    if (!feedbackEl) return;
-    feedbackEl.textContent = message;
-    feedbackEl.dataset.tone = tone;
-    feedbackEl.setAttribute("role", tone === "error" ? "alert" : "status");
-    feedbackEl.removeAttribute("hidden");
-    feedbackEl.hidden = false;
-  }
-
-  private getOrCreateHiddenDownloadFrame(): HTMLIFrameElement {
-    let frame = document.querySelector<HTMLIFrameElement>("#download-frame");
-    if (!frame) {
-      frame = document.createElement("iframe");
-      frame.id = "download-frame";
-      frame.name = "download-frame";
-      frame.hidden = true;
-      frame.style.display = "none";
-      frame.setAttribute("aria-hidden", "true");
-      frame.tabIndex = -1;
-      document.body.appendChild(frame);
-    }
-    return frame;
-  }
-
-  private async handleDownload(id: string): Promise<void> {
-    if (this.checkingResourceId) return;
-    const resource = resources.find((r) => r.id === id);
-    if (!resource) return;
-
-    const restoreFocus =
-      document.activeElement instanceof HTMLButtonElement &&
-      document.activeElement.dataset.downloadId === id;
-    this.checkingResourceId = id;
-    this.showFeedback(
-      `در حال بررسی و آماده‌سازی دانلود «${resource.title}»...`,
-      "info"
-    );
-    this.updateDownloadsInDom();
-
-    try {
-      const response = await fetch(
-        `/api/download/${encodeURIComponent(id)}/check`,
-        {
-          method: "GET",
-          headers: { Accept: "application/json" },
-        }
-      );
-      const data = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        available?: boolean;
-        status?: string;
-        downloadPath?: string;
-        message?: string;
-      } | null;
-
-      if (!response.ok || !data?.ok || !data.available) {
-        const status = data?.status ?? "upstream_error";
-        const errMsg =
-          data?.message ??
-          "امکان دانلود این فایل در حال حاضر فراهم نیست. لطفاً دوباره تلاش کنید.";
-        if (
-          status === "missing" ||
-          status === "ambiguous" ||
-          status === "invalid_mime"
-        ) {
-          this.resourceStates.set(id, {
-            available: false,
-            status,
-            message: errMsg,
-          });
-        }
-        this.showFeedback(errMsg, "error");
-        return;
-      }
-
-      const downloadPath =
-        data.downloadPath || `/api/download/${encodeURIComponent(id)}`;
-      const separator = downloadPath.includes("?") ? "&" : "?";
-      const frame = this.getOrCreateHiddenDownloadFrame();
-      frame.src = `${downloadPath}${separator}iframe=1&ts=${Date.now()}`;
-
-      this.showFeedback(
-        data.message || `دانلود «${resource.title}» آغاز شد.`,
-        "info"
-      );
-    } catch {
-      this.showFeedback(
-        "خطا در برقراری ارتباط با سرور کتابخانه. لطفاً دوباره تلاش کنید.",
-        "error"
-      );
-    } finally {
-      this.checkingResourceId = null;
-      this.updateDownloadsInDom();
-      if (restoreFocus && document.activeElement === document.body) {
-        this.container
-          .querySelector<HTMLButtonElement>(
-            `[data-download-id="${id}"]:not(:disabled)`
-          )
-          ?.focus({ preventScroll: true });
-      }
+      const btnAttrs = Array.from(btn.attributes) as Attr[];
+      for (const attr of btnAttrs) btn.removeAttribute(attr.name);
+      const nextAttrs = Array.from(next.attributes) as Attr[];
+      for (const attr of nextAttrs) btn.setAttribute(attr.name, attr.value);
+      btn.innerHTML = next.innerHTML;
     }
   }
 
   private async loadAvailability(): Promise<void> {
-    try {
-      const response = await fetch("/api/resources", {
-        method: "GET",
-        headers: { Accept: "application/json" },
-      });
-      if (!response.ok) return;
-      const data = (await response.json()) as {
-        ok?: boolean;
-        resources?: Array<{
-          id: string;
-          available: boolean;
-          status: string;
-          message: string;
-        }>;
-      };
-      if (!data?.ok || !Array.isArray(data.resources)) return;
-      for (const item of data.resources) {
-        if (typeof item.id === "string") {
-          this.resourceStates.set(item.id, {
-            available: Boolean(item.available),
-            status: item.status || "unconfigured",
-            message: item.message || "",
-          });
-        }
-      }
+    await fetchAllAvailability();
+    if (!this.disposed) {
       this.updateDownloadsInDom();
-    } catch {
-      // Safe fallback: keep buttons disabled
     }
+  }
+
+  private async handleDownload(id: string): Promise<void> {
+    const r = resources.find((item) => item.id === id);
+    if (!r || !r.published) return;
+
+    this.checkingResourceId = id;
+    this.showFeedback(`در حال بررسی و آماده‌سازی دانلود «${r.title}»...`, "info");
+    this.updateDownloadsInDom();
+
+    const check = await checkSingleDownload(id);
+    this.checkingResourceId = null;
+    this.updateDownloadsInDom();
+
+    if (check.available) {
+      this.showFeedback(`دانلود «${r.title}» آغاز شد.`, "info");
+      triggerHiddenDownload(id);
+    } else {
+      this.showFeedback(check.message || "امکان دانلود این فایل در حال حاضر فراهم نیست.", "error");
+    }
+  }
+
+  private showFeedback(message: string, tone: "info" | "error" = "info"): void {
+    const el = this.container.querySelector<HTMLElement>("#course-download-feedback");
+    if (!el) return;
+    el.textContent = message;
+    el.dataset.tone = tone;
+    el.setAttribute("role", tone === "error" ? "alert" : "status");
+    el.removeAttribute("hidden");
+    el.hidden = false;
   }
 
   private handleInitialAnchor(): void {
-    if (window.location.hash) {
-      const hash = window.location.hash;
-      const target = this.container.querySelector<HTMLElement>(hash);
-      if (target) {
-        setTimeout(() => {
-          target.scrollIntoView({ behavior: "smooth", block: "center" });
-          target.classList.add("resource-highlight");
-          setTimeout(() => target.classList.remove("resource-highlight"), 3000);
-        }, 300);
+    const hash = window.location.hash;
+    if (!hash || !hash.startsWith("#resource-")) return;
+    const targetId = hash.slice(1);
+
+    setTimeout(() => {
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.add("resource-anchor-highlight");
+        setTimeout(() => el.classList.remove("resource-anchor-highlight"), 3000);
       }
-    }
+    }, 200);
   }
 
   public dispose(): void {
+    this.disposed = true;
     if (this.activeVisual) {
       this.activeVisual.dispose();
       this.activeVisual = null;
     }
+    if (this.downloadErrorUnbind) {
+      this.downloadErrorUnbind();
+      this.downloadErrorUnbind = null;
+    }
   }
 }
 
-export function renderInvalidCourseError(container: HTMLElement, invalidSlug: string): void {
+export function renderInvalidCourseError(container: HTMLElement, slug: string): void {
   document.title = "دوره یافت نشد | کتابخانه فیزیک";
   container.innerHTML = `
-    <main id="main" class="container course-page">
-      <nav class="breadcrumb" aria-label="مسیر صفحه">
-        <a href="./index.html">خانه</a>
-        <span aria-hidden="true">‹</span>
-        <span aria-current="page">خطای یافتن دوره</span>
-      </nav>
-      <section class="empty" style="margin-top: 40px;">
-        <span class="icon-tile">${icon("search")}</span>
-        <h2>مجموعه آموزشی با شناسه «${escapeHtml(invalidSlug)}» یافت نشد</h2>
-        <p>ممکن است نشانی دوره تغییر کرده یا حذف شده باشد.</p>
-        <a class="button primary" href="./index.html#courses" style="margin-top: 24px;">
-          مشاهده تمام مجموعه‌های آموزشی ${icon("arrow")}
-        </a>
-      </section>
+    <main id="main" class="course-page error-page">
+      <div class="container">
+        <section class="empty">
+          <span class="icon-tile">${icon("book")}</span>
+          <h2>دوره آموزشی مورد نظر یافت نشد</h2>
+          <p>شناسه دوره <code>${escapeHtml(slug)}</code> در کاتالوگ دوره‌های دانشکده فیزیک موجود نیست.</p>
+          <div style="margin-top: 20px;">
+            <a href="./index.html#courses" class="button primary">
+              مشاهده فهرست تمام دوره‌ها
+            </a>
+          </div>
+        </section>
+      </div>
     </main>
   `;
 }

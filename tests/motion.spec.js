@@ -257,7 +257,11 @@ test("input during mount wins; delayed availability applies only to current filt
   await expect(search).toBeFocused();
   await page.goto("/");
   await page.locator(".hero-actions .primary").click();
-  await expect(page.locator(".resource")).toHaveCount(86);
+  expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
+  expect(page.url()).not.toContain("library.html");
+  await expect(page.locator("#courses")).toBeInViewport();
+  await page.locator(".collection-tile").first().click();
+  await expect(page.locator(".resource")).toHaveCount(17);
   await page.goBack();
   await expect(page.locator(".hero-stage")).toHaveAttribute(
     "data-motion",

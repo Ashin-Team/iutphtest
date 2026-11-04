@@ -1,371 +1,543 @@
 /**
- * Optics Laboratory Pilot 3D Visualization: Coherent Wave Interference
+ * Optics Laboratory 3D Scientific Visualization
  *
- * Implements a physically grounded optical wavefield simulation of Young's
- * two-source interference with a Fraunhofer single-slit diffraction envelope,
- * beam splitters, and an observation screen displaying real interference fringes.
+ * Implements Young's double-slit wave interference with
+ * Fraunhofer single-slit diffraction envelope on an optical bench.
  *
- * Physical Model:
- * - Monochromatic coherent wavelength: lambda = 532 nm (scaled for spatial visualization)
- * - Two coherent sources separated by distance d along transverse y-axis:
- *     s1 = (0, +d/2, 0), s2 = (0, -d/2, 0)
- * - Optical phase: phi_j(r, t) = k * r_j - omega * t
- *     where k = 2 * pi / lambda, omega_vis = 1.25 rad/s (f_vis ~ 0.20 Hz)
- * - Far-field screen intensity at angle theta:
- *     I(theta) = 4 * I0 * cos^2(pi * d * sin(theta) / lambda) * sinc^2(pi * a * sin(theta) / lambda)
- *     with aperture width a producing the physical diffraction envelope.
+ * Scientific Model:
+ *  - Two coherent sources at separation d, slit width a, wavelength lambda
+ *  - Far-field intensity: I(theta) = 4 * I0 * cos^2(delta) * sinc^2(beta)
+ *    where delta = pi * d * sin(theta) / lambda
+ *          beta  = pi * a * sin(theta) / lambda
+ *  - Wavefront propagation: coherent concentric cylindrical wavefronts
+ *    with 1/sqrt(r) attenuation from apertures toward detection screen.
  */
 
 import * as THREE from "three";
 import type { CourseVisualScene, CourseVisualState } from "./types.js";
 
-export class OpticsHeroEngine {
-  private container: HTMLElement;
+// ============================================================================
+// Exported Physics Helpers for Calculations and Unit Testing
+// ============================================================================
+
+export function sinc(x: number): number {
+  if (Math.abs(x) < 1e-7) return 1.0;
+  return Math.sin(x) / x;
+}
+
+export function calculateDiffractionFactor(
+  theta: number,
+  slitWidth: number,
+  wavelength: number,
+): number {
+  if (wavelength <= 0 || slitWidth <= 0) return 1.0;
+  const beta = (Math.PI * slitWidth * Math.sin(theta)) / wavelength;
+  const s = sinc(beta);
+  return s * s;
+}
+
+export function calculateInterferenceFactor(
+  theta: number,
+  slitDistance: number,
+  wavelength: number,
+): number {
+  if (wavelength <= 0) return 1.0;
+  const delta = (Math.PI * slitDistance * Math.sin(theta)) / wavelength;
+  const c = Math.cos(delta);
+  return c * c;
+}
+
+export function calculateCombinedIntensity(
+  theta: number,
+  slitDistance: number,
+  slitWidth: number,
+  wavelength: number,
+): number {
+  const interf = calculateInterferenceFactor(theta, slitDistance, wavelength);
+  const diff = calculateDiffractionFactor(theta, slitWidth, wavelength);
+  return 4.0 * interf * diff;
+}
+
+// ============================================================================
+// Optics 3D Visualization Scene
+// ============================================================================
+
+export class OpticsSimulation implements CourseVisualScene {
+  private readonly container: HTMLElement;
   private canvas: HTMLCanvasElement;
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
-  private state: CourseVisualState = "loading";
+  private benchGroup: THREE.Group;
 
-  // Observers & timers
-  private resizeObserver: ResizeObserver | null = null;
-  private intersectionObserver: IntersectionObserver | null = null;
+  // Wave components
+  private waveLines1: THREE.Line[] = [];
+  private waveLines2: THREE.Line[] = [];
+  private readonly waveCount = 7;
+  private readonly maxRadius = 4.4;
+
+  // Screen texture
+  private screenTexture: THREE.CanvasTexture | null = null;
+  private screenCanvas: HTMLCanvasElement | null = null;
+
+  // Optical bench geometry tracking for cleanup
+  private disposables: (THREE.BufferGeometry | THREE.Material | THREE.Texture)[] = [];
+
+  // Lifecycle & State
+  private state: CourseVisualState = "loading";
   private animationFrameId: number | null = null;
-  private isVisible = true;
-  private isDocumentVisible = true;
   private isReducedMotion = false;
   private lastTime = 0;
   private simTime = 0;
+  private isVisible = true;
+  private isOffscreen = false;
 
-  // Scene Objects
-  private wavefrontMesh1: THREE.InstancedMesh | null = null;
-  private wavefrontMesh2: THREE.InstancedMesh | null = null;
-  private screenCanvas: HTMLCanvasElement | null = null;
-  private screenTexture: THREE.CanvasTexture | null = null;
-  private screenMesh: THREE.Mesh | null = null;
-  private laserBeamMesh: THREE.LineSegments | null = null;
-  private benchGroup: THREE.Group = new THREE.Group();
-
-  // Mouse response
-  private targetPointer = new THREE.Vector2(0, 0);
-  private currentPointer = new THREE.Vector2(0, 0);
-  private boundPointerMove: (e: PointerEvent) => void = () => {};
+  // Observers & Listeners
+  private resizeObserver: ResizeObserver | null = null;
+  private intersectionObserver: IntersectionObserver | null = null;
+  private boundPointerMove: (e: MouseEvent) => void = () => {};
+  private boundPointerLeave: () => void = () => {};
   private boundVisibilityChange: () => void = () => {};
   private boundContextLost: (e: Event) => void = () => {};
   private boundContextRestored: () => void = () => {};
-  private boundMediaQuery: (e: MediaQueryListEvent) => void = () => {};
-  private mediaQueryList: MediaQueryList | null = null;
 
-  // Parameters
-  private readonly wavelength = 0.55; // scene units
-  private readonly slitDistance = 1.6; // d
-  private readonly slitWidth = 0.42; // a (aperture)
-  private readonly waveCount = 14; // concentric wavefront arcs per slit
-  private readonly omega = 1.25; // rad/s
+  // Mouse interaction
+  private targetPointer = new THREE.Vector2(0, 0);
+  private currentPointer = new THREE.Vector2(0, 0);
+
+  // Scaled physical constants for visualization (He-Ne laser representation)
+  public readonly wavelength = 0.42; // scaled visual units
+  public readonly slitDistance = 0.72; // separation d
+  public readonly slitWidth = 0.22; // aperture width a
+  public readonly screenDistance = 4.4; // L from slits (x = 1.2) to screen (x = -3.2)
 
   constructor(container: HTMLElement) {
     this.container = container;
-    this.container.setAttribute("data-motion", "loading");
-    this.container.setAttribute("data-ready", "false");
+    this.scene = new THREE.Scene();
+    this.benchGroup = new THREE.Group();
+    this.scene.add(this.benchGroup);
 
-    // Create canvas element
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 50);
+
     this.canvas = document.createElement("canvas");
     this.canvas.className = "optics-hero-canvas";
     this.canvas.setAttribute("aria-hidden", "true");
     this.canvas.tabIndex = -1;
-    this.container.appendChild(this.canvas);
 
-    this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x0e131e, 0.055);
-
-    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
-
-    // Initialize renderer with fallback safety
     try {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
-        antialias: true,
         alpha: true,
+        antialias: true,
         powerPreference: "high-performance",
       });
       this.renderer.setClearColor(0x000000, 0);
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.12;
+      this.renderer.toneMappingExposure = 1.2;
       this.updatePixelRatio();
+
+      this.container.appendChild(this.canvas);
+
+      // Check media query for prefers-reduced-motion
+      this.isReducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      this.buildScene();
+      this.setupCamera();
+      this.setupObservers();
+
+      if (this.isReducedMotion) {
+        this.renderStaticFrame();
+      } else {
+        this.startLoop();
+      }
     } catch (err) {
+      console.warn("[OpticsSimulation] WebGL initialization failed; fallback required:", err);
+      this.state = "static";
       if (this.canvas.parentNode) {
         this.canvas.parentNode.removeChild(this.canvas);
       }
-      this.setState("static");
       throw err;
     }
+  }
 
-    // Bind listeners
-    this.boundPointerMove = this.onPointerMove.bind(this);
-    this.boundVisibilityChange = this.onVisibilityChange.bind(this);
-    this.boundContextLost = this.onContextLost.bind(this);
-    this.boundContextRestored = this.onContextRestored.bind(this);
-    this.boundMediaQuery = (e: MediaQueryListEvent) => {
-      this.isReducedMotion = e.matches;
-      if (this.isReducedMotion) {
-        this.renderStaticFrame();
-      } else if (this.state === "paused" || this.state === "static") {
-        this.startLoop();
-      }
-    };
-
-    this.canvas.addEventListener("webglcontextlost", this.boundContextLost, false);
-    this.canvas.addEventListener("webglcontextrestored", this.boundContextRestored, false);
-    document.addEventListener("visibilitychange", this.boundVisibilityChange);
-
-    const hostParent = this.container.closest("section") || this.container;
-    hostParent.addEventListener("pointermove", this.boundPointerMove as EventListener, { passive: true });
-
-    if (typeof window !== "undefined" && window.matchMedia) {
-      this.mediaQueryList = window.matchMedia("(prefers-reduced-motion: reduce)");
-      this.isReducedMotion = this.mediaQueryList.matches;
-      this.mediaQueryList.addEventListener("change", this.boundMediaQuery);
-    }
-
-    this.buildScene();
-    this.setupCamera();
-    this.setupObservers();
-
-    if (this.isReducedMotion) {
-      this.renderStaticFrame();
-    } else {
-      this.startLoop();
-    }
+  public getState(): CourseVisualState {
+    return this.state;
   }
 
   private updatePixelRatio(): void {
     if (!this.renderer) return;
     const isMobile = window.innerWidth < 700;
-    const maxDpr = isMobile ? 1.15 : 1.6;
+    const maxDpr = isMobile ? 1.25 : 1.75;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   }
 
   private setupCamera(): void {
     const width = this.container.clientWidth || window.innerWidth;
-    const height = this.container.clientHeight || 450;
+    const height = this.container.clientHeight || 420;
     const isMobile = width < 700;
 
     this.camera.aspect = width / Math.max(1, height);
     if (isMobile) {
-      // Mobile framing: slightly further back and centered
-      this.camera.position.set(0.4, 2.2, 9.4);
-      this.camera.lookAt(new THREE.Vector3(0, 0, 0));
+      // Mobile framing: elevated 3/4 perspective centered on the active experiment
+      this.camera.position.set(0.6, 2.8, 10.2);
+      this.camera.lookAt(new THREE.Vector3(0, -0.4, 0));
     } else {
-      // Desktop framing: oblique 3/4 perspective showing beam propagation and interference
-      this.camera.position.set(2.4, 3.2, 8.2);
-      this.camera.lookAt(new THREE.Vector3(-0.6, -0.2, 0));
+      // Desktop framing: oblique 3/4 perspective showing full optical bench
+      this.camera.position.set(2.2, 2.6, 7.8);
+      this.camera.lookAt(new THREE.Vector3(-0.3, -0.4, 0));
     }
     this.camera.updateProjectionMatrix();
   }
 
+  private track<T extends THREE.BufferGeometry | THREE.Material | THREE.Texture>(obj: T): T {
+    this.disposables.push(obj);
+    return obj;
+  }
+
   private buildScene(): void {
-    // 1. Lighting Rig
-    const ambient = new THREE.HemisphereLight(0x7692ab, 0x0a1018, 0.85);
+    // 1. Balanced Lighting Rig
+    const ambient = new THREE.HemisphereLight(0x8ab4f8, 0x141f2e, 1.2);
     this.scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(0xd4eaff, 1.4);
-    keyLight.position.set(5, 7, 6);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+    keyLight.position.set(6, 8, 5);
     this.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x56d8f5, 1.2);
-    rimLight.position.set(-6, 3, -4);
+    const rimLight = new THREE.DirectionalLight(0x56d8f5, 1.8);
+    rimLight.position.set(-7, 4, -5);
     this.scene.add(rimLight);
 
-    const fillWarm = new THREE.PointLight(0xc8bea8, 0.6, 12);
-    fillWarm.position.set(0, -1.5, 3);
-    this.scene.add(fillWarm);
+    const accentFill = new THREE.PointLight(0xc8bea8, 0.8, 14);
+    accentFill.position.set(0, -1.2, 3);
+    this.scene.add(accentFill);
 
-    // 2. Optical Rail / Bench Foundation
+    // 2. Optical Rail & Base
     this.buildOpticalBench();
 
-    // 3. Coherent Wavefront Arrays (Young Double-Slit Waves)
+    // 3. Laser Emitter
+    this.buildLaserEmitter();
+
+    // 4. Double Slit Diaphragm with Physical Openings
+    this.buildDoubleSlitDiaphragm();
+
+    // 5. Coherent Wavefront Arrays (Lines with matching primitives)
     this.buildWavefronts();
 
-    // 4. Observation Screen with Physical Interference Fringes
+    // 6. Observation Screen with Unobstructed Front Face
     this.buildObservationScreen();
 
-    // 5. Coherent Laser Rays & Beampaths
-    this.buildLaserBeams();
-
-    this.scene.add(this.benchGroup);
+    // 7. Coherent Incident Laser Beam
+    this.buildLaserBeam();
   }
 
   private buildOpticalBench(): void {
-    const railMat = new THREE.MeshStandardMaterial({
-      color: 0x1f2736,
-      metalness: 0.88,
-      roughness: 0.28,
-    });
-    const brassMat = new THREE.MeshStandardMaterial({
-      color: 0xc8bea8,
-      metalness: 0.75,
-      roughness: 0.35,
-    });
-    const darkMetal = new THREE.MeshStandardMaterial({
-      color: 0x131a26,
-      metalness: 0.92,
-      roughness: 0.22,
-    });
-
-    // Main optical rail
-    const railGeo = new THREE.BoxGeometry(9.6, 0.14, 0.44);
+    // Precision machined steel rail
+    const railMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0x3a4860,
+        metalness: 0.65,
+        roughness: 0.42,
+      }),
+    );
+    const railGeo = this.track(new THREE.BoxGeometry(8.2, 0.16, 0.44));
     const rail = new THREE.Mesh(railGeo, railMat);
     rail.position.set(0, -1.8, 0);
     this.benchGroup.add(rail);
 
-    // Rail scale ticks / laser markings
-    const tickMat = new THREE.MeshBasicMaterial({ color: 0x56d8f5, transparent: true, opacity: 0.35 });
-    for (let i = -4; i <= 4; i += 0.8) {
-      const tick = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.46), tickMat);
-      tick.position.set(i, -1.8, 0);
+    // Scale graduation ticks along the rail
+    const tickMat = this.track(
+      new THREE.MeshBasicMaterial({
+        color: 0x56d8f5,
+        transparent: true,
+        opacity: 0.45,
+      }),
+    );
+    const tickGeo = this.track(new THREE.BoxGeometry(0.04, 0.18, 0.46));
+    for (let x = -3.6; x <= 3.6; x += 0.8) {
+      const tick = new THREE.Mesh(tickGeo, tickMat);
+      tick.position.set(x, -1.8, 0);
       this.benchGroup.add(tick);
     }
+  }
 
-    // Laser Source Housing (Right side in coordinate space)
-    const laserHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.4, 24), darkMetal);
-    laserHousing.rotation.z = Math.PI / 2;
-    laserHousing.position.set(4.0, -0.6, 0);
-    this.benchGroup.add(laserHousing);
-
-    const laserAperture = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.12, 0.16, 16),
-      new THREE.MeshBasicMaterial({ color: 0x56d8f5 })
+  private buildLaserEmitter(): void {
+    // Emitter at x = 3.2
+    const housingMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0x223044,
+        metalness: 0.75,
+        roughness: 0.35,
+      }),
     );
-    laserAperture.rotation.z = Math.PI / 2;
-    laserAperture.position.set(3.25, -0.6, 0);
-    this.benchGroup.add(laserAperture);
+    const brassMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0xd4c29a,
+        metalness: 0.8,
+        roughness: 0.32,
+      }),
+    );
 
-    // Double Slit Diaphragm Mount
-    const slitHolder = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.8, 1.2), darkMetal);
-    slitHolder.position.set(1.4, -0.6, 0);
-    this.benchGroup.add(slitHolder);
+    // Cylindrical laser housing oriented along x
+    const housingGeo = this.track(new THREE.CylinderGeometry(0.24, 0.24, 1.4, 24));
+    const housing = new THREE.Mesh(housingGeo, housingMat);
+    housing.rotation.z = Math.PI / 2;
+    housing.position.set(3.2, -0.6, 0);
+    this.benchGroup.add(housing);
 
-    // Brass collar mount
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.6, 16), brassMat);
-    collar.position.set(1.4, -1.5, 0);
+    // Knurled brass collar
+    const collarGeo = this.track(new THREE.CylinderGeometry(0.27, 0.27, 0.32, 24));
+    const collar = new THREE.Mesh(collarGeo, brassMat);
+    collar.rotation.z = Math.PI / 2;
+    collar.position.set(3.6, -0.6, 0);
     this.benchGroup.add(collar);
+
+    // Mounting post down to rail
+    const postGeo = this.track(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 16));
+    const post = new THREE.Mesh(postGeo, housingMat);
+    post.position.set(3.2, -1.2, 0);
+    this.benchGroup.add(post);
+
+    // Laser exit aperture ring
+    const apertureRingMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0x56d8f5,
+        emissive: 0x56d8f5,
+        emissiveIntensity: 0.8,
+        metalness: 0.5,
+        roughness: 0.2,
+      }),
+    );
+    const apertureGeo = this.track(new THREE.TorusGeometry(0.14, 0.04, 12, 24));
+    const aperture = new THREE.Mesh(apertureGeo, apertureRingMat);
+    aperture.rotation.y = Math.PI / 2;
+    aperture.position.set(2.48, -0.6, 0);
+    this.benchGroup.add(aperture);
+  }
+
+  private buildDoubleSlitDiaphragm(): void {
+    // Slit holder at x = 1.2
+    const holderMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0x2a364a,
+        metalness: 0.7,
+        roughness: 0.38,
+      }),
+    );
+    const brassMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0xd4c29a,
+        metalness: 0.8,
+        roughness: 0.32,
+      }),
+    );
+
+    // Outer frame of the diaphragm
+    const outerGeo = this.track(new THREE.BoxGeometry(0.14, 1.9, 1.4));
+    const outerHolder = new THREE.Mesh(outerGeo, holderMat);
+    outerHolder.position.set(1.2, -0.6, 0);
+    this.benchGroup.add(outerHolder);
+
+    // Brass mounting bracket below
+    const postGeo = this.track(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 16));
+    const post = new THREE.Mesh(postGeo, brassMat);
+    post.position.set(1.2, -1.2, 0);
+    this.benchGroup.add(post);
+
+    // Aperture indicators showing the two coherent slits at z = -d/2 and +d/2
+    const slitMat = this.track(
+      new THREE.MeshBasicMaterial({
+        color: 0x56d8f5,
+        transparent: true,
+        opacity: 0.85,
+      }),
+    );
+    const slitGeo = this.track(new THREE.BoxGeometry(0.15, 0.8, 0.05));
+
+    const slit1 = new THREE.Mesh(slitGeo, slitMat);
+    slit1.position.set(1.2, -0.6, -this.slitDistance / 2);
+    this.benchGroup.add(slit1);
+
+    const slit2 = new THREE.Mesh(slitGeo, slitMat);
+    slit2.position.set(1.2, -0.6, this.slitDistance / 2);
+    this.benchGroup.add(slit2);
+  }
+
+  private buildLaserBeam(): void {
+    // Primary collimated laser beam from emitter (x = 2.48) to slit (x = 1.2)
+    const beamMat = this.track(
+      new THREE.MeshBasicMaterial({
+        color: 0x56d8f5,
+        transparent: true,
+        opacity: 0.75,
+      }),
+    );
+    const beamGeo = this.track(new THREE.CylinderGeometry(0.045, 0.045, 1.28, 16));
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.rotation.z = Math.PI / 2;
+    beam.position.set(1.84, -0.6, 0);
+    this.benchGroup.add(beam);
   }
 
   private buildWavefronts(): void {
-    // Generate concentric wavefront arc geometry
-    // An arc spanning 110 degrees outward toward negative x (the observation direction)
-    const points: THREE.Vector3[] = [];
-    const segments = 36;
-    const arcAngle = Math.PI * 0.68; // ~122 degrees
+    // Build coherent cylindrical wavefront arcs using THREE.Line
+    // Each arc is created in the horizontal x-z plane spanning outward toward -x
+    const arcAngle = Math.PI * 0.75; // ~135 degrees
     const startAngle = Math.PI - arcAngle / 2;
+    const segments = 40;
+    const points: THREE.Vector3[] = [];
 
     for (let i = 0; i <= segments; i++) {
       const theta = startAngle + (i / segments) * arcAngle;
-      points.push(new THREE.Vector3(Math.cos(theta), Math.sin(theta), 0));
+      // In x-z plane: x = cos(theta), z = sin(theta)
+      points.push(new THREE.Vector3(Math.cos(theta), 0, Math.sin(theta)));
     }
-    const arcGeo = new THREE.BufferGeometry().setFromPoints(points);
 
-    // Wavefront material: glowing cyan/spectral with transparency
-    const waveMat = new THREE.LineBasicMaterial({
-      color: 0x56d8f5,
-      transparent: true,
-      opacity: 0.45,
-      blending: THREE.AdditiveBlending,
-    });
+    const arcGeo = this.track(new THREE.BufferGeometry().setFromPoints(points));
 
-    // Instanced meshes for the two coherent wave trains
-    this.wavefrontMesh1 = new THREE.InstancedMesh(arcGeo, waveMat, this.waveCount);
-    this.wavefrontMesh2 = new THREE.InstancedMesh(arcGeo, waveMat, this.waveCount);
+    const z1 = -this.slitDistance / 2;
+    const z2 = this.slitDistance / 2;
 
-    this.wavefrontMesh1.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.wavefrontMesh2.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < this.waveCount; i++) {
+      const mat1 = this.track(
+        new THREE.LineBasicMaterial({
+          color: 0x56d8f5,
+          transparent: true,
+          opacity: 0.35,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      const line1 = new THREE.Line(arcGeo, mat1);
+      line1.position.set(1.2, -0.6, z1);
+      this.benchGroup.add(line1);
+      this.waveLines1.push(line1);
 
-    this.benchGroup.add(this.wavefrontMesh1);
-    this.benchGroup.add(this.wavefrontMesh2);
+      const mat2 = this.track(
+        new THREE.LineBasicMaterial({
+          color: 0x56d8f5,
+          transparent: true,
+          opacity: 0.35,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      const line2 = new THREE.Line(arcGeo, mat2);
+      line2.position.set(1.2, -0.6, z2);
+      this.benchGroup.add(line2);
+      this.waveLines2.push(line2);
+    }
   }
 
   private buildObservationScreen(): void {
-    // Screen texture generated dynamically with physical interference fringe equation
+    // 1. Generate Physical Fringe Texture Once at Initialization
     const canvas = document.createElement("canvas");
     canvas.width = 512;
-    canvas.height = 512;
+    canvas.height = 256;
     this.screenCanvas = canvas;
-    this.updateScreenFringes(0);
+    this.generateScreenFringes(canvas);
 
-    this.screenTexture = new THREE.CanvasTexture(canvas);
+    this.screenTexture = this.track(new THREE.CanvasTexture(canvas));
     this.screenTexture.minFilter = THREE.LinearFilter;
     this.screenTexture.magFilter = THREE.LinearFilter;
+    this.screenTexture.needsUpdate = true;
 
-    const screenMat = new THREE.MeshStandardMaterial({
-      map: this.screenTexture,
-      roughness: 0.6,
-      metalness: 0.15,
-      emissive: 0x142838,
-      emissiveIntensity: 0.45,
-    });
+    // 2. Screen Surface Mesh (Facing incoming waves toward +x)
+    const screenMat = this.track(
+      new THREE.MeshStandardMaterial({
+        map: this.screenTexture,
+        roughness: 0.55,
+        metalness: 0.2,
+        emissive: 0x142838,
+        emissiveIntensity: 0.45,
+      }),
+    );
 
-    const screenGeo = new THREE.PlaneGeometry(2.4, 2.4);
-    this.screenMesh = new THREE.Mesh(screenGeo, screenMat);
-    // Face toward the incoming waves (+x direction)
-    this.screenMesh.rotation.y = Math.PI / 2;
-    this.screenMesh.position.set(-3.2, -0.6, 0);
-    this.benchGroup.add(this.screenMesh);
+    const screenGeo = this.track(new THREE.PlaneGeometry(2.4, 2.4));
+    const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+    screenMesh.rotation.y = Math.PI / 2;
+    screenMesh.position.set(-3.2, -0.6, 0);
+    this.benchGroup.add(screenMesh);
 
-    // Screen border frame (instrument metal)
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x1c2433, metalness: 0.85, roughness: 0.3 });
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.52, 2.52), frameMat);
-    frame.position.set(-3.24, -0.6, 0);
-    this.benchGroup.add(frame);
+    // 3. Open Peripheral Frame (No solid plate covering front face!)
+    const frameMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0x222c3d,
+        metalness: 0.8,
+        roughness: 0.3,
+      }),
+    );
+
+    // Top border bar
+    const topBarGeo = this.track(new THREE.BoxGeometry(0.08, 0.1, 2.56));
+    const topBar = new THREE.Mesh(topBarGeo, frameMat);
+    topBar.position.set(-3.22, 0.65, 0);
+    this.benchGroup.add(topBar);
+
+    // Bottom border bar
+    const bottomBar = new THREE.Mesh(topBarGeo, frameMat);
+    bottomBar.position.set(-3.22, -1.85, 0);
+    this.benchGroup.add(bottomBar);
+
+    // Left border bar
+    const sideBarGeo = this.track(new THREE.BoxGeometry(0.08, 2.56, 0.1));
+    const leftBar = new THREE.Mesh(sideBarGeo, frameMat);
+    leftBar.position.set(-3.22, -0.6, -1.25);
+    this.benchGroup.add(leftBar);
+
+    // Right border bar
+    const rightBar = new THREE.Mesh(sideBarGeo, frameMat);
+    rightBar.position.set(-3.22, -0.6, 1.25);
+    this.benchGroup.add(rightBar);
+
+    // Mounting post down to rail
+    const postGeo = this.track(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 16));
+    const post = new THREE.Mesh(postGeo, frameMat);
+    post.position.set(-3.22, -1.2, 0);
+    this.benchGroup.add(post);
   }
 
-  private updateScreenFringes(simTime: number): void {
-    if (!this.screenCanvas) return;
-    const ctx = this.screenCanvas.getContext("2d");
+  private generateScreenFringes(canvas: HTMLCanvasElement): void {
+    const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const w = this.screenCanvas.width;
-    const h = this.screenCanvas.height;
+    const w = canvas.width;
+    const h = canvas.height;
     const imgData = ctx.createImageData(w, h);
     const data = imgData.data;
 
     // Physical far-field intensity:
-    // I(y) = 4 * I0 * cos^2(pi * d * y / (lambda * L)) * sinc^2(pi * a * y / (lambda * L))
-    const d = this.slitDistance;
-    const a = this.slitWidth;
-    const lambda = this.wavelength;
-    const L = 4.6; // distance from slits to screen
-
-    const phaseOffset = 0.25 * Math.sin(simTime * 0.4);
+    // Distance from slits to screen L = 4.4
+    // Transverse coordinate z spans across width w
+    const halfSpanZ = 1.2;
 
     for (let x = 0; x < w; x++) {
-      // vertical coordinate y across the fringe height
-      const yRel = ((x - w / 2) / (w / 2)) * 1.8;
-      const theta = Math.atan2(yRel, L);
-      const sinTheta = Math.sin(theta);
+      const z = ((x / (w - 1)) * 2 - 1) * halfSpanZ;
+      const theta = Math.atan2(z, this.screenDistance);
 
-      // Two-beam interference component
-      const delta = (Math.PI * d * sinTheta) / lambda + phaseOffset;
-      const interference = Math.pow(Math.cos(delta), 2);
+      // Intensity normalized to [0, 1] range (max theoretical is 4.0 at theta=0)
+      const rawIntensity = calculateCombinedIntensity(
+        theta,
+        this.slitDistance,
+        this.slitWidth,
+        this.wavelength,
+      );
+      const intensity = Math.min(1.0, rawIntensity / 4.0);
 
-      // Single-slit diffraction envelope: sinc(beta) = sin(beta) / beta
-      const beta = (Math.PI * a * sinTheta) / lambda;
-      const sinc = Math.abs(beta) < 1e-5 ? 1 : Math.sin(beta) / beta;
-      const diffraction = sinc * sinc;
+      // Color spectral map:
+      // Dark navy -> Vibrant cyan (#56d8f5) -> Luminous ice-white peak
+      const r = Math.round(intensity > 0.8 ? (intensity - 0.8) * 5 * 220 + 86 : 8 + intensity * 78);
+      const g = Math.round(intensity > 0.8 ? (intensity - 0.8) * 5 * 39 + 216 : 18 + intensity * 198);
+      const b = Math.round(intensity > 0.8 ? 255 : 32 + intensity * 223);
 
-      // Combined irradiance (normalized 0..1)
-      const intensity = Math.min(1, Math.max(0, interference * diffraction));
-
-      // Circular aperture Gaussian falloff along z
       for (let y = 0; y < h; y++) {
-        const zRel = ((y - h / 2) / (h / 2)) * 1.8;
-        const radialFalloff = Math.exp(-(zRel * zRel) * 1.4);
-        const finalBrightness = intensity * radialFalloff;
+        // Subtle vertical falloff corresponding to slit height diffraction
+        const ny = (y / (h - 1)) * 2 - 1;
+        const verticalEnvelope = Math.exp(-ny * ny * 3.2);
 
         const idx = (y * w + x) * 4;
-        // Spectral coloration: dark cyan / pale ice fringes on dark slate backdrop
-        data[idx] = Math.round(18 + 70 * finalBrightness); // R
-        data[idx + 1] = Math.round(26 + 180 * finalBrightness); // G
-        data[idx + 2] = Math.round(40 + 215 * finalBrightness); // B
+        data[idx] = Math.round(r * verticalEnvelope);
+        data[idx + 1] = Math.round(g * verticalEnvelope);
+        data[idx + 2] = Math.round(b * verticalEnvelope);
         data[idx + 3] = 255;
       }
     }
@@ -373,148 +545,105 @@ export class OpticsHeroEngine {
     ctx.putImageData(imgData, 0, 0);
   }
 
-  private buildLaserBeams(): void {
-    // Primary incident laser beam from source to double-slit
-    const beamCoords: number[] = [
-      // Incident laser beam (straight ray)
-      3.2, -0.6, 0,
-      1.4, -0.6, 0,
-      // Trace ray from source 1 to center of screen
-      1.4, -0.6 + this.slitDistance / 2, 0,
-      -3.2, -0.6, 0,
-      // Trace ray from source 2 to center of screen
-      1.4, -0.6 - this.slitDistance / 2, 0,
-      -3.2, -0.6, 0,
-    ];
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(beamCoords, 3));
-
-    const mat = new THREE.LineBasicMaterial({
-      color: 0x56d8f5,
-      transparent: true,
-      opacity: 0.55,
-      blending: THREE.AdditiveBlending,
-    });
-
-    this.laserBeamMesh = new THREE.LineSegments(geo, mat);
-    this.benchGroup.add(this.laserBeamMesh);
-  }
-
-  private updateWavefrontMatrices(simTime: number): void {
-    if (!this.wavefrontMesh1 || !this.wavefrontMesh2) return;
-
-    const dummy = new THREE.Object3D();
-    const s1Y = -0.6 + this.slitDistance / 2;
-    const s2Y = -0.6 - this.slitDistance / 2;
-    const sX = 1.4;
-
-    const speed = this.wavelength * (this.omega / (2 * Math.PI));
-    const maxRadius = 4.8;
-
-    for (let i = 0; i < this.waveCount; i++) {
-      // Phase-propagating radius
-      const baseRadius = (i / this.waveCount) * maxRadius;
-      const r = ((baseRadius + simTime * speed) % maxRadius) + 0.12;
-
-      // Amplitude decays with distance (1 / sqrt(r) cylindrical spreading)
-      const scaleY = r;
-      const scaleX = r;
-
-      // Source 1
-      dummy.position.set(sX, s1Y, 0);
-      dummy.scale.set(scaleX, scaleY, 1);
-      dummy.updateMatrix();
-      this.wavefrontMesh1.setMatrixAt(i, dummy.matrix);
-
-      // Source 2
-      dummy.position.set(sX, s2Y, 0);
-      dummy.scale.set(scaleX, scaleY, 1);
-      dummy.updateMatrix();
-      this.wavefrontMesh2.setMatrixAt(i, dummy.matrix);
-    }
-
-    this.wavefrontMesh1.instanceMatrix.needsUpdate = true;
-    this.wavefrontMesh2.instanceMatrix.needsUpdate = true;
-  }
-
   private setupObservers(): void {
-    this.resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
-          this.handleResize(entry.contentRect.width, entry.contentRect.height);
-        }
+    // 1. ResizeObserver
+    this.resizeObserver = new ResizeObserver(() => {
+      if (this.state === "disposed" || !this.renderer) return;
+      const width = this.container.clientWidth;
+      const height = this.container.clientHeight;
+      if (width > 0 && height > 0) {
+        this.updatePixelRatio();
+        this.camera.aspect = width / height;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(width, height);
       }
     });
     this.resizeObserver.observe(this.container);
 
+    // Initial resize call
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    if (w > 0 && h > 0 && this.renderer) {
+      this.renderer.setSize(w, h);
+    }
+
+    // 2. IntersectionObserver (Pause offscreen)
     this.intersectionObserver = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        this.isVisible = entry ? entry.isIntersecting : true;
-        if (!this.isVisible && this.state === "running") {
-          this.pause();
-        } else if (this.isVisible && this.state === "paused" && !this.isReducedMotion) {
-          this.resume();
-        }
+        this.isOffscreen = !entry.isIntersecting;
+        this.updateRunningState();
       },
-      { threshold: 0.05 }
+      { threshold: 0.05 },
     );
     this.intersectionObserver.observe(this.container);
-  }
 
-  private handleResize(width: number, height: number): void {
-    if (!this.renderer) return;
-    this.updatePixelRatio();
-    this.renderer.setSize(width, height, false);
-    this.setupCamera();
-    if (this.state === "static" || this.isReducedMotion) {
-      this.render();
-    }
-  }
+    // 3. Document Visibility (Pause background tab)
+    this.boundVisibilityChange = () => {
+      this.isVisible = document.visibilityState === "visible";
+      this.updateRunningState();
+    };
+    document.addEventListener("visibilitychange", this.boundVisibilityChange);
 
-  private onPointerMove(e: PointerEvent): void {
-    const rect = this.container.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const y = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-    this.targetPointer.set(
-      Math.max(-1, Math.min(1, x)),
-      Math.max(-1, Math.min(1, y))
-    );
-  }
+    // 4. Pointer Interaction with bounded damping
+    this.boundPointerMove = (e: MouseEvent) => {
+      const rect = this.container.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const y = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+      this.targetPointer.set(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)));
+    };
+    this.boundPointerLeave = () => {
+      this.targetPointer.set(0, 0);
+    };
+    this.container.addEventListener("pointermove", this.boundPointerMove);
+    this.container.addEventListener("pointerleave", this.boundPointerLeave);
 
-  private onVisibilityChange(): void {
-    this.isDocumentVisible = document.visibilityState === "visible";
-    if (!this.isDocumentVisible && this.state === "running") {
-      this.pause();
-    } else if (this.isDocumentVisible && this.isVisible && this.state === "paused" && !this.isReducedMotion) {
-      this.resume();
-    }
-  }
-
-  private onContextLost(e: Event): void {
-    e.preventDefault();
-    this.setState("context-lost");
-    if (this.animationFrameId !== null) {
-      cancelAnimationFrame(this.animationFrameId);
-      this.animationFrameId = null;
-    }
-  }
-
-  private onContextRestored(): void {
-    this.buildScene();
-    this.setupCamera();
-    if (this.isReducedMotion) {
-      this.renderStaticFrame();
-    } else {
+    // 5. WebGL Context Loss Recovery
+    this.boundContextLost = (e: Event) => {
+      e.preventDefault();
+      console.warn("[OpticsSimulation] WebGL context lost.");
+      this.state = "context-lost";
+      if (this.animationFrameId !== null) {
+        cancelAnimationFrame(this.animationFrameId);
+        this.animationFrameId = null;
+      }
+    };
+    this.boundContextRestored = () => {
+      console.info("[OpticsSimulation] WebGL context restored; recovering scene.");
+      this.buildScene();
+      this.setupCamera();
+      this.state = "running";
       this.startLoop();
+    };
+    this.canvas.addEventListener("webglcontextlost", this.boundContextLost);
+    this.canvas.addEventListener("webglcontextrestored", this.boundContextRestored);
+  }
+
+  private updateRunningState(): void {
+    if (this.isReducedMotion || this.state === "disposed" || this.state === "context-lost") return;
+
+    if (this.isVisible && !this.isOffscreen) {
+      if (this.state !== "running") {
+        this.state = "running";
+        this.container.setAttribute("data-motion", "running");
+        this.startLoop();
+      }
+    } else {
+      if (this.state === "running") {
+        this.state = "paused";
+        this.container.setAttribute("data-motion", "paused");
+        if (this.animationFrameId !== null) {
+          cancelAnimationFrame(this.animationFrameId);
+          this.animationFrameId = null;
+        }
+      }
     }
   }
 
   private startLoop(): void {
-    if (this.state === "disposed" || !this.renderer) return;
-    this.setState("running");
+    if (this.animationFrameId !== null) return;
+    this.state = "running";
+    this.container.setAttribute("data-motion", "running");
     this.lastTime = performance.now();
 
     const loop = (time: number) => {
@@ -536,18 +665,51 @@ export class OpticsHeroEngine {
     // Smooth pointer damping
     this.currentPointer.lerp(this.targetPointer, Math.min(1, delta * 3.5));
 
-    // Subtle bench yaw & tilt for spatial depth without shifting off-screen
+    // Subtle yaw & pitch rotation for physical depth
     this.benchGroup.rotation.y = this.currentPointer.x * 0.12;
     this.benchGroup.rotation.x = -this.currentPointer.y * 0.08;
 
-    // Update wave propagation
-    this.updateWavefrontMatrices(this.simTime);
+    // Update wavefront propagation
+    this.updateWavefronts(this.simTime);
+  }
 
-    // Periodically refresh interference screen texture
-    if (this.screenTexture && Math.floor(this.simTime * 10) % 2 === 0) {
-      this.updateScreenFringes(this.simTime);
-      this.screenTexture.needsUpdate = true;
+  private updateWavefronts(time: number): void {
+    const waveSpeed = 0.85; // visual propagation speed
+
+    for (let i = 0; i < this.waveCount; i++) {
+      // Phase cycle from 0 to 1
+      const phase = ((time * waveSpeed + i / this.waveCount) % 1.0);
+      const radius = phase * this.maxRadius + 0.1;
+
+      // Attenuation 1/sqrt(r) with smooth entrance/exit envelopes
+      const envelope = Math.sin(phase * Math.PI);
+      const alpha = Math.min(0.7, (envelope * 0.55) / Math.sqrt(radius * 0.8 + 0.2));
+
+      const line1 = this.waveLines1[i];
+      if (line1) {
+        line1.scale.set(radius, 1, radius);
+        (line1.material as THREE.LineBasicMaterial).opacity = alpha;
+      }
+
+      const line2 = this.waveLines2[i];
+      if (line2) {
+        line2.scale.set(radius, 1, radius);
+        (line2.material as THREE.LineBasicMaterial).opacity = alpha;
+      }
     }
+  }
+
+  public renderStaticFrame(): void {
+    this.state = "static";
+    this.container.setAttribute("data-motion", "static");
+    if (this.animationFrameId !== null) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
+
+    // Set settled wave state
+    this.updateWavefronts(1.2);
+    this.render();
   }
 
   private render(): void {
@@ -556,50 +718,12 @@ export class OpticsHeroEngine {
     if (this.container.getAttribute("data-ready") !== "true") {
       this.container.setAttribute("data-ready", "true");
     }
-  }
-
-  public renderStaticFrame(): void {
-    this.setState("static");
-    if (this.animationFrameId !== null) {
-      cancelAnimationFrame(this.animationFrameId);
-      this.animationFrameId = null;
-    }
-    this.simTime = 0;
-    this.targetPointer.set(0, 0);
-    this.currentPointer.set(0, 0);
-    this.updateWavefrontMatrices(0);
-    this.updateScreenFringes(0);
-    if (this.screenTexture) this.screenTexture.needsUpdate = true;
-    this.render();
-  }
-
-  public pause(): void {
-    if (this.state === "running") {
-      this.setState("paused");
-      if (this.animationFrameId !== null) {
-        cancelAnimationFrame(this.animationFrameId);
-        this.animationFrameId = null;
-      }
-    }
-  }
-
-  public resume(): void {
-    if (this.state === "paused" && !this.isReducedMotion && this.isVisible && this.isDocumentVisible) {
-      this.startLoop();
-    }
-  }
-
-  private setState(newState: CourseVisualState): void {
-    this.state = newState;
-    this.container.setAttribute("data-motion", newState);
-  }
-
-  public getState(): CourseVisualState {
-    return this.state;
+    this.container.setAttribute("data-motion", this.state);
   }
 
   public dispose(): void {
-    this.setState("disposed");
+    this.state = "disposed";
+
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
       this.animationFrameId = null;
@@ -615,32 +739,16 @@ export class OpticsHeroEngine {
     }
 
     document.removeEventListener("visibilitychange", this.boundVisibilityChange);
+    this.container.removeEventListener("pointermove", this.boundPointerMove);
+    this.container.removeEventListener("pointerleave", this.boundPointerLeave);
+
     this.canvas.removeEventListener("webglcontextlost", this.boundContextLost);
     this.canvas.removeEventListener("webglcontextrestored", this.boundContextRestored);
 
-    const hostParent = this.container.closest("section") || this.container;
-    hostParent.removeEventListener("pointermove", this.boundPointerMove as EventListener);
-
-    if (this.mediaQueryList) {
-      this.mediaQueryList.removeEventListener("change", this.boundMediaQuery);
+    for (const obj of this.disposables) {
+      obj.dispose();
     }
-
-    // Dispose Three.js objects
-    this.scene.traverse((object) => {
-      if (object instanceof THREE.Mesh || object instanceof THREE.InstancedMesh || object instanceof THREE.LineSegments) {
-        if (object.geometry) object.geometry.dispose();
-        if (Array.isArray(object.material)) {
-          object.material.forEach((m) => m.dispose());
-        } else if (object.material) {
-          object.material.dispose();
-        }
-      }
-    });
-
-    if (this.screenTexture) {
-      this.screenTexture.dispose();
-      this.screenTexture = null;
-    }
+    this.disposables = [];
 
     if (this.renderer) {
       this.renderer.dispose();
@@ -651,16 +759,13 @@ export class OpticsHeroEngine {
       this.canvas.parentNode.removeChild(this.canvas);
     }
   }
-
-  public toInstance(): CourseVisualScene {
-    return {
-      dispose: () => this.dispose(),
-      getState: () => this.getState(),
-    };
-  }
 }
 
+/**
+ * Factory entrypoint for dynamic import
+ */
 export async function initCourseVisual(container: HTMLElement): Promise<CourseVisualScene> {
-  const engine = new OpticsHeroEngine(container);
-  return engine.toInstance();
+  return new OpticsSimulation(container);
 }
+
+export default initCourseVisual;

@@ -13,35 +13,20 @@ import {
 } from "./catalog.js";
 import { collections, getCourseById } from "./collections.js";
 import { CoursePageView, renderInvalidCourseError } from "./coursePage.js";
+import {
+  fetchAllAvailability,
+  getCachedAvailability,
+  checkSingleDownload,
+  setupDownloadErrorListener,
+  renderDownloadButtonHtml,
+  type ResourceRuntimeState,
+} from "./downloadManager.js";
 import { searchGlobal, renderGlobalSearchResultsHtml } from "./globalSearch.js";
 import { reveal, cancelReveals, revealCollection } from "./motion.js";
 
-type ResourceRuntimeState = {
-  available: boolean;
-  status: string;
-  message: string;
-};
-
-const paths: Record<string, string> = {
-  arrow: "M19 12H5m6 6-6-6 6-6",
-  download: "M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4",
-  book: "M12 6c-3-3-7-3-10-2v15c3-1 7-1 10 2m0-15c3-3 7-3 10-2v15c-3-1-7-1-10 2V6",
-  document: "M14 2H5v20h14V7l-5-5Zm0 0v5h5M8 12h8M8 16h8",
-  search: "M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
-  flask: "M9 2h6m-5 0v7L4 19q-1 3 2 3h12q3 0 2-3L14 9V2M7 15h10",
-  atom: "M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M12 21a9 9 0 0 0 9 -9a9 9 0 0 0 -9 -9a9 9 0 0 0 -9 9a9 9 0 0 0 9 9z",
-  menu: "M4 6h16M4 12h16M4 18h16",
-  close: "M18 6L6 18M6 6l12 12",
-};
-
-const icon = (name: string): string =>
-  `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.document}"/></svg>`;
-
 const isLibraryPage =
-  location.pathname.endsWith("library.html") ||
-  location.pathname === "/library";
-
-const number = (n: number): string => n.toLocaleString("fa-IR");
+  window.location.pathname.endsWith("/library.html") ||
+  window.location.pathname.endsWith("/library");
 
 function escapeHtml(str: string): string {
   return str
@@ -49,21 +34,43 @@ function escapeHtml(str: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+    .replace(/'/g, "&#039;");
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${number(bytes)} بایت`;
-  if (bytes < 1024 * 1024) {
-    const kb = (bytes / 1024).toFixed(1).replace(".", "٫");
-    return `${kb} ک.ب`;
-  }
-  const mb = (bytes / (1024 * 1024)).toFixed(1).replace(".", "٫");
-  return `${mb} م.ب`;
+function number(n: number): string {
+  const digits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+  return String(n).replace(/\d/g, (d) => digits[Number(d)] ?? d);
 }
+
+function formatBytes(bytes?: number): string {
+  if (!bytes || bytes <= 0) return "";
+  const units = ["B", "KB", "MB", "GB"];
+  let i = 0;
+  let val = bytes;
+  while (val >= 1024 && i < units.length - 1) {
+    val /= 1024;
+    i++;
+  }
+  return `${number(Math.round(val))} ${units[i]}`;
+}
+
+const icons: Record<string, string> = {
+  arrow: "M5 12h14M12 5l7 7-7 7",
+  search: "M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z",
+  download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
+  book: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z",
+  document: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6",
+  menu: "M3 12h18M3 6h18M3 18h18",
+  close: "M18 6L6 18M6 6l12 12",
+  flask: "M10 2v7.31L4.14 18.2A2 2 0 0 0 5.8 21h12.4a2 2 0 0 0 1.66-2.8L14 9.31V2M8.5 2h7M7 14h10",
+  atom: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z",
+};
+
+const icon = (name: string): string =>
+  `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name] || icons.document}"/></svg>`;
 
 function formatBadge(ext: string): string {
-  const clean = ext.replace(".", "").toUpperCase();
+  const clean = ext.replace(/^\./, "").toUpperCase();
   return `<span class="format-badge format-${clean.toLowerCase()}">${clean}</span>`;
 }
 
@@ -125,7 +132,7 @@ const searchModalHtml = `
     <div class="search-modal">
       <div class="search-modal-header">
         ${icon("search")}
-        <input type="search" id="modal-search-input" placeholder="جست‌وجو در دوره‌ها، اسناد و فایل‌ها..." autocomplete="off">
+        <input type="search" id="modal-search-input" placeholder="جست‌وجو در دوره‌ها، اسناد و فایل‌ها... (Ctrl+K)" autocomplete="off">
         <button type="button" class="search-modal-close" id="modal-search-close" aria-label="بستن جست‌وجو">
           ${icon("close")}
         </button>
@@ -143,7 +150,7 @@ function buildCollectionTiles(): string {
   return collections
     .map((c) => {
       const items = resources.filter(
-        (r) => c.resourceIds.includes(r.id) && r.published
+        (r) => c.resourceIds.includes(r.id) && r.published,
       );
       const manuals = items.filter((r) => r.category === "manual").length;
       const reports = items.filter((r) => r.category === "report").length;
@@ -195,11 +202,11 @@ const homeHtml = `
           <h1>دنیای فیزیک،<br> <span>منظم‌تر از همیشه</span></h1>
           <p>دستورکارها، گزارشکارها، جزوات و کتب مرجع فیزیک،<br class="desktop-break"> در یک مجموعه، کنار هم.</p>
           <div class="hero-actions">
-            <a class="button primary" href="./library.html">
-              مشاهده منابع و فایل‌ها ${icon("arrow")}
+            <a class="button primary" href="#courses">
+              مشاهده دوره‌های آموزشی ${icon("arrow")}
             </a>
-            <a class="button secondary" href="#courses">
-              مجموعه‌های آموزشی <span class="count">${number(collections.length)}</span>
+            <a class="button secondary" href="#global-search-anchor">
+              جست‌وجو در منابع ${icon("search")}
             </a>
           </div>
         </div>
@@ -327,23 +334,9 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
   let checkingResourceId: string | null = null;
 
   const downloadButtonHtml = (r: CuratedResource): string => {
-    if (checkingResourceId === r.id) {
-      return `<button class="button download checking" type="button" data-download-id="${r.id}" disabled aria-busy="true" title="در حال بررسی فایل..." aria-label="در حال آماده‌سازی دانلود ${escapeHtml(r.title)}"><span class="download-spinner">${icon("download")}</span><span>بررسی...</span></button>`;
-    }
+    const isChecking = checkingResourceId === r.id;
     const state = resourceStates.get(r.id);
-    if (state?.available) {
-      return `<button class="button download" type="button" data-download-id="${r.id}" title="دانلود ${escapeHtml(r.title)}" aria-label="دانلود ${escapeHtml(r.title)}">${icon("download")}<span>دانلود</span></button>`;
-    }
-    if (
-      state &&
-      (state.status === "missing" ||
-        state.status === "ambiguous" ||
-        state.status === "invalid_mime")
-    ) {
-      const reason = state.message || "این فایل در حال حاضر در دسترس نیست";
-      return `<button class="button download" type="button" disabled title="${escapeHtml(reason)}" aria-label="دانلود ${escapeHtml(r.title)}؛ ناموجود">${icon("download")}<span>ناموجود</span></button>`;
-    }
-    return `<button class="button download" type="button" disabled title="دانلود به‌زودی" aria-label="دانلود ${escapeHtml(r.title)}؛ به‌زودی">${icon("download")}<span>به‌زودی</span></button>`;
+    return renderDownloadButtonHtml(r, isChecking, state);
   };
 
   const updateDownloadsInDom = () => {
@@ -351,17 +344,23 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
       const resource = resources.find((r) => r.id === row.dataset.id);
       const button = row.querySelector<HTMLButtonElement>(".download");
       if (!resource || !button) return;
+      const isChecking = checkingResourceId === resource.id;
+      const state = resourceStates.get(resource.id);
       const template = document.createElement("template");
-      template.innerHTML = downloadButtonHtml(resource);
+      template.innerHTML = renderDownloadButtonHtml(resource, isChecking, state);
       const next = template.content.firstElementChild as HTMLButtonElement;
       if (button.outerHTML === next.outerHTML) return;
       for (const attr of Array.from(button.attributes))
         button.removeAttribute(attr.name);
       for (const attr of Array.from(next.attributes))
         button.setAttribute(attr.name, attr.value);
-      button.innerHTML = next.innerHTML;
+      btnContentUpdate(button, next);
     });
   };
+
+  function btnContentUpdate(btn: HTMLButtonElement, next: HTMLButtonElement): void {
+    btn.innerHTML = next.innerHTML;
+  }
 
   const showFeedback = (message: string, tone: "info" | "error") => {
     feedbackEl.textContent = message;
@@ -371,16 +370,8 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
     feedbackEl.hidden = false;
   };
 
-  window.addEventListener("message", (event) => {
-    if (event.origin !== window.location.origin) return;
-    const payload = event.data as {
-      type?: string;
-      id?: string;
-      message?: string;
-    } | null;
-    if (payload?.type === "physics-library:download-error") {
-      showFeedback(payload.message || "خطا در دریافت فایل از مخزن.", "error");
-    }
+  setupDownloadErrorListener((msg) => {
+    showFeedback(msg, "error");
   });
 
   function getOrCreateHiddenDownloadFrame(): HTMLIFrameElement {
@@ -414,25 +405,11 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
     updateDownloadsInDom();
 
     try {
-      const response = await fetch(
-        `/api/download/${encodeURIComponent(id)}/check`,
-        {
-          method: "GET",
-          headers: { Accept: "application/json" },
-        },
-      );
-      const data = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        available?: boolean;
-        status?: string;
-        downloadPath?: string;
-        message?: string;
-      } | null;
-
-      if (!response.ok || !data?.ok || !data.available) {
-        const status = data?.status ?? "upstream_error";
+      const check = await checkSingleDownload(id);
+      if (!check.ok || !check.available) {
+        const status = check.status || "upstream_error";
         const errMsg =
-          data?.message ??
+          check.message ??
           "امکان دانلود این فایل در حال حاضر فراهم نیست. لطفاً دوباره تلاش کنید.";
         if (
           status === "missing" ||
@@ -449,14 +426,11 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
         return;
       }
 
-      const downloadPath =
-        data.downloadPath || `/api/download/${encodeURIComponent(id)}`;
-      const separator = downloadPath.includes("?") ? "&" : "?";
       const frame = getOrCreateHiddenDownloadFrame();
-      frame.src = `${downloadPath}${separator}iframe=1&ts=${Date.now()}`;
+      frame.src = `/api/download/${encodeURIComponent(id)}`;
 
       showFeedback(
-        data.message || `دانلود «${resource.title}» آغاز شد.`,
+        check.message || `دانلود «${resource.title}» آغاز شد.`,
         "info",
       );
     } catch {
@@ -479,18 +453,19 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
 
   catalogEl.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
-    const button = target?.closest<HTMLButtonElement>(
+    const downloadButton = target?.closest<HTMLButtonElement>(
       "button.download[data-download-id]",
     );
-    if (!button || button.disabled) return;
-    const id = button.dataset.downloadId;
-    if (id) {
-      void handleDownloadClick(id);
+    if (!downloadButton || downloadButton.disabled) return;
+    const resourceId = downloadButton.dataset.downloadId;
+    if (resourceId) {
+      void handleDownloadClick(resourceId);
     }
   });
 
   const renderCategoryFilters = () => {
     const relevantResources = resources.filter((r) => r.published);
+
     let html = `<button data-category="all" aria-pressed="${String(selectedCategory === "all")}">همه <span>${number(relevantResources.length)}</span></button>`;
 
     const order: ResourceCategory[] = [
@@ -593,29 +568,13 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
 
   const loadAvailability = async () => {
     try {
-      const response = await fetch("/api/resources", {
-        method: "GET",
-        headers: { Accept: "application/json" },
-      });
-      if (!response.ok) return;
-      const data = (await response.json()) as {
-        ok?: boolean;
-        resources?: Array<{
-          id: string;
-          available: boolean;
-          status: string;
-          message: string;
-        }>;
-      };
-      if (!data?.ok || !Array.isArray(data.resources)) return;
-      for (const item of data.resources) {
-        if (typeof item.id === "string") {
-          resourceStates.set(item.id, {
-            available: Boolean(item.available),
-            status: item.status || "unconfigured",
-            message: item.message || "",
-          });
-        }
+      const availMap = await fetchAllAvailability();
+      for (const [id, avail] of Object.entries(availMap)) {
+        resourceStates.set(id, {
+          available: avail.available,
+          status: avail.available ? "ready" : "unconfigured",
+          message: avail.error || "",
+        });
       }
       updateDownloadsInDom();
     } catch {
@@ -722,16 +681,47 @@ function initSearchModal(): void {
     if (e.target === modal) closeModal();
   });
 
+  // Modal focus trapping
+  modal.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") {
+      const focusables = modal.querySelectorAll<HTMLElement>(
+        'input, button, [href], [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  });
+
+  // Global keyboard shortcuts (Ctrl+K, Cmd+K, /)
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !modal.hidden) closeModal();
-    if (
+    if (e.key === "Escape" && !modal.hidden) {
+      closeModal();
+      return;
+    }
+
+    const isCtrlK = (e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K");
+    const isSlash =
       e.key === "/" &&
       modal.hidden &&
       !(document.activeElement instanceof HTMLInputElement) &&
-      !(document.activeElement instanceof HTMLTextAreaElement)
-    ) {
+      !(document.activeElement instanceof HTMLTextAreaElement) &&
+      !(document.activeElement as HTMLElement)?.isContentEditable;
+
+    if (isCtrlK || isSlash) {
       e.preventDefault();
-      openSearchModal();
+      if (modal.hidden) {
+        openSearchModal();
+      } else {
+        closeModal();
+      }
     }
   });
 
@@ -770,13 +760,11 @@ function initHomeSearch(): void {
       clearBtn.hidden = false;
       const results = searchGlobal(q);
       resultsContainer.innerHTML = renderGlobalSearchResultsHtml(results, q);
-      collectionGrid.style.opacity = "0.35";
-      collectionGrid.style.pointerEvents = "none";
+      collectionGrid.hidden = true;
     } else {
       clearBtn.hidden = true;
       resultsContainer.innerHTML = "";
-      collectionGrid.style.opacity = "1";
-      collectionGrid.style.pointerEvents = "auto";
+      collectionGrid.hidden = false;
     }
   };
 

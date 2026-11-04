@@ -1,5 +1,70 @@
 import { test, expect } from "@playwright/test";
 
+test("optics mathematical model verifies sinc, diffraction envelope, interference and symmetry", async ({ page }) => {
+  await page.goto("/library.html?course=lab-optics");
+
+  const results = await page.evaluate(async () => {
+    const {
+      sinc,
+      calculateDiffractionFactor,
+      calculateInterferenceFactor,
+      calculateCombinedIntensity,
+    } = await import("/src/courseVisuals/optics.ts");
+
+    const wavelength = 0.42;
+    const slitDistance = 0.72;
+    const slitWidth = 0.22;
+
+    // 1. sinc function properties
+    const sinc0 = sinc(0);
+    const sincSmall = sinc(1e-8);
+    const sincPi = sinc(Math.PI);
+    const sincSym = sinc(0.5) - sinc(-0.5);
+
+    // 2. Central maximum at theta = 0
+    const centralInt = calculateCombinedIntensity(0, slitDistance, slitWidth, wavelength);
+
+    // 3. Symmetry around theta = 0
+    const theta1 = 0.08;
+    const intPos = calculateCombinedIntensity(theta1, slitDistance, slitWidth, wavelength);
+    const intNeg = calculateCombinedIntensity(-theta1, slitDistance, slitWidth, wavelength);
+
+    // 4. First destructive interference minimum where delta = pi/2
+    // delta = pi * d * sin(theta) / lambda = pi/2 => sin(theta) = lambda / (2*d)
+    const thetaMinInterf = Math.asin(wavelength / (2 * slitDistance));
+    const interfAtMin = calculateInterferenceFactor(thetaMinInterf, slitDistance, wavelength);
+    const totalAtMin = calculateCombinedIntensity(thetaMinInterf, slitDistance, slitWidth, wavelength);
+
+    return {
+      sinc0,
+      sincSmall,
+      sincPi,
+      sincSym,
+      centralInt,
+      intPos,
+      intNeg,
+      interfAtMin,
+      totalAtMin,
+    };
+  });
+
+  // sinc(0) limit equals 1
+  expect(results.sinc0).toBe(1.0);
+  expect(Math.abs(results.sincSmall - 1.0)).toBeLessThan(1e-6);
+  expect(Math.abs(results.sincPi)).toBeLessThan(1e-6);
+  expect(Math.abs(results.sincSym)).toBeLessThan(1e-12);
+
+  // Peak intensity at theta=0 is 4.0 * I0 (with I0 = 1)
+  expect(results.centralInt).toBeCloseTo(4.0, 4);
+
+  // Perfect symmetry I(theta) = I(-theta)
+  expect(results.intPos).toBeCloseTo(results.intNeg, 8);
+
+  // Destructive interference minimum is ~0
+  expect(results.interfAtMin).toBeCloseTo(0, 4);
+  expect(results.totalAtMin).toBeCloseTo(0, 4);
+});
+
 test("optics 3d scene mounts canvas, applies accessibility attributes, and runs simulation", async ({ page }) => {
   await page.goto("/library.html?course=lab-optics");
   await page.waitForSelector('.course-hero-stage[data-ready="true"]');
@@ -11,27 +76,12 @@ test("optics 3d scene mounts canvas, applies accessibility attributes, and runs 
   await expect(page.locator(".course-hero-stage")).toHaveAttribute("data-motion", "running");
 });
 
-test("optics wave interference model has valid phase and far-field intensity", async ({ page }) => {
+test("core resource catalog renders immediately without waiting for WebGL initialization", async ({ page }) => {
+  // Even before 3D stage data-ready is achieved, the 17 resources must be present
   await page.goto("/library.html?course=lab-optics");
-  await page.waitForSelector('.course-hero-stage[data-ready="true"]');
-
-  // Verify that optics wavefront instances exist and are updating
-  const instanceCount = await page.evaluate(async () => {
-    const { OpticsHeroEngine } = await import("/src/courseVisuals/optics.ts");
-    // Verify math parameters
-    const lambda = 0.55;
-    const d = 1.6;
-    const theta = 0.05;
-    const delta = (Math.PI * d * Math.sin(theta)) / lambda;
-    const interference = Math.pow(Math.cos(delta), 2);
-    return {
-      interferenceFinite: Number.isFinite(interference),
-      interferenceBounded: interference >= 0 && interference <= 1,
-    };
-  });
-
-  expect(instanceCount.interferenceFinite).toBe(true);
-  expect(instanceCount.interferenceBounded).toBe(true);
+  const resourceCount = await page.locator(".resource").count();
+  expect(resourceCount).toBe(17);
+  await expect(page.locator("#course-local-search")).toBeVisible();
 });
 
 test("optics scene respects prefers-reduced-motion: renders static state and stops loop", async ({ page }) => {
@@ -62,7 +112,7 @@ test("optics scene gracefully degrades to static SVG fallback when WebGL fails",
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("آزمایشگاه اپتیک");
 });
 
-test("unrelated course page (e.g. modern-physics) never requests optics 3d visual", async ({ page }) => {
+test("unrelated course page (modern-physics) never requests optics 3d visual or mounts optics art", async ({ page }) => {
   const requests = [];
   page.on("request", (req) => requests.push(req.url()));
 
@@ -72,7 +122,43 @@ test("unrelated course page (e.g. modern-physics) never requests optics 3d visua
   // Expect no request to optics.ts
   const requestedOptics = requests.some((url) => /\/src\/courseVisuals\/optics\./.test(new URL(url).pathname));
   expect(requestedOptics).toBe(false);
-  // Stage is static
-  await expect(page.locator(".course-hero-stage")).toHaveAttribute("data-motion", "static");
+
+  // Non-optics course uses clean text-only hero: no stage, no canvas, no fallback diagram
+  await expect(page.locator(".course-hero-stage")).toHaveCount(0);
   await expect(page.locator(".optics-hero-canvas")).toHaveCount(0);
+  await expect(page.locator(".course-static-fallback")).toHaveCount(0);
+  await expect(page.locator(".course-hero-text")).toBeVisible();
+});
+
+test("mobile hero at 390x844 integrates composition without detached 300px stage box", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/library.html?course=lab-optics");
+  await page.waitForSelector('.course-hero-stage[data-ready="true"]');
+
+  // Hero is an integrated composition with bounded height
+  const heroBox = await page.locator(".course-hero").boundingBox();
+  expect(heroBox).not.toBeNull();
+  expect(heroBox.height).toBeLessThanOrEqual(440);
+
+  // Catalog section begins immediately on the first screen fold
+  const catalogBox = await page.locator("#catalog-section").boundingBox();
+  expect(catalogBox).not.toBeNull();
+  expect(catalogBox.y).toBeLessThanOrEqual(600);
+
+  // First resource is reachable quickly without a 1300px dead void
+  const firstResBox = await page.locator(".resource").first().boundingBox();
+  expect(firstResBox).not.toBeNull();
+  expect(firstResBox.y).toBeLessThanOrEqual(980);
+
+  // No horizontal scrollbar
+  const hasNoOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(hasNoOverflow).toBe(true);
+
+  // CTA button is visible and tappable
+  const cta = page.locator(".course-hero a.primary");
+  await expect(cta).toBeVisible();
+  const ctaBox = await cta.boundingBox();
+  expect(ctaBox.height).toBeGreaterThanOrEqual(44);
 });
