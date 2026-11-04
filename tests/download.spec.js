@@ -235,6 +235,148 @@ test("browser download flow: verified buttons trigger native download via hidden
   }
 });
 
+test("browser download flow on Optics course page: verifies availability, enables verified files, triggers native download via hidden iframe on /library.html?course=lab-optics, handles upstream error and keeps URL stable", async ({
+  browser,
+}) => {
+  let failHeadCheck = false;
+
+  const mockWebDav = http.createServer((req, res) => {
+    if (req.method === "PROPFIND") {
+      res.writeHead(207, { "Content-Type": "application/xml; charset=utf-8" });
+      res.end(buildMockMultiStatusXml(SAMPLE_TOKEN));
+      return;
+    }
+
+    if (req.method === "HEAD" || req.method === "GET") {
+      if (failHeadCheck) {
+        res.writeHead(503, { "Content-Type": "text/html; charset=utf-8" });
+        res.end("<html><body>IUTBox Error Page</body></html>");
+        return;
+      }
+
+      const headers = {
+        "Content-Type": "application/pdf",
+        "Content-Length": String(MOCK_BYTES.length),
+        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(sampleFraunhoferPdf.filename)}; filename="${encodeURIComponent(sampleFraunhoferPdf.filename)}"`,
+        "X-Frame-Options": "SAMEORIGIN",
+        "Content-Security-Policy": "default-src 'none';",
+      };
+      res.writeHead(200, headers);
+      if (req.method === "HEAD") {
+        res.end();
+      } else {
+        res.end(MOCK_BYTES);
+      }
+      return;
+    }
+
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => mockWebDav.listen(0, "127.0.0.1", resolve));
+  const davPort = mockWebDav.address().port;
+
+  const config = loadConfig({
+    env: {
+      NODE_ENV: "production",
+      HOST: "127.0.0.1",
+      PORT: "0",
+      IUTBOX_SHARE_URL: `http://127.0.0.1:${davPort}/index.php/s/${SAMPLE_TOKEN}`,
+      IUTBOX_CACHE_TTL_SECONDS: "600",
+    },
+    ignoreDotEnv: true,
+    allowInsecureTestHttp: true,
+  });
+
+  const { server, resolver } = createAppServer({ config });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const appOrigin = `http://127.0.0.1:${server.address().port}`;
+
+  const context = await browser.newContext({ acceptDownloads: true });
+  const page = await context.newPage();
+
+  await page.route(
+    `http://127.0.0.1:${davPort}/public.php/dav/files/${SAMPLE_TOKEN}/**`,
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Length": String(MOCK_BYTES.length),
+          "Content-Disposition": `attachment; filename="${encodeURIComponent(sampleFraunhoferPdf.filename)}"`,
+          "X-Frame-Options": "SAMEORIGIN",
+          "Content-Security-Policy": "default-src 'none';",
+        },
+        body: MOCK_BYTES,
+      });
+    },
+  );
+
+  try {
+    await page.goto(`${appOrigin}/library.html?course=lab-optics`);
+
+    // In Optics Laboratory (17 total files), 3 are in mock XML (Fraunhofer PDF, Optics Manual PDF, and Optics XLSX)
+    // 3 become enabled; 14 remain disabled ("ناموجود")
+    await expect(page.locator("button.download:not(:disabled)")).toHaveCount(3);
+    await expect(page.locator("button.download:disabled")).toHaveCount(14);
+
+    // Verify Fraunhofer download button text is "دانلود"
+    const fraunhoferBtn = page.locator(`[data-id="${sampleFraunhoferPdf.id}"] button.download`);
+    await expect(fraunhoferBtn).toHaveText("دانلود");
+
+    // Click enabled button: triggers native browser download
+    const downloadPromise1 = page.waitForEvent("download");
+    await fraunhoferBtn.click();
+    const download1 = await downloadPromise1;
+
+    expect(download1.suggestedFilename()).toBe(sampleFraunhoferPdf.filename);
+    const savedPath = await download1.path();
+    const downloadedBytes = await fs.readFile(savedPath);
+    expect(downloadedBytes.equals(MOCK_BYTES)).toBe(true);
+
+    // URL remains unchanged on /library.html?course=lab-optics
+    expect(page.url()).toBe(`${appOrigin}/library.html?course=lab-optics`);
+    expect(context.pages()).toHaveLength(1);
+    await expect(page.locator("#download-frame")).toHaveCount(1);
+    await expect(page.locator("#download-frame")).toBeHidden();
+    await expect(page.locator("#course-download-feedback")).toContainText(
+      `دانلود «${sampleFraunhoferPdf.title}» آغاز شد.`,
+    );
+
+    // Repeated download reuses the hidden iframe
+    const downloadPromise2 = page.waitForEvent("download");
+    await fraunhoferBtn.click();
+    const download2 = await downloadPromise2;
+    expect(download2.suggestedFilename()).toBe(sampleFraunhoferPdf.filename);
+    expect(page.url()).toBe(`${appOrigin}/library.html?course=lab-optics`);
+    expect(context.pages()).toHaveLength(1);
+    await expect(page.locator("#download-frame")).toHaveCount(1);
+
+    // Upstream failure (503): displays Persian error feedback, keeps URL stable, retains button for retry
+    failHeadCheck = true;
+    resolver.clearCache();
+    const manualBtn = page.locator(`[data-id="${sampleOpticsManual.id}"] button.download`);
+    await manualBtn.click();
+
+    await expect(page.locator("#course-download-feedback")).toBeVisible();
+    await expect(page.locator("#course-download-feedback")).toHaveAttribute(
+      "data-tone",
+      "error",
+    );
+    expect(page.url()).toBe(`${appOrigin}/library.html?course=lab-optics`);
+    expect(context.pages()).toHaveLength(1);
+
+    // Search and filter inside optics course still work properly after error
+    await page.locator("#course-local-search").fill("فرانهوفر");
+    await expect(page.locator(".resource")).toHaveCount(1);
+  } finally {
+    await context.close();
+    await new Promise((resolve) => server.close(resolve));
+    await new Promise((resolve) => mockWebDav.close(resolve));
+  }
+});
+
 test("[LIVE IUTBox] smoke test: verifies real share metadata and performs hidden-iframe browser download of verified resource when live share URL is provided", async ({
   browser,
 }) => {

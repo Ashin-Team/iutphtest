@@ -12,6 +12,7 @@
 import {
   resources,
   CATEGORY_LABELS,
+  normalize,
   type CuratedResource,
   type ResourceCategory,
 } from "./catalog.js";
@@ -41,16 +42,6 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#039;");
 }
 
-function normalize(s: string): string {
-  return s
-    .replace(/[\u064B-\u065F\u0670]/g, "")
-    .replace(/\u064A/g, "\u06CC")
-    .replace(/\u0643/g, "\u06A9")
-    .replace(/\u200C/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-}
 
 function number(n: number): string {
   const digits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
@@ -541,8 +532,8 @@ export class CoursePageView {
     const state: ResourceRuntimeState | undefined = avail
       ? {
           available: avail.available,
-          status: avail.available ? "ready" : "unavailable",
-          message: avail.error || "",
+          status: avail.status,
+          message: avail.message || "",
         }
       : undefined;
     return renderDownloadButtonHtml(r, isChecking, state);
@@ -561,8 +552,8 @@ export class CoursePageView {
       const state: ResourceRuntimeState | undefined = avail
         ? {
             available: avail.available,
-            status: avail.available ? "ready" : "unavailable",
-            message: avail.error || "",
+            status: avail.status,
+            message: avail.message || "",
           }
         : undefined;
 
@@ -580,29 +571,56 @@ export class CoursePageView {
   }
 
   private async loadAvailability(): Promise<void> {
-    await fetchAllAvailability();
-    if (!this.disposed) {
-      this.updateDownloadsInDom();
+    try {
+      await fetchAllAvailability();
+    } catch {
+      // Safe fallback: allow subsequent retry without breaking page
+    } finally {
+      if (!this.disposed) {
+        this.updateDownloadsInDom();
+      }
     }
   }
 
   private async handleDownload(id: string): Promise<void> {
     const r = resources.find((item) => item.id === id);
     if (!r || !r.published) return;
+    if (this.checkingResourceId === id) return;
 
     this.checkingResourceId = id;
     this.showFeedback(`در حال بررسی و آماده‌سازی دانلود «${r.title}»...`, "info");
     this.updateDownloadsInDom();
 
-    const check = await checkSingleDownload(id);
-    this.checkingResourceId = null;
-    this.updateDownloadsInDom();
+    try {
+      const check = await checkSingleDownload(id);
+      if (this.disposed) return;
 
-    if (check.available) {
-      this.showFeedback(`دانلود «${r.title}» آغاز شد.`, "info");
-      triggerHiddenDownload(id);
-    } else {
-      this.showFeedback(check.message || "امکان دانلود این فایل در حال حاضر فراهم نیست.", "error");
+      if (check.ok && check.available) {
+        this.showFeedback(check.message || `دانلود «${r.title}» آغاز شد.`, "info");
+        triggerHiddenDownload(id);
+      } else {
+        this.showFeedback(
+          check.message || "امکان دانلود این فایل در حال حاضر فراهم نیست. لطفاً دوباره تلاش کنید.",
+          "error",
+        );
+      }
+    } catch {
+      if (!this.disposed) {
+        this.showFeedback(
+          "خطا در برقراری ارتباط با سرور کتابخانه. لطفاً دوباره تلاش کنید.",
+          "error",
+        );
+      }
+    } finally {
+      if (!this.disposed) {
+        this.checkingResourceId = null;
+        this.updateDownloadsInDom();
+        // Restore focus if button is still enabled
+        const btn = this.container.querySelector<HTMLButtonElement>(
+          `button.download[data-id="${id}"]:not(:disabled)`,
+        );
+        btn?.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -618,13 +636,16 @@ export class CoursePageView {
 
   private handleInitialAnchor(): void {
     const hash = window.location.hash;
-    if (!hash || !hash.startsWith("#resource-")) return;
+    if (!hash || !/^#resource-[A-Za-z0-9_-]+$/.test(hash)) return;
     const targetId = hash.slice(1);
 
     setTimeout(() => {
       const el = document.getElementById(targetId);
       if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        const prefersReduced =
+          typeof window !== "undefined" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        el.scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth", block: "center" });
         el.classList.add("resource-anchor-highlight");
         setTimeout(() => el.classList.remove("resource-anchor-highlight"), 3000);
       }

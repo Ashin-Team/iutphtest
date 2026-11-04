@@ -6,13 +6,25 @@
  * detail pages and the compatibility catalog.
  */
 
-import type { CuratedResource } from "./catalog.js";
+export type ResourceAvailabilityStatus =
+  | "ready"
+  | "missing"
+  | "ambiguous"
+  | "invalid_mime"
+  | "unconfigured"
+  | "upstream_error"
+  | "unknown_id"
+  | "network_error"
+  | "http_error";
 
 export type DownloadAvailability = {
   available: boolean;
-  latencyMs?: number;
-  lastChecked?: string;
-  error?: string;
+  status: ResourceAvailabilityStatus | string;
+  message: string;
+  sizeBytes?: number | null;
+  mimeType?: string | null;
+  downloadPath?: string | null;
+  verifiedAt: number;
 };
 
 export type ResourceRuntimeState = {
@@ -23,20 +35,54 @@ export type ResourceRuntimeState = {
 
 export type ApiResourceItem = {
   id: string;
+  courseId?: string;
+  category?: string;
   available?: boolean;
-  availabilityLatencyMs?: number;
-  lastChecked?: string;
+  status?: ResourceAvailabilityStatus | string;
+  sizeBytes?: number | null;
+  mimeType?: string | null;
+  message?: string;
+};
+
+export type ApiResourcesResponse = {
+  ok?: boolean;
+  configured?: boolean;
+  upstreamAvailable?: boolean;
+  message?: string | null;
+  resources?: ApiResourceItem[];
+};
+
+export type CheckDownloadResponse = {
+  ok: boolean;
+  available: boolean;
+  status: string;
+  message: string;
+  downloadPath?: string | null;
+  sizeBytes?: number | null;
+  mimeType?: string | null;
 };
 
 // Global cache for availability to prevent redundant network queries
 const availabilityCache = new Map<string, DownloadAvailability>();
 let availabilityPromise: Promise<Record<string, DownloadAvailability>> | null = null;
+const inFlightChecks = new Map<string, Promise<CheckDownloadResponse>>();
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 /**
- * Fetch availability for all published resources once
+ * Fetch availability for all published resources once, with safe retry semantics.
  */
-export async function fetchAllAvailability(): Promise<Record<string, DownloadAvailability>> {
-  if (availabilityPromise) return availabilityPromise;
+export async function fetchAllAvailability(
+  forceRefresh = false,
+): Promise<Record<string, DownloadAvailability>> {
+  if (availabilityPromise && !forceRefresh) return availabilityPromise;
 
   availabilityPromise = (async () => {
     try {
@@ -44,24 +90,66 @@ export async function fetchAllAvailability(): Promise<Record<string, DownloadAva
         method: "GET",
         headers: { Accept: "application/json" },
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { ok?: boolean; resources: ApiResourceItem[] };
-      const map: Record<string, DownloadAvailability> = {};
-      if (Array.isArray(data.resources)) {
-        for (const item of data.resources) {
-          const avail: DownloadAvailability = {
-            available: item.available ?? false,
-            latencyMs: item.availabilityLatencyMs,
-            lastChecked: item.lastChecked,
-          };
-          map[item.id] = avail;
-          availabilityCache.set(item.id, avail);
+
+      if (!res.ok) {
+        let errMessage = `HTTP ${res.status}`;
+        try {
+          const errData = await res.json();
+          if (errData && typeof errData.message === "string") {
+            errMessage = errData.message;
+          }
+        } catch {
+          // ignore json parse failure
         }
+        throw new Error(errMessage);
+      }
+
+      const data = (await res.json()) as ApiResourcesResponse;
+      if (!data || !Array.isArray(data.resources)) {
+        throw new Error("پاسخ سرور در قالب کاتالوگ معتبر نیست.");
+      }
+
+      const map: Record<string, DownloadAvailability> = {};
+      const now = Date.now();
+
+      for (const item of data.resources) {
+        if (!item || !item.id) continue;
+        const existing = availabilityCache.get(item.id);
+        // If an explicit per-file check was performed recently (within 15s),
+        // preserve the newer authoritative status
+        if (existing && existing.verifiedAt && now - existing.verifiedAt < 15_000) {
+          map[item.id] = existing;
+          continue;
+        }
+
+        const isAvail = Boolean(item.available);
+        const status =
+          item.status || (isAvail ? "ready" : (data.configured === false ? "unconfigured" : "missing"));
+        const message =
+          item.message ||
+          (isAvail
+            ? "فایل آماده دانلود است."
+            : status === "missing"
+              ? "این فایل در مخزن یافت نشد."
+              : "این فایل در حال حاضر در دسترس نیست.");
+
+        const avail: DownloadAvailability = {
+          available: isAvail,
+          status,
+          message,
+          sizeBytes: item.sizeBytes ?? null,
+          mimeType: item.mimeType ?? null,
+          verifiedAt: now,
+        };
+        map[item.id] = avail;
+        availabilityCache.set(item.id, avail);
       }
       return map;
     } catch (err) {
+      // Clear availabilityPromise on failure so future attempts can retry!
+      availabilityPromise = null;
       console.warn("[downloadManager] Failed to fetch /api/resources availability:", err);
-      return {};
+      throw err;
     }
   })();
 
@@ -72,49 +160,142 @@ export function getCachedAvailability(resourceId: string): DownloadAvailability 
   return availabilityCache.get(resourceId);
 }
 
+export function setCachedAvailability(
+  resourceId: string,
+  avail: DownloadAvailability,
+): void {
+  availabilityCache.set(resourceId, avail);
+}
+
+export function clearAvailabilityCache(): void {
+  availabilityCache.clear();
+  availabilityPromise = null;
+}
+
 /**
  * Check single resource availability via /api/download/:id/check
+ * Accurately parses non-2xx responses and preserves authoritative Persian messages.
  */
-export async function checkSingleDownload(resourceId: string): Promise<{
-  ok: boolean;
-  available: boolean;
-  status?: string;
-  message?: string;
-}> {
-  try {
-    const res = await fetch(`/api/download/${encodeURIComponent(resourceId)}/check`, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-    });
-    if (!res.ok) {
-      return { ok: false, available: false, status: "http_error", message: `HTTP ${res.status}` };
+export async function checkSingleDownload(resourceId: string): Promise<CheckDownloadResponse> {
+  // Prevent duplicate concurrent in-flight check requests for the same resource
+  const existingInFlight = inFlightChecks.get(resourceId);
+  if (existingInFlight) return existingInFlight;
+
+  const checkPromise = (async (): Promise<CheckDownloadResponse> => {
+    try {
+      const res = await fetch(`/api/download/${encodeURIComponent(resourceId)}/check`, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+      });
+
+      let data: Record<string, unknown> | null = null;
+      try {
+        data = (await res.json()) as Record<string, unknown>;
+      } catch {
+        data = null;
+      }
+
+      const now = Date.now();
+
+      if (!res.ok) {
+        // Non-2xx response: 404 missing, 409 ambiguous, 422 invalid_mime, 503 upstream_error
+        const serverStatus =
+          data && typeof data.status === "string"
+            ? data.status
+            : res.status === 404
+              ? "missing"
+              : res.status === 503
+                ? "upstream_error"
+                : "http_error";
+
+        const serverMessage =
+          data && typeof data.message === "string" && data.message.trim()
+            ? data.message
+            : res.status === 503
+              ? "ارتباط با سرور مخزن فایل برقرار نشد. لطفاً چند لحظه دیگر دوباره تلاش کنید."
+              : res.status === 404
+                ? "منبع درخواستی در فهرست کتابخانه وجود ندارد."
+                : `خطای سرور (${res.status})`;
+
+        // Update cache for permanent failure statuses only
+        if (
+          serverStatus === "missing" ||
+          serverStatus === "ambiguous" ||
+          serverStatus === "invalid_mime"
+        ) {
+          availabilityCache.set(resourceId, {
+            available: false,
+            status: serverStatus,
+            message: serverMessage,
+            verifiedAt: now,
+          });
+        }
+
+        return {
+          ok: false,
+          available: false,
+          status: serverStatus,
+          message: serverMessage,
+          downloadPath: null,
+        };
+      }
+
+      // 2xx response: both ok and available must be true
+      const isOk = Boolean(data?.ok);
+      const isAvail = Boolean(data?.available);
+      const isSuccess = isOk && isAvail;
+      const status =
+        typeof data?.status === "string" ? data.status : isSuccess ? "ready" : "unconfigured";
+      const message =
+        typeof data?.message === "string" && data.message.trim()
+          ? data.message
+          : isSuccess
+            ? "فایل برای دانلود آماده است."
+            : "این فایل در دسترس نیست.";
+      const downloadPath =
+        typeof data?.downloadPath === "string"
+          ? data.downloadPath
+          : `/api/download/${encodeURIComponent(resourceId)}`;
+
+      availabilityCache.set(resourceId, {
+        available: isSuccess,
+        status,
+        message,
+        downloadPath,
+        sizeBytes: typeof data?.sizeBytes === "number" ? data.sizeBytes : null,
+        mimeType: typeof data?.mimeType === "string" ? data.mimeType : null,
+        verifiedAt: now,
+      });
+
+      return {
+        ok: isSuccess,
+        available: isSuccess,
+        status,
+        message,
+        downloadPath,
+        sizeBytes: typeof data?.sizeBytes === "number" ? data.sizeBytes : null,
+        mimeType: typeof data?.mimeType === "string" ? data.mimeType : null,
+      };
+    } catch {
+      return {
+        ok: false,
+        available: false,
+        status: "network_error",
+        message: "خطا در برقراری ارتباط با سرور کتابخانه. لطفاً اتصال شبکه خود را بررسی کرده و دوباره تلاش کنید.",
+        downloadPath: null,
+      };
+    } finally {
+      inFlightChecks.delete(resourceId);
     }
-    const data = (await res.json().catch(() => null)) as {
-      ok?: boolean;
-      available?: boolean;
-      status?: string;
-      message?: string;
-    } | null;
+  })();
 
-    const avail: DownloadAvailability = {
-      available: data?.available === true,
-      error: data?.message,
-    };
-    availabilityCache.set(resourceId, avail);
-
-    return {
-      ok: Boolean(data?.ok),
-      available: Boolean(data?.available),
-      status: data?.status,
-      message: data?.message,
-    };
-  } catch (err) {
-    return { ok: false, available: false, message: (err as Error).message };
-  }
+  inFlightChecks.set(resourceId, checkPromise);
+  return checkPromise;
 }
 
 /**
  * Trigger browser download via hidden iframe
+ * Restores explicit iframe=1 marker and cache-busting timestamp
  */
 export function triggerHiddenDownload(resourceId: string): void {
   let frame = document.querySelector<HTMLIFrameElement>("#download-frame");
@@ -128,7 +309,7 @@ export function triggerHiddenDownload(resourceId: string): void {
     frame.tabIndex = -1;
     document.body.appendChild(frame);
   }
-  frame.src = `/api/download/${encodeURIComponent(resourceId)}`;
+  frame.src = `/api/download/${encodeURIComponent(resourceId)}?iframe=1&ts=${Date.now()}`;
 }
 
 /**
@@ -139,8 +320,16 @@ export function setupDownloadErrorListener(
 ): () => void {
   const handler = (event: MessageEvent) => {
     if (event.origin !== window.location.origin) return;
-    if (event.data?.type === "physics-library:download-error") {
-      onError(event.data.message || "خطا در دریافت فایل از سامانه ابری دانشکده.", event.data.resourceId);
+    if (
+      event.data &&
+      typeof event.data === "object" &&
+      event.data.type === "physics-library:download-error"
+    ) {
+      const msg =
+        typeof event.data.message === "string" && event.data.message.trim()
+          ? event.data.message
+          : "خطا در دریافت فایل از سامانه ابری دانشکده.";
+      onError(msg, typeof event.data.resourceId === "string" ? event.data.resourceId : undefined);
     }
   };
 
@@ -149,30 +338,43 @@ export function setupDownloadErrorListener(
 }
 
 /**
- * Generate standardized HTML for download action button
+ * Generate standardized, secure HTML for download action button.
+ * Strict HTML escaping for title, id, and reasons.
+ * Restores quiet .button.download styling (no generic .primary override).
  */
 export function renderDownloadButtonHtml(
   resource: { id: string; title: string },
   isChecking: boolean,
   state?: ResourceRuntimeState,
 ): string {
+  const escapedId = escapeHtml(resource.id);
+  const escapedTitle = escapeHtml(resource.title);
+
   if (isChecking) {
-    return `<button class="button download checking" type="button" data-id="${resource.id}" data-download-id="${resource.id}" disabled aria-busy="true" title="در حال بررسی فایل..." aria-label="در حال آماده‌سازی دانلود ${resource.title}"><span class="download-spinner"></span><span>بررسی...</span></button>`;
+    return `<button class="button download checking" type="button" data-id="${escapedId}" data-download-id="${escapedId}" disabled aria-busy="true" title="در حال بررسی فایل..." aria-label="در حال آماده‌سازی دانلود ${escapedTitle}"><span class="download-spinner"></span><span>بررسی...</span></button>`;
   }
 
   if (state?.available) {
-    return `<button class="button download primary" type="button" data-id="${resource.id}" data-download-id="${resource.id}" title="دانلود ${resource.title}" aria-label="دانلود ${resource.title}"><span>دانلود</span></button>`;
+    return `<button class="button download" type="button" data-id="${escapedId}" data-download-id="${escapedId}" title="دانلود ${escapedTitle}" aria-label="دانلود ${escapedTitle}"><span>دانلود</span></button>`;
   }
 
   if (
     state &&
     (state.status === "missing" ||
       state.status === "ambiguous" ||
-      state.status === "invalid_mime")
+      state.status === "invalid_mime" ||
+      state.status === "unknown_id")
   ) {
     const reason = state.message || "این فایل در حال حاضر در دسترس نیست";
-    return `<button class="button download" type="button" data-id="${resource.id}" data-download-id="${resource.id}" disabled title="${reason}" aria-label="دانلود ${resource.title}؛ ناموجود"><span>ناموجود</span></button>`;
+    const escapedReason = escapeHtml(reason);
+    return `<button class="button download" type="button" data-id="${escapedId}" data-download-id="${escapedId}" disabled title="${escapedReason}" aria-label="دانلود ${escapedTitle}؛ ناموجود"><span>ناموجود</span></button>`;
   }
 
-  return `<button class="button download" type="button" data-id="${resource.id}" data-download-id="${resource.id}" disabled title="دانلود به‌زودی" aria-label="دانلود ${resource.title}؛ به‌زودی"><span>به‌زودی</span></button>`;
+  if (state && (state.status === "upstream_error" || state.status === "network_error")) {
+    const reason = state.message || "خطا در ارتباط با مخزن فایل؛ برای تلاش مجدد کلیک کنید";
+    const escapedReason = escapeHtml(reason);
+    return `<button class="button download retry" type="button" data-id="${escapedId}" data-download-id="${escapedId}" title="${escapedReason}" aria-label="تلاش مجدد برای دانلود ${escapedTitle}"><span>تلاش مجدد</span></button>`;
+  }
+
+  return `<button class="button download" type="button" data-id="${escapedId}" data-download-id="${escapedId}" disabled title="دانلود به‌زودی" aria-label="دانلود ${escapedTitle}؛ به‌زودی"><span>به‌زودی</span></button>`;
 }

@@ -5,26 +5,54 @@
  * Fraunhofer single-slit diffraction envelope on an optical bench.
  *
  * Scientific Model:
- *  - Two coherent sources at separation d, slit width a, wavelength lambda
+ *  - Two coherent secondary sources at separation d, slit width a, wavelength lambda
+ *  - Screen distance L from slits (x = 1.2) to screen (x = -3.2): L = 4.4 scene units
+ *  - Observation angle: theta = atan(z / L)
  *  - Far-field intensity: I(theta) = 4 * I0 * cos^2(delta) * sinc^2(beta)
- *    where delta = pi * d * sin(theta) / lambda
- *          beta  = pi * a * sin(theta) / lambda
- *  - Wavefront propagation: coherent concentric cylindrical wavefronts
- *    with 1/sqrt(r) attenuation from apertures toward detection screen.
+ *    where delta = pi * d * sin(theta) / lambda  (interference factor)
+ *          beta  = pi * a * sin(theta) / lambda  (diffraction envelope)
+ *  - In scene units: lambda = 0.18, d = 1.20, a = 0.24, L = 4.4.
+ *    First interference minima at z_min1 = +/- 0.331 scene units.
+ *    First interference side peaks at z_max1 = +/- 0.668 scene units.
+ *    Second interference minima at z_min2 = +/- 1.016 scene units.
+ *    All lie comfortably inside the detector half-width (1.2 units), yielding
+ *    3-5 clearly resolvable bright bands with dark minima.
  */
 
 import * as THREE from "three";
 import type { CourseVisualScene, CourseVisualState } from "./types.js";
 
 // ============================================================================
-// Exported Physics Helpers for Calculations and Unit Testing
+// Scaled Physical Constants (Exported for Verification and Testing)
 // ============================================================================
 
+export const OPTICS_CONSTANTS = {
+  wavelength: 0.18,      // lambda in dimensionless scene units (He-Ne laser representation)
+  slitDistance: 1.20,    // separation d between the two slit apertures
+  slitWidth: 0.24,       // aperture width a of each slit
+  screenDistance: 4.4,   // distance L from slits (x = 1.2) to detector screen (x = -3.2)
+  detectorHalfWidth: 1.2 // half-span of observation detector along z
+};
+
+// ============================================================================
+// Analytical Optics Formulas (Pure Functions for Math & Unit Tests)
+// ============================================================================
+
+/**
+ * Normalized sinc function sinc(x) = sin(x)/x, with stable Taylor series near 0
+ */
 export function sinc(x: number): number {
-  if (Math.abs(x) < 1e-7) return 1.0;
+  const ax = Math.abs(x);
+  if (ax < 1e-4) {
+    return 1.0 - (x * x) / 6.0 + (x * x * x * x) / 120.0;
+  }
   return Math.sin(x) / x;
 }
 
+/**
+ * Single-slit Fraunhofer diffraction envelope factor:
+ * F_diff(theta) = sinc^2(pi * a * sin(theta) / lambda)
+ */
 export function calculateDiffractionFactor(
   theta: number,
   slitWidth: number,
@@ -36,6 +64,10 @@ export function calculateDiffractionFactor(
   return s * s;
 }
 
+/**
+ * Double-slit interference factor:
+ * F_interf(theta) = cos^2(pi * d * sin(theta) / lambda)
+ */
 export function calculateInterferenceFactor(
   theta: number,
   slitDistance: number,
@@ -47,6 +79,11 @@ export function calculateInterferenceFactor(
   return c * c;
 }
 
+/**
+ * Combined far-field intensity:
+ * I(theta) = 4 * I0 * F_interf(theta) * F_diff(theta)
+ * With I0 = 1, peak central intensity at theta=0 is 4.0.
+ */
 export function calculateCombinedIntensity(
   theta: number,
   slitDistance: number,
@@ -73,14 +110,14 @@ export class OpticsSimulation implements CourseVisualScene {
   // Wave components
   private waveLines1: THREE.Line[] = [];
   private waveLines2: THREE.Line[] = [];
-  private readonly waveCount = 7;
-  private readonly maxRadius = 4.4;
+  private readonly waveCount = 8;
+  private readonly maxRadius = 4.5;
 
   // Screen texture
   private screenTexture: THREE.CanvasTexture | null = null;
   private screenCanvas: HTMLCanvasElement | null = null;
 
-  // Optical bench geometry tracking for cleanup
+  // Optical bench GPU resources tracking for safe leak-free disposal
   private disposables: (THREE.BufferGeometry | THREE.Material | THREE.Texture)[] = [];
 
   // Lifecycle & State
@@ -95,9 +132,11 @@ export class OpticsSimulation implements CourseVisualScene {
   // Observers & Listeners
   private resizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
+  private mediaQueryList: MediaQueryList | null = null;
   private boundPointerMove: (e: MouseEvent) => void = () => {};
   private boundPointerLeave: () => void = () => {};
   private boundVisibilityChange: () => void = () => {};
+  private boundReducedMotionChange: (e: MediaQueryListEvent) => void = () => {};
   private boundContextLost: (e: Event) => void = () => {};
   private boundContextRestored: () => void = () => {};
 
@@ -106,10 +145,10 @@ export class OpticsSimulation implements CourseVisualScene {
   private currentPointer = new THREE.Vector2(0, 0);
 
   // Scaled physical constants for visualization (He-Ne laser representation)
-  public readonly wavelength = 0.42; // scaled visual units
-  public readonly slitDistance = 0.72; // separation d
-  public readonly slitWidth = 0.22; // aperture width a
-  public readonly screenDistance = 4.4; // L from slits (x = 1.2) to screen (x = -3.2)
+  public readonly wavelength = OPTICS_CONSTANTS.wavelength;
+  public readonly slitDistance = OPTICS_CONSTANTS.slitDistance;
+  public readonly slitWidth = OPTICS_CONSTANTS.slitWidth;
+  public readonly screenDistance = OPTICS_CONSTANTS.screenDistance;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -117,7 +156,7 @@ export class OpticsSimulation implements CourseVisualScene {
     this.benchGroup = new THREE.Group();
     this.scene.add(this.benchGroup);
 
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 50);
+    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
 
     this.canvas = document.createElement("canvas");
     this.canvas.className = "optics-hero-canvas";
@@ -133,7 +172,7 @@ export class OpticsSimulation implements CourseVisualScene {
       });
       this.renderer.setClearColor(0x000000, 0);
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.2;
+      this.renderer.toneMappingExposure = 1.25;
       this.updatePixelRatio();
 
       this.container.appendChild(this.canvas);
@@ -169,24 +208,33 @@ export class OpticsSimulation implements CourseVisualScene {
   private updatePixelRatio(): void {
     if (!this.renderer) return;
     const isMobile = window.innerWidth < 700;
-    const maxDpr = isMobile ? 1.25 : 1.75;
+    const maxDpr = isMobile ? 1.2 : 1.7;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   }
 
   private setupCamera(): void {
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || 420;
-    const isMobile = width < 700;
+    const aspect = width / Math.max(1, height);
+    this.camera.aspect = aspect;
 
-    this.camera.aspect = width / Math.max(1, height);
+    const isMobile = width < 700;
     if (isMobile) {
-      // Mobile framing: elevated 3/4 perspective centered on the active experiment
-      this.camera.position.set(0.6, 2.8, 10.2);
-      this.camera.lookAt(new THREE.Vector3(0, -0.4, 0));
+      // Mobile framing: elevated 3/4 perspective keeping optical path recognizable
+      const baseDistance = 8.6;
+      const fitFactor = Math.max(1.0, 1.25 / Math.max(0.65, aspect));
+      const dist = baseDistance * fitFactor;
+      this.camera.position.set(0.3, 2.3 * fitFactor, dist);
+      this.camera.lookAt(new THREE.Vector3(-0.25, -0.45, 0));
+    } else if (width < 1050) {
+      // Tablet framing (700px - 1050px)
+      const distFactor = Math.max(1.0, 1.3 / aspect);
+      this.camera.position.set(1.6 * distFactor, 2.4 * distFactor, 7.6 * distFactor);
+      this.camera.lookAt(new THREE.Vector3(-0.35, -0.4, 0));
     } else {
-      // Desktop framing: oblique 3/4 perspective showing full optical bench
-      this.camera.position.set(2.2, 2.6, 7.8);
-      this.camera.lookAt(new THREE.Vector3(-0.3, -0.4, 0));
+      // Desktop framing: oblique 3/4 perspective with prominent optical apparatus
+      this.camera.position.set(2.0, 2.3, 7.2);
+      this.camera.lookAt(new THREE.Vector3(-0.35, -0.4, 0));
     }
     this.camera.updateProjectionMatrix();
   }
@@ -196,22 +244,50 @@ export class OpticsSimulation implements CourseVisualScene {
     return obj;
   }
 
+  private clearScene(): void {
+    if (this.animationFrameId !== null) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
+
+    while (this.benchGroup.children.length > 0) {
+      this.benchGroup.remove(this.benchGroup.children[0]);
+    }
+    while (this.scene.children.length > 0) {
+      this.scene.remove(this.scene.children[0]);
+    }
+    this.scene.add(this.benchGroup);
+
+    for (const obj of this.disposables) {
+      try {
+        obj.dispose();
+      } catch {
+        // ignore
+      }
+    }
+    this.disposables = [];
+    this.waveLines1 = [];
+    this.waveLines2 = [];
+    this.screenTexture = null;
+    this.screenCanvas = null;
+  }
+
   private buildScene(): void {
-    // 1. Balanced Lighting Rig
-    const ambient = new THREE.HemisphereLight(0x8ab4f8, 0x141f2e, 1.2);
+    // 1. Balanced Academic Lighting Rig
+    const ambient = new THREE.HemisphereLight(0xa0c4e8, 0x101a26, 1.35);
     this.scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-    keyLight.position.set(6, 8, 5);
+    const keyLight = new THREE.DirectionalLight(0xf2f7fc, 2.4);
+    keyLight.position.set(5, 8, 5);
     this.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x56d8f5, 1.8);
+    const rimLight = new THREE.DirectionalLight(0x56d8f5, 2.0);
     rimLight.position.set(-7, 4, -5);
     this.scene.add(rimLight);
 
-    const accentFill = new THREE.PointLight(0xc8bea8, 0.8, 14);
-    accentFill.position.set(0, -1.2, 3);
-    this.scene.add(accentFill);
+    const fillLight = new THREE.DirectionalLight(0x40556e, 1.1);
+    fillLight.position.set(2, -4, 4);
+    this.scene.add(fillLight);
 
     // 2. Optical Rail & Base
     this.buildOpticalBench();
@@ -219,26 +295,26 @@ export class OpticsSimulation implements CourseVisualScene {
     // 3. Laser Emitter
     this.buildLaserEmitter();
 
-    // 4. Double Slit Diaphragm with Physical Openings
+    // 4. Double Slit Diaphragm with Genuine Geometric Openings
     this.buildDoubleSlitDiaphragm();
 
-    // 5. Coherent Wavefront Arrays (Lines with matching primitives)
+    // 5. Coherent Cylindrical Wavefront Arrays
     this.buildWavefronts();
 
-    // 6. Observation Screen with Unobstructed Front Face
+    // 6. Observation Screen with Physical Far-Field Fringes
     this.buildObservationScreen();
 
-    // 7. Coherent Incident Laser Beam
+    // 7. Collimated Incident Laser Beam
     this.buildLaserBeam();
   }
 
   private buildOpticalBench(): void {
-    // Precision machined steel rail
+    // Precision machined steel rail with satin finish
     const railMat = this.track(
       new THREE.MeshStandardMaterial({
-        color: 0x3a4860,
-        metalness: 0.65,
-        roughness: 0.42,
+        color: 0x5a6a80,
+        metalness: 0.72,
+        roughness: 0.32,
       }),
     );
     const railGeo = this.track(new THREE.BoxGeometry(8.2, 0.16, 0.44));
@@ -246,12 +322,12 @@ export class OpticsSimulation implements CourseVisualScene {
     rail.position.set(0, -1.8, 0);
     this.benchGroup.add(rail);
 
-    // Scale graduation ticks along the rail
+    // Graduation marks along the optical bench
     const tickMat = this.track(
       new THREE.MeshBasicMaterial({
         color: 0x56d8f5,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.55,
       }),
     );
     const tickGeo = this.track(new THREE.BoxGeometry(0.04, 0.18, 0.46));
@@ -263,19 +339,18 @@ export class OpticsSimulation implements CourseVisualScene {
   }
 
   private buildLaserEmitter(): void {
-    // Emitter at x = 3.2
     const housingMat = this.track(
       new THREE.MeshStandardMaterial({
-        color: 0x223044,
-        metalness: 0.75,
-        roughness: 0.35,
+        color: 0x3d4e66,
+        metalness: 0.76,
+        roughness: 0.3,
       }),
     );
     const brassMat = this.track(
       new THREE.MeshStandardMaterial({
         color: 0xd4c29a,
-        metalness: 0.8,
-        roughness: 0.32,
+        metalness: 0.82,
+        roughness: 0.28,
       }),
     );
 
@@ -286,26 +361,26 @@ export class OpticsSimulation implements CourseVisualScene {
     housing.position.set(3.2, -0.6, 0);
     this.benchGroup.add(housing);
 
-    // Knurled brass collar
+    // Knurled brass adjustment collar
     const collarGeo = this.track(new THREE.CylinderGeometry(0.27, 0.27, 0.32, 24));
     const collar = new THREE.Mesh(collarGeo, brassMat);
     collar.rotation.z = Math.PI / 2;
     collar.position.set(3.6, -0.6, 0);
     this.benchGroup.add(collar);
 
-    // Mounting post down to rail
+    // Steel mounting post to optical rail
     const postGeo = this.track(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 16));
     const post = new THREE.Mesh(postGeo, housingMat);
     post.position.set(3.2, -1.2, 0);
     this.benchGroup.add(post);
 
-    // Laser exit aperture ring
+    // Luminous laser aperture ring
     const apertureRingMat = this.track(
       new THREE.MeshStandardMaterial({
         color: 0x56d8f5,
         emissive: 0x56d8f5,
-        emissiveIntensity: 0.8,
-        metalness: 0.5,
+        emissiveIntensity: 0.9,
+        metalness: 0.4,
         roughness: 0.2,
       }),
     );
@@ -316,64 +391,108 @@ export class OpticsSimulation implements CourseVisualScene {
     this.benchGroup.add(aperture);
   }
 
+  /**
+   * Rebuilt Double-Slit Diaphragm with genuine geometric openings (open gaps).
+   * Slits are located at z = -d/2 and z = +d/2 with clear optical throughput.
+   */
   private buildDoubleSlitDiaphragm(): void {
-    // Slit holder at x = 1.2
     const holderMat = this.track(
       new THREE.MeshStandardMaterial({
-        color: 0x2a364a,
-        metalness: 0.7,
-        roughness: 0.38,
+        color: 0x485870,
+        metalness: 0.72,
+        roughness: 0.34,
       }),
     );
     const brassMat = this.track(
       new THREE.MeshStandardMaterial({
         color: 0xd4c29a,
-        metalness: 0.8,
-        roughness: 0.32,
+        metalness: 0.82,
+        roughness: 0.28,
       }),
     );
 
-    // Outer frame of the diaphragm
-    const outerGeo = this.track(new THREE.BoxGeometry(0.14, 1.9, 1.4));
-    const outerHolder = new THREE.Mesh(outerGeo, holderMat);
-    outerHolder.position.set(1.2, -0.6, 0);
-    this.benchGroup.add(outerHolder);
+    const xPos = 1.2;
+    const yCenter = -0.6;
+    const d = this.slitDistance; // 1.20
+    const slitOpenWidth = 0.08;  // visual opening width
+    const totalPlateWidth = 2.0; // total width in z (-1.0 to +1.0)
+    const plateThickness = 0.08;
 
-    // Brass mounting bracket below
-    const postGeo = this.track(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 16));
-    const post = new THREE.Mesh(postGeo, brassMat);
-    post.position.set(1.2, -1.2, 0);
-    this.benchGroup.add(post);
+    // 1. Top horizontal frame plate (above slits)
+    const topBarGeo = this.track(new THREE.BoxGeometry(plateThickness, 0.5, totalPlateWidth));
+    const topBar = new THREE.Mesh(topBarGeo, holderMat);
+    topBar.position.set(xPos, yCenter + 0.65, 0);
+    this.benchGroup.add(topBar);
 
-    // Aperture indicators showing the two coherent slits at z = -d/2 and +d/2
-    const slitMat = this.track(
-      new THREE.MeshBasicMaterial({
-        color: 0x56d8f5,
-        transparent: true,
-        opacity: 0.85,
-      }),
-    );
-    const slitGeo = this.track(new THREE.BoxGeometry(0.15, 0.8, 0.05));
+    // 2. Bottom horizontal frame plate (below slits)
+    const btmBarGeo = this.track(new THREE.BoxGeometry(plateThickness, 0.5, totalPlateWidth));
+    const btmBar = new THREE.Mesh(btmBarGeo, holderMat);
+    btmBar.position.set(xPos, yCenter - 0.65, 0);
+    this.benchGroup.add(btmBar);
 
-    const slit1 = new THREE.Mesh(slitGeo, slitMat);
-    slit1.position.set(1.2, -0.6, -this.slitDistance / 2);
-    this.benchGroup.add(slit1);
+    // 3. Central opaque divider plate between the two slits
+    // Extends in z from (-d/2 + slitOpenWidth/2) to (+d/2 - slitOpenWidth/2)
+    const centerDividerWidth = d - slitOpenWidth; // 1.20 - 0.08 = 1.12
+    const centerDividerGeo = this.track(new THREE.BoxGeometry(plateThickness, 0.8, centerDividerWidth));
+    const centerDivider = new THREE.Mesh(centerDividerGeo, holderMat);
+    centerDivider.position.set(xPos, yCenter, 0);
+    this.benchGroup.add(centerDivider);
 
-    const slit2 = new THREE.Mesh(slitGeo, slitMat);
-    slit2.position.set(1.2, -0.6, this.slitDistance / 2);
-    this.benchGroup.add(slit2);
-  }
+    // 4. Outer left opaque plate (z < -d/2 - slitOpenWidth/2)
+    const outerWingWidth = (totalPlateWidth - d - slitOpenWidth) / 2; // (2.0 - 1.28)/2 = 0.36
+    const leftWingGeo = this.track(new THREE.BoxGeometry(plateThickness, 0.8, outerWingWidth));
+    const leftWing = new THREE.Mesh(leftWingGeo, holderMat);
+    leftWing.position.set(xPos, yCenter, -(d / 2 + slitOpenWidth / 2 + outerWingWidth / 2));
+    this.benchGroup.add(leftWing);
 
-  private buildLaserBeam(): void {
-    // Primary collimated laser beam from emitter (x = 2.48) to slit (x = 1.2)
-    const beamMat = this.track(
+    // 5. Outer right opaque plate (z > +d/2 + slitOpenWidth/2)
+    const rightWing = new THREE.Mesh(leftWingGeo, holderMat);
+    rightWing.position.set(xPos, yCenter, +(d / 2 + slitOpenWidth / 2 + outerWingWidth / 2));
+    this.benchGroup.add(rightWing);
+
+    // 6. Subtle luminous slit edge brackets indicating laser beam throughput
+    const edgeMat = this.track(
       new THREE.MeshBasicMaterial({
         color: 0x56d8f5,
         transparent: true,
         opacity: 0.75,
       }),
     );
-    const beamGeo = this.track(new THREE.CylinderGeometry(0.045, 0.045, 1.28, 16));
+    const edgeGeo = this.track(new THREE.BoxGeometry(plateThickness * 1.05, 0.76, 0.015));
+
+    // Slit 1 edges at -d/2
+    const edge1A = new THREE.Mesh(edgeGeo, edgeMat);
+    edge1A.position.set(xPos, yCenter, -d / 2 - slitOpenWidth / 2);
+    this.benchGroup.add(edge1A);
+    const edge1B = new THREE.Mesh(edgeGeo, edgeMat);
+    edge1B.position.set(xPos, yCenter, -d / 2 + slitOpenWidth / 2);
+    this.benchGroup.add(edge1B);
+
+    // Slit 2 edges at +d/2
+    const edge2A = new THREE.Mesh(edgeGeo, edgeMat);
+    edge2A.position.set(xPos, yCenter, d / 2 - slitOpenWidth / 2);
+    this.benchGroup.add(edge2A);
+    const edge2B = new THREE.Mesh(edgeGeo, edgeMat);
+    edge2B.position.set(xPos, yCenter, d / 2 + slitOpenWidth / 2);
+    this.benchGroup.add(edge2B);
+
+    // 7. Mounting post down to optical rail
+    const postGeo = this.track(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 16));
+    const post = new THREE.Mesh(postGeo, brassMat);
+    post.position.set(xPos, -1.2, 0);
+    this.benchGroup.add(post);
+  }
+
+  private buildLaserBeam(): void {
+    // Collimated primary laser beam from laser aperture (x = 2.48) to slit diaphragm (x = 1.20)
+    const beamMat = this.track(
+      new THREE.MeshBasicMaterial({
+        color: 0x56d8f5,
+        transparent: true,
+        opacity: 0.8,
+      }),
+    );
+    const beamGeo = this.track(new THREE.CylinderGeometry(0.05, 0.05, 1.28, 16));
     const beam = new THREE.Mesh(beamGeo, beamMat);
     beam.rotation.z = Math.PI / 2;
     beam.position.set(1.84, -0.6, 0);
@@ -381,16 +500,15 @@ export class OpticsSimulation implements CourseVisualScene {
   }
 
   private buildWavefronts(): void {
-    // Build coherent cylindrical wavefront arcs using THREE.Line
+    // Coherent cylindrical wavefront arcs using THREE.Line
     // Each arc is created in the horizontal x-z plane spanning outward toward -x
-    const arcAngle = Math.PI * 0.75; // ~135 degrees
+    const arcAngle = Math.PI * 0.75; // 135 degrees
     const startAngle = Math.PI - arcAngle / 2;
-    const segments = 40;
+    const segments = 44;
     const points: THREE.Vector3[] = [];
 
     for (let i = 0; i <= segments; i++) {
       const theta = startAngle + (i / segments) * arcAngle;
-      // In x-z plane: x = cos(theta), z = sin(theta)
       points.push(new THREE.Vector3(Math.cos(theta), 0, Math.sin(theta)));
     }
 
@@ -445,10 +563,10 @@ export class OpticsSimulation implements CourseVisualScene {
     const screenMat = this.track(
       new THREE.MeshStandardMaterial({
         map: this.screenTexture,
-        roughness: 0.55,
-        metalness: 0.2,
+        roughness: 0.45,
+        metalness: 0.25,
         emissive: 0x142838,
-        emissiveIntensity: 0.45,
+        emissiveIntensity: 0.5,
       }),
     );
 
@@ -458,12 +576,12 @@ export class OpticsSimulation implements CourseVisualScene {
     screenMesh.position.set(-3.2, -0.6, 0);
     this.benchGroup.add(screenMesh);
 
-    // 3. Open Peripheral Frame (No solid plate covering front face!)
+    // 3. Open Peripheral Frame (Unobstructed Front Face)
     const frameMat = this.track(
       new THREE.MeshStandardMaterial({
-        color: 0x222c3d,
-        metalness: 0.8,
-        roughness: 0.3,
+        color: 0x425268,
+        metalness: 0.72,
+        roughness: 0.32,
       }),
     );
 
@@ -489,7 +607,7 @@ export class OpticsSimulation implements CourseVisualScene {
     rightBar.position.set(-3.22, -0.6, 1.25);
     this.benchGroup.add(rightBar);
 
-    // Mounting post down to rail
+    // Mounting post down to optical rail
     const postGeo = this.track(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 16));
     const post = new THREE.Mesh(postGeo, frameMat);
     post.position.set(-3.22, -1.2, 0);
@@ -507,32 +625,50 @@ export class OpticsSimulation implements CourseVisualScene {
 
     // Physical far-field intensity:
     // Distance from slits to screen L = 4.4
-    // Transverse coordinate z spans across width w
-    const halfSpanZ = 1.2;
+    // Detector width extends across halfSpanZ = 1.2
+    const halfSpanZ = OPTICS_CONSTANTS.detectorHalfWidth;
 
     for (let x = 0; x < w; x++) {
+      // Transverse coordinate z
       const z = ((x / (w - 1)) * 2 - 1) * halfSpanZ;
       const theta = Math.atan2(z, this.screenDistance);
 
-      // Intensity normalized to [0, 1] range (max theoretical is 4.0 at theta=0)
+      // Raw theoretical intensity in [0, 4.0]
       const rawIntensity = calculateCombinedIntensity(
         theta,
         this.slitDistance,
         this.slitWidth,
         this.wavelength,
       );
-      const intensity = Math.min(1.0, rawIntensity / 4.0);
+      const intensity = Math.min(1.0, Math.max(0, rawIntensity / 4.0));
 
-      // Color spectral map:
-      // Dark navy -> Vibrant cyan (#56d8f5) -> Luminous ice-white peak
-      const r = Math.round(intensity > 0.8 ? (intensity - 0.8) * 5 * 220 + 86 : 8 + intensity * 78);
-      const g = Math.round(intensity > 0.8 ? (intensity - 0.8) * 5 * 39 + 216 : 18 + intensity * 198);
-      const b = Math.round(intensity > 0.8 ? 255 : 32 + intensity * 223);
+      // Color mapping:
+      // Dark navy floor (#0a1424) -> Rich ice cyan (#56d8f5) -> Brilliant peak (#e0f8ff)
+      let r = 0;
+      let g = 0;
+      let b = 0;
+
+      if (intensity < 0.25) {
+        const t = intensity / 0.25;
+        r = Math.round(10 + t * 20);
+        g = Math.round(20 + t * 45);
+        b = Math.round(36 + t * 75);
+      } else if (intensity < 0.75) {
+        const t = (intensity - 0.25) / 0.5;
+        r = Math.round(30 + t * 56);
+        g = Math.round(65 + t * 151);
+        b = Math.round(111 + t * 134);
+      } else {
+        const t = (intensity - 0.75) / 0.25;
+        r = Math.round(86 + t * 138);
+        g = Math.round(216 + t * 32);
+        b = Math.round(245 + t * 10);
+      }
 
       for (let y = 0; y < h; y++) {
-        // Subtle vertical falloff corresponding to slit height diffraction
+        // Vertical Gaussian envelope matching slit height illumination
         const ny = (y / (h - 1)) * 2 - 1;
-        const verticalEnvelope = Math.exp(-ny * ny * 3.2);
+        const verticalEnvelope = Math.exp(-ny * ny * 3.5);
 
         const idx = (y * w + x) * 4;
         data[idx] = Math.round(r * verticalEnvelope);
@@ -546,21 +682,22 @@ export class OpticsSimulation implements CourseVisualScene {
   }
 
   private setupObservers(): void {
-    // 1. ResizeObserver
+    // 1. ResizeObserver: recalculate framing dynamically on container size change
     this.resizeObserver = new ResizeObserver(() => {
       if (this.state === "disposed" || !this.renderer) return;
       const width = this.container.clientWidth;
       const height = this.container.clientHeight;
       if (width > 0 && height > 0) {
         this.updatePixelRatio();
-        this.camera.aspect = width / height;
-        this.camera.updateProjectionMatrix();
+        this.setupCamera();
         this.renderer.setSize(width, height);
+        if (this.isReducedMotion) {
+          this.renderStaticFrame();
+        }
       }
     });
     this.resizeObserver.observe(this.container);
 
-    // Initial resize call
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     if (w > 0 && h > 0 && this.renderer) {
@@ -581,11 +718,29 @@ export class OpticsSimulation implements CourseVisualScene {
     // 3. Document Visibility (Pause background tab)
     this.boundVisibilityChange = () => {
       this.isVisible = document.visibilityState === "visible";
+      if (this.isVisible) {
+        this.lastTime = performance.now(); // reset delta to prevent huge jumps
+      }
       this.updateRunningState();
     };
     document.addEventListener("visibilitychange", this.boundVisibilityChange);
 
-    // 4. Pointer Interaction with bounded damping
+    // 4. Runtime prefers-reduced-motion listener
+    if (typeof window !== "undefined" && window.matchMedia) {
+      this.mediaQueryList = window.matchMedia("(prefers-reduced-motion: reduce)");
+      this.boundReducedMotionChange = (e: MediaQueryListEvent) => {
+        if (this.state === "disposed" || this.state === "context-lost") return;
+        this.isReducedMotion = e.matches;
+        if (this.isReducedMotion) {
+          this.renderStaticFrame();
+        } else {
+          this.updateRunningState();
+        }
+      };
+      this.mediaQueryList.addEventListener("change", this.boundReducedMotionChange);
+    }
+
+    // 5. Pointer Interaction with smooth damping
     this.boundPointerMove = (e: MouseEvent) => {
       const rect = this.container.getBoundingClientRect();
       const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -598,22 +753,29 @@ export class OpticsSimulation implements CourseVisualScene {
     this.container.addEventListener("pointermove", this.boundPointerMove);
     this.container.addEventListener("pointerleave", this.boundPointerLeave);
 
-    // 5. WebGL Context Loss Recovery
+    // 6. WebGL Context Loss Recovery
     this.boundContextLost = (e: Event) => {
       e.preventDefault();
       console.warn("[OpticsSimulation] WebGL context lost.");
       this.state = "context-lost";
+      this.container.setAttribute("data-motion", "context-lost");
       if (this.animationFrameId !== null) {
         cancelAnimationFrame(this.animationFrameId);
         this.animationFrameId = null;
       }
     };
     this.boundContextRestored = () => {
-      console.info("[OpticsSimulation] WebGL context restored; recovering scene.");
+      if (this.state === "disposed") return;
+      console.info("[OpticsSimulation] WebGL context restored; safely rebuilding scene.");
+      this.clearScene();
+      this.state = "paused";
       this.buildScene();
       this.setupCamera();
-      this.state = "running";
-      this.startLoop();
+      if (this.isReducedMotion) {
+        this.renderStaticFrame();
+      } else {
+        this.updateRunningState();
+      }
     };
     this.canvas.addEventListener("webglcontextlost", this.boundContextLost);
     this.canvas.addEventListener("webglcontextrestored", this.boundContextRestored);
@@ -681,7 +843,7 @@ export class OpticsSimulation implements CourseVisualScene {
       const phase = ((time * waveSpeed + i / this.waveCount) % 1.0);
       const radius = phase * this.maxRadius + 0.1;
 
-      // Attenuation 1/sqrt(r) with smooth entrance/exit envelopes
+      // Attenuation with smooth entrance/exit envelopes
       const envelope = Math.sin(phase * Math.PI);
       const alpha = Math.min(0.7, (envelope * 0.55) / Math.sqrt(radius * 0.8 + 0.2));
 
@@ -737,6 +899,10 @@ export class OpticsSimulation implements CourseVisualScene {
       this.intersectionObserver.disconnect();
       this.intersectionObserver = null;
     }
+    if (this.mediaQueryList && this.boundReducedMotionChange) {
+      this.mediaQueryList.removeEventListener("change", this.boundReducedMotionChange);
+      this.mediaQueryList = null;
+    }
 
     document.removeEventListener("visibilitychange", this.boundVisibilityChange);
     this.container.removeEventListener("pointermove", this.boundPointerMove);
@@ -745,10 +911,7 @@ export class OpticsSimulation implements CourseVisualScene {
     this.canvas.removeEventListener("webglcontextlost", this.boundContextLost);
     this.canvas.removeEventListener("webglcontextrestored", this.boundContextRestored);
 
-    for (const obj of this.disposables) {
-      obj.dispose();
-    }
-    this.disposables = [];
+    this.clearScene();
 
     if (this.renderer) {
       this.renderer.dispose();

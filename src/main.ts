@@ -427,7 +427,7 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
       }
 
       const frame = getOrCreateHiddenDownloadFrame();
-      frame.src = `/api/download/${encodeURIComponent(id)}`;
+      frame.src = `/api/download/${encodeURIComponent(id)}?iframe=1&ts=${Date.now()}`;
 
       showFeedback(
         check.message || `دانلود «${resource.title}» آغاز شد.`,
@@ -572,8 +572,8 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
       for (const [id, avail] of Object.entries(availMap)) {
         resourceStates.set(id, {
           available: avail.available,
-          status: avail.available ? "ready" : "unconfigured",
-          message: avail.error || "",
+          status: avail.status,
+          message: avail.message || "",
         });
       }
       updateDownloadsInDom();

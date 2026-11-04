@@ -9,11 +9,14 @@ test("optics mathematical model verifies sinc, diffraction envelope, interferenc
       calculateDiffractionFactor,
       calculateInterferenceFactor,
       calculateCombinedIntensity,
+      OPTICS_CONSTANTS,
     } = await import("/src/courseVisuals/optics.ts");
 
-    const wavelength = 0.42;
-    const slitDistance = 0.72;
-    const slitWidth = 0.22;
+    const wavelength = OPTICS_CONSTANTS.wavelength;
+    const slitDistance = OPTICS_CONSTANTS.slitDistance;
+    const slitWidth = OPTICS_CONSTANTS.slitWidth;
+    const screenDistance = OPTICS_CONSTANTS.screenDistance;
+    const detectorHalfWidth = OPTICS_CONSTANTS.detectorHalfWidth;
 
     // 1. sinc function properties
     const sinc0 = sinc(0);
@@ -31,9 +34,23 @@ test("optics mathematical model verifies sinc, diffraction envelope, interferenc
 
     // 4. First destructive interference minimum where delta = pi/2
     // delta = pi * d * sin(theta) / lambda = pi/2 => sin(theta) = lambda / (2*d)
-    const thetaMinInterf = Math.asin(wavelength / (2 * slitDistance));
-    const interfAtMin = calculateInterferenceFactor(thetaMinInterf, slitDistance, wavelength);
-    const totalAtMin = calculateCombinedIntensity(thetaMinInterf, slitDistance, slitWidth, wavelength);
+    const sinThetaMin1 = wavelength / (2 * slitDistance);
+    const thetaMin1 = Math.asin(sinThetaMin1);
+    const zMin1 = screenDistance * Math.tan(thetaMin1);
+    const interfAtMin1 = calculateInterferenceFactor(thetaMin1, slitDistance, wavelength);
+    const totalAtMin1 = calculateCombinedIntensity(thetaMin1, slitDistance, slitWidth, wavelength);
+
+    // 5. First bright side peak (m = 1) where delta = pi => sin(theta) = lambda / d
+    const sinThetaMax1 = wavelength / slitDistance;
+    const thetaMax1 = Math.asin(sinThetaMax1);
+    const zMax1 = screenDistance * Math.tan(thetaMax1);
+    const totalAtMax1 = calculateCombinedIntensity(thetaMax1, slitDistance, slitWidth, wavelength);
+
+    // 6. Second destructive interference minimum (m = 1) where delta = 3pi/2 => sin(theta) = 3lambda / (2*d)
+    const sinThetaMin2 = (3 * wavelength) / (2 * slitDistance);
+    const thetaMin2 = Math.asin(sinThetaMin2);
+    const zMin2 = screenDistance * Math.tan(thetaMin2);
+    const totalAtMin2 = calculateCombinedIntensity(thetaMin2, slitDistance, slitWidth, wavelength);
 
     return {
       sinc0,
@@ -43,8 +60,14 @@ test("optics mathematical model verifies sinc, diffraction envelope, interferenc
       centralInt,
       intPos,
       intNeg,
-      interfAtMin,
-      totalAtMin,
+      zMin1,
+      interfAtMin1,
+      totalAtMin1,
+      zMax1,
+      totalAtMax1,
+      zMin2,
+      totalAtMin2,
+      detectorHalfWidth,
     };
   });
 
@@ -60,9 +83,19 @@ test("optics mathematical model verifies sinc, diffraction envelope, interferenc
   // Perfect symmetry I(theta) = I(-theta)
   expect(results.intPos).toBeCloseTo(results.intNeg, 8);
 
-  // Destructive interference minimum is ~0
-  expect(results.interfAtMin).toBeCloseTo(0, 4);
-  expect(results.totalAtMin).toBeCloseTo(0, 4);
+  // First destructive interference minimum is ~0 and lies comfortably inside detector
+  expect(results.interfAtMin1).toBeCloseTo(0, 4);
+  expect(results.totalAtMin1).toBeCloseTo(0, 4);
+  expect(results.zMin1).toBeLessThan(results.detectorHalfWidth);
+  expect(results.zMin1).toBeGreaterThan(0.2); // ~0.33 scene units
+
+  // First bright side peak is prominent
+  expect(results.zMax1).toBeLessThan(results.detectorHalfWidth);
+  expect(results.totalAtMax1).toBeGreaterThan(2.5);
+
+  // Second dark minimum lies inside detector width
+  expect(results.zMin2).toBeLessThan(results.detectorHalfWidth);
+  expect(results.totalAtMin2).toBeCloseTo(0, 3);
 });
 
 test("optics 3d scene mounts canvas, applies accessibility attributes, and runs simulation", async ({ page }) => {
@@ -91,6 +124,29 @@ test("optics scene respects prefers-reduced-motion: renders static state and sto
   await expect(page.locator(".course-hero-stage")).toHaveAttribute("data-motion", "static");
   await expect(page.locator(".course-hero-stage")).toHaveAttribute("data-ready", "true");
   await expect(page.locator(".optics-hero-canvas")).toBeVisible();
+});
+
+test("optics scene handles WebGL context loss and recovery without duplicate children or multiple canvases", async ({ page }) => {
+  await page.goto("/library.html?course=lab-optics");
+  await page.waitForSelector('.course-hero-stage[data-ready="true"]');
+
+  // Trigger two consecutive context loss / restore cycles
+  for (let i = 0; i < 2; i++) {
+    await page.evaluate(() => {
+      const canvas = document.querySelector(".optics-hero-canvas");
+      canvas?.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
+    });
+
+    await expect(page.locator(".course-hero-stage")).toHaveAttribute("data-motion", "context-lost");
+
+    await page.evaluate(() => {
+      const canvas = document.querySelector(".optics-hero-canvas");
+      canvas?.dispatchEvent(new Event("webglcontextrestored"));
+    });
+
+    await expect(page.locator(".course-hero-stage")).toHaveAttribute("data-motion", "running");
+    await expect(page.locator(".optics-hero-canvas")).toHaveCount(1);
+  }
 });
 
 test("optics scene gracefully degrades to static SVG fallback when WebGL fails", async ({ page }) => {
@@ -161,4 +217,11 @@ test("mobile hero at 390x844 integrates composition without detached 300px stage
   await expect(cta).toBeVisible();
   const ctaBox = await cta.boundingBox();
   expect(ctaBox.height).toBeGreaterThanOrEqual(44);
+
+  // Mobile header search button is compact icon-only without multiple lines
+  const headerSearchBtn = page.locator("#header-search-trigger");
+  await expect(headerSearchBtn).toBeVisible();
+  const headerSearchBox = await headerSearchBtn.boundingBox();
+  expect(headerSearchBox.height).toBeGreaterThanOrEqual(44);
+  expect(headerSearchBox.width).toBeLessThanOrEqual(60);
 });

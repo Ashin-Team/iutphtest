@@ -81,19 +81,16 @@ The system catalogs exactly **11 courses** and **86 published resources** strict
 ```typescript
 export interface CoursePresentation {
   slug: string;
-  titleFa: string;
-  level: "کارشناسی";
-  type: "laboratory" | "theory";
-  tagline: string;
-  description: string;
-  topics: string[];
+  lead: string;
+  secondary?: string;
+  topics?: string[];
   visualKind: "optics-3d" | "text-only";
-  loadVisual?: () => Promise<{ default: (container: HTMLElement) => Promise<CourseVisualScene> }>;
+  visualLoader?: () => Promise<{ initCourseVisual: (container: HTMLElement) => Promise<unknown> }>;
 }
 ```
 
-- Only `lab-optics` configures `visualKind: "optics-3d"` and `loadVisual: () => import("./courseVisuals/optics.js")`.
-- The remaining 10 courses explicitly configure `visualKind: "text-only"` with no `loadVisual` or SVG schematic.
+- Only `lab-optics` configures `visualKind: "optics-3d"` and `visualLoader: () => import("./courseVisuals/optics.js")`.
+- The remaining 10 courses explicitly configure `visualKind: "text-only"` with no visual loader or synthetic graphic.
 
 ### 4.2 3D Visual Scene Interface (`src/courseVisuals/types.ts`)
 
@@ -107,12 +104,8 @@ export type CourseVisualState =
   | "disposed";
 
 export interface CourseVisualScene {
-  readonly state: CourseVisualState;
-  resize(width: number, height: number, pixelRatio?: number): void;
-  pause(): void;
-  resume(): void;
   dispose(): void;
-  getElement(): HTMLElement;
+  getState(): CourseVisualState;
 }
 ```
 
@@ -147,44 +140,47 @@ The 3D Optics simulation (`src/courseVisuals/optics.ts`) models a physical Young
    $$\alpha = \frac{\pi d \sin\theta}{\lambda}$$
    $$F_{\text{interf}}(\theta) = \cos^2(\alpha)$$
 3. **Combined Intensity Profile:**
-   $$I(\theta) = I_0 \cdot F_{\text{diff}}(\theta) \cdot F_{\text{interf}}(\theta) = I_0 \left(\frac{\sin(\frac{\pi a \sin\theta}{\lambda})}{\frac{\pi a \sin\theta}{\lambda}}\right)^2 \cos^2\left(\frac{\pi d \sin\theta}{\lambda}\right)$$
-4. **2D Wavefield Superposition:**
-   For two coherent secondary sources at $(x_1, y_1)$ and $(x_2, y_2)$ propagating across radial distances $r_1, r_2$:
-   $$z(x, y, t) = \frac{A}{\sqrt{r_1}} \cos(k r_1 - \omega t) + \frac{A}{\sqrt{r_2}} \cos(k r_2 - \omega t)$$
-   where $k = 2\pi / \lambda$ and amplitude decays as $1/\sqrt{r}$ per cylindrical wave conservation.
+   $$I(\theta) = I_0 \cdot F_{\text{diff}}(\theta) \cdot F_{\text{interf}}(\theta) = 4 I_0 \left(\frac{\sin(\frac{\pi a \sin\theta}{\lambda})}{\frac{\pi a \sin\theta}{\lambda}}\right)^2 \cos^2\left(\frac{\pi d \sin\theta}{\lambda}\right)$$
+4. **Dimensionless Scene Scaling:**
+   Parameters are defined in dimensionless scene units: $\lambda = 0.18$, $d = 1.20$, $a = 0.24$, screen distance $L = 4.4$, detector half-width $W/2 = 1.20$.
+   - First interference minimum: $\sin\theta_{\text{min}, 1} = \lambda / (2d) = 0.075 \implies z_{\text{min}, 1} \approx 0.331$ scene units.
+   - First side bright peak: $\sin\theta_{\text{max}, 1} = \lambda / d = 0.15 \implies z_{\text{max}, 1} \approx 0.668$ scene units.
+   - Second interference minimum: $\sin\theta_{\text{min}, 2} = 3\lambda / (2d) = 0.225 \implies z_{\text{min}, 2} \approx 1.016$ scene units.
+   All destructive nulls and 3–5 bright fringe bands lie cleanly within the detector width ($[-1.2, +1.2]$).
 
 ### 6.2 Key Scientific & Engineering Fixes
 
-- **Primitive Fix:** Replaced invalid `InstancedMesh` with `LineBasicMaterial` by authentic `THREE.Line` arc geometry with radial $1/\sqrt{r}$ amplitude decay.
-- **Screen Visibility:** Replaced solid occlusion box with an open peripheral frame (top, bottom, side bars), leaving the detector screen face 100% visible from all camera angles.
-- **Texture Performance:** Pre-computes the far-field intensity distribution once onto a 2D offscreen canvas texture at initialization, eliminating per-frame pixel processing loops in `requestAnimationFrame`.
-- **PBR Materials & Lighting:** Four-point balanced studio lighting (Hemisphere ambient, Key warm light, Rim cool light, Laser accent light) across metallic/roughness PBR materials (optical rail, mounts, laser body, detector plate).
-- **Responsive Framing:**
-  - Desktop: Oblique 3/4 perspective showing the laser source, dual-slit diaphragm, propagating wavefield, and detector screen.
-  - Mobile: Elevated centered camera framing keeping the apparatus visible behind typography.
-- **State Synchronization:** Canvas container exposes dynamic `data-motion` attribute (`running`, `static`, `paused`, `context-lost`, `disposed`) for accessibility and automated lifecycle testing.
+- **Genuine Slit Openings:** Replaced solid occluding box with discrete opaque plates and real geometric gaps at $z = -d/2$ and $z = +d/2$.
+- **Primitive Fix:** Authentic `THREE.Line` cylindrical wave arcs with radial $1/\sqrt{r}$ decay, emerging directly from the two physical slit openings.
+- **Screen Visibility:** Open peripheral frame (top, bottom, side bars) leaving the detector screen face 100% visible from all camera angles.
+- **Texture Performance:** Pre-computes far-field intensity distribution once onto a 2D offscreen canvas texture, eliminating per-frame pixel processing loops in `requestAnimationFrame`.
+- **PBR Materials & Lighting:** Balanced studio lighting across metallic/roughness PBR materials (optical rail, mounts, laser body, detector plate).
+- **Responsive Framing:** Dynamic aspect and width camera calculation on resize, preventing clipping on mobile viewports.
+- **State Synchronization:** Canvas container exposes dynamic `data-motion` attribute (`running`, `static`, `paused`, `context-lost`, `disposed`) for accessibility and automated testing.
 
 ---
 
 ## 7. Mobile Hero Integration Invariants
 
 On mobile viewports ($< 700\text{px}$):
-1. **Unified Composition:** The 3D canvas is embedded inside `.course-hero-optics` behind a subtle radial scrim (`radial-gradient`), eliminating the awkward detached 300px box beneath the CTA.
-2. **Bounded Vertical Footprint:** Hero height is constrained to $380\text{px} - 410\text{px}$.
-3. **Fast Resource Reach:** First resource heading offset is maintained at $\sim 940\text{px}$, allowing users to reach educational files within one scroll gesture.
-4. **Touch Safety:** Pointer hit-testing ensures all hero text, CTAs, and filter buttons are fully clickable ($\ge 44\text{px} \times 44\text{px}$) with zero event interception by WebGL canvases.
+1. **Unified Composition:** The 3D canvas is embedded inside `.course-hero-optics` behind a subtle linear top-to-bottom mask and balanced text scrim, eliminating detached stage boxes.
+2. **Compact Search Trigger:** The header search trigger renders as a compact 44x44px accessible icon-only button, preventing multi-line header wrapping.
+3. **Bounded Vertical Footprint:** Hero height is constrained to $380\text{px} - 410\text{px}$.
+4. **Fast Resource Reach:** First resource heading offset is maintained within first scroll gesture.
+5. **Touch Safety:** Pointer hit-testing ensures all hero text, CTAs, and filter buttons are fully clickable ($\ge 44\text{px} \times 44\text{px}$).
 
 ---
 
 ## 8. Download Subsystem (`src/downloadManager.ts`)
 
 The download architecture decouples file downloads from catalog rendering:
-- **Availability Cache:** Queries `/api/resources` once and caches availability records (`DownloadAvailability`), preventing redundant network queries.
-- **Pre-Flight Verification:** On click, queries `/api/download/:id/check`. If available, sets `src` on hidden `#download-frame` to trigger browser native download.
+- **Availability Cache:** Queries `/api/resources` once and caches availability records (`DownloadAvailability`), allowing safe retry on failure without permanently caching empty results.
+- **Pre-Flight Verification:** On click, queries `/api/download/:id/check`. Parses non-2xx JSON error responses faithfully to preserve authoritative Persian messages.
 - **Transient vs. Permanent Errors:**
-  - `status === "upstream_error"` (503): Displays toast feedback and keeps button enabled and focused for retry.
+  - `status === "upstream_error"` (503) or network error: Displays Persian toast feedback and keeps button interactive for retry.
   - `status === "missing" | "ambiguous" | "invalid_mime"`: Updates button state to disabled ("ناموجود").
-- **Message Listener:** Listens for `physics-library:download-error` via `window.addEventListener("message")` to capture iframe errors securely.
+- **Hidden IFrame Dispatch:** Native download triggered via hidden `#download-frame` with explicit `?iframe=1&ts=...` parameters.
+- **XSS Defense:** Full HTML entity escaping on all button attributes, labels, and titles.
 
 ---
 
@@ -200,14 +196,14 @@ npm run build
 npm test
 ```
 
-### Test Suite Results (100% Passing)
+### Test Suite Results
 
 | Test File | Test Count | Status | Scope |
 | :--- | :-: | :-: | :--- |
-| `tests/optics.spec.js` | 7 | Passed | Math models (`sinc`, `diffraction`, `interference`), WebGL mount, non-blocking render, reduced motion, fallback SVG, negative control, mobile bounds. |
+| `tests/optics.spec.js` | 8 | Passed | Math models (`sinc`, `diffraction`, `interference`), WebGL mount, non-blocking render, reduced motion, context loss recovery, fallback SVG, negative control, mobile bounds. |
 | `tests/ui.spec.js` | 37 | Passed | RTL layouts (320px to 1920px), multi-column grids, navigation, Persian search, empty state reset, 11 course routes, compatibility adapter, mobile hamburger drawer. |
 | `tests/hero.spec.js` | 9 | Passed | Kinetic dipole field mathematics, pointer bounded displacement, WebGL fallback, context loss recovery, responsive camera framing. |
 | `tests/motion.spec.js` | 13 | Passed | Page entrance motion, visibility observer pause/resume, availability preserving DOM focus, keyboard skip links, touch scroll. |
-| `tests/download.spec.js` | 2 | 1 Passed, 1 Skipped | Hidden-iframe download flow, multi-status XML parser, XSS payload defense. *(Live IUTBox smoke test skipped when env unset)* |
+| `tests/download.spec.js` | 3 | 2 Passed, 1 Skipped | Hidden-iframe download flow on `/library.html` and course detail page, XML parser, 503 retry, XSS defense. *(Live IUTBox smoke test skipped when env unset)* |
 | `tests/backend.spec.js` | 6 | Passed | HTTPS config enforcement, curated 86-file catalog data model validation, 4-level WebDAV path matching, health/download endpoints. |
-| **Total** | **74** | **73 Passed, 1 Skipped** | **0 Failures across the entire repository.** |
+| **Total** | **76** | **75 Passed, 1 Skipped** | **0 Failures across the entire repository.** |
