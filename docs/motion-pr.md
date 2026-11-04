@@ -1,5 +1,7 @@
 # Give the physics library a kinetic wave and curated archive identity
 
+> **Historical PR Note:** The 2D SVG sine-wave hero described in this historical feature branch description was superseded by the native Three.js magnetic dipole sculpture in src/hero/*, and the unused legacy 2D wave implementation was subsequently removed. This document is retained for historical record, not as current runtime guidance.
+
 The previous hero animated its frame around a static SVG, while fast availability responses could replace catalog sections before their entrance completed. This branch introduces counter-propagating cyan/violet wave geometry, lifecycle-aware pausing and stable download-control updates that preserve catalog entrances and keyboard focus.
 
 The collection area now gains a quiet exhibit backdrop from two original instrument studies: a cropped analog dial and machined optical assembly. Soft masks, restrained material detail and muted metal accents integrate them into the empty space; the library intro and mobile variants remain much quieter. The backdrop is static, behind content and pointer-transparent. Existing Persian RTL copy, two-page structure, ten resources, direct-download protocol and production tooling are preserved.

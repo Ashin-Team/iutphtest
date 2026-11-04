@@ -6,11 +6,13 @@ const candidate = process.argv[2] || 'A';
 const prefix = process.argv[3] || `candidate-${candidate.toLowerCase()}`;
 const baseURL = process.argv[4] || 'http://127.0.0.1:5173';
 
-const outDirLocal = resolve('.local/hero-audit');
-const outDirBrain = resolve('C:/Users/kings/.gemini/antigravity/brain/5b14175b-a4ff-432e-8326-69d9226a3f85/screenshots');
+const outDirLocal = resolve(process.env.HERO_SNAPSHOT_DIR || '.local/hero-audit');
+const outDirExtra = process.env.EXTRA_SNAPSHOT_DIR ? resolve(process.env.EXTRA_SNAPSHOT_DIR) : null;
 
 await mkdir(outDirLocal, { recursive: true });
-await mkdir(outDirBrain, { recursive: true });
+if (outDirExtra) {
+  await mkdir(outDirExtra, { recursive: true });
+}
 
 const browser = await chromium.launch({
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
@@ -19,9 +21,11 @@ const browser = await chromium.launch({
 
 async function saveScreenshot(page, filename, options = {}) {
   const p1 = resolve(outDirLocal, filename);
-  const p2 = resolve(outDirBrain, filename);
   await page.screenshot({ path: p1, ...options });
-  await page.screenshot({ path: p2, ...options });
+  if (outDirExtra) {
+    const p2 = resolve(outDirExtra, filename);
+    await page.screenshot({ path: p2, ...options });
+  }
   console.log(`Saved: ${filename}`);
 }
 
@@ -44,7 +48,9 @@ try {
     // Hero section crop
     const heroSection = page.locator('.hero');
     await heroSection.screenshot({ path: resolve(outDirLocal, `${prefix}-hero-crop.png`) });
-    await heroSection.screenshot({ path: resolve(outDirBrain, `${prefix}-hero-crop.png`) });
+    if (outDirExtra) {
+      await heroSection.screenshot({ path: resolve(outDirExtra, `${prefix}-hero-crop.png`) });
+    }
 
     // Mouse interaction frame: hover over the hero stage
     await page.mouse.move(750, 380);

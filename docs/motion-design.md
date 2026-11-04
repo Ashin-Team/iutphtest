@@ -1,5 +1,7 @@
 # Physics in motion — review and verification
 
+> **Historical Document Note:** The 2D SVG sine-wave hero described in this document was superseded by the native Three.js magnetic dipole sculpture in src/hero/*, and the unused legacy 2D wave implementation was subsequently removed. This document is retained for historical record and context, not as current runtime guidance.
+
 The home illustration now contains two counter-propagating wave packets, a dotted superposition trace, and linked sample markers. Its geometry changes throughout normal viewing. The old external image and infinite frame-shadow animation no longer drive the hero. Static inline geometry remains accessible when motion is reduced or unsupported.
 
 The existing Persian copy, RTL typography, two pages, single collection and ten resources are preserved. Home content enters in a measured 24px sequence; a collection reveal runs once when visible. Library sections enter once, while availability/checking updates retain their sections and controls. Search/category input cancels outstanding mount reveals immediately. Rows gain a fine violet focus/hover accent, categories gain a short active underline, and unavailable buttons remain disabled. All hover enhancements are limited to fine pointers with hover capability.
