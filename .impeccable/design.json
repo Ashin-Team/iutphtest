@@ -118,7 +118,7 @@
   ],
   "narrative": {
     "northStar": "The Instrument Archive",
-    "overview": "This is a dark, scholarly physics laboratory interface that treats educational resources with the material reverence of precision instruments. The visual world draws from scientific instrument casings, metallic measurement surfaces, and the atmospheric depth of an observatory control room. Every surface is crafted to feel like the inside of a well-maintained physics department — cold-lit, steel-toned, purpose-built, but never sterile.\n\nThe system serves Isfahan University of Technology's Physics Department as a Persian RTL resource library. Its density is deliberately restrained: generous negative space, muted metallic textures, and two accent colors (cyan and violet) wielded sparingly against an abyss-deep dark canvas. The interface never competes with its content. It presents, organizes, and steps back.\n\nThe kinetic 3D hero sculpture — a dipole magnetic field of instanced metallic fins rendered in Three.js — is the site's only expressive gesture. It is physics made visible, not decoration. Everything else is structural, quiet, and precise.",
+    "overview": "This is a dark, scholarly physics laboratory interface that treats educational resources with the material reverence of precision instruments. The visual world draws from scientific instrument casings, metallic measurement surfaces, and the atmospheric depth of an observatory control room. Every surface is crafted to feel like the inside of a well-maintained physics department — cold-lit, steel-toned, purpose-built, but never sterile.\n\nThe system serves Isfahan University of Technology's Physics Department as a Persian RTL resource library. Its density is deliberately restrained: generous negative space, muted metallic textures, and two accent colors (cyan and violet) wielded sparingly against an abyss-deep dark canvas. The interface never competes with its content. It presents, organizes, and steps back.\n\nThe kinetic 3D hero sculpture — a dipole magnetic field of instanced metallic fins rendered in Three.js — is currently the homepage's signature expressive gesture. Future course pages may introduce their own physics-native hero visualizations without competing with resource access. It is physics made visible, not decoration. Everything else is structural, quiet, and precise.",
     "keyCharacteristics": [
       "Deep dark canvas with layered tonal surfaces, never pure black",
       "RTL-first Persian typography using Estedad (display) and Vazirmatn (body)",
@@ -129,15 +129,17 @@
       "44px minimum touch targets, prefers-reduced-motion respected everywhere"
     ],
     "rules": [
-      { "name": "The Three-Family Rule",       "body": "The palette has exactly three color families: cyan (action), violet (content), archive-metal (collection). Each owns its section. Mixing families breaks the system's spatial color logic.", "section": "colors" },
+      { "name": "The Three-Family Rule",       "body": "The shared UI uses three accent families: cyan (action), violet (content), archive-metal (collection). Physically meaningful colors are permitted inside course-specific scientific scenes but do not become new global interface accents.", "section": "colors" },
       { "name": "The Never-Pure Rule",          "body": "No pure black (#000000) or pure white (#ffffff) anywhere. Every neutral carries a blue undertone.", "section": "colors" },
       { "name": "The Estedad Threshold Rule",   "body": "Estedad appears only at h1, h2, h3 in structural positions. Never in body text, labels, buttons, inputs, or interactive elements.", "section": "typography" },
       { "name": "The Balance Rule",             "body": "All h1, h2, h3 elements carry text-wrap: balance. Persian text with orphaned numbers is a typographic failure.", "section": "typography" },
       { "name": "The Inline-Margin Rule",       "body": "All directional spacing uses logical properties. Never use margin-left/margin-right — the layout is RTL-native.", "section": "layout" },
-      { "name": "The Flat-Until-Asked Rule",    "body": "No element shows a shadow at rest (except mobile toast and active course pill). Shadows are interaction feedback.", "section": "elevation" }
+      { "name": "The Flat-Until-Asked Rule",    "body": "No element shows a shadow at rest (except mobile toast and active course pill). Shadows are interaction feedback.", "section": "elevation" },
+      { "name": "The Course-Hero Rule",        "body": "Future course pages have compact borderless physics-native heroes that preserve fast access to files; the legacy intro card is not their required template.", "section": "layout" },
+      { "name": "The Angular-Frequency Rule",  "body": "In sin(omega*t), with t in seconds, omega is in rad/s; f = omega/(2*pi) Hz.", "section": "motion" }
     ],
     "dos": [
-      "Do use --ease-physics for interactive transitions and --ease-soft for container reveals.",
+      "Do prefer --ease-physics and --ease-soft for existing UI transitions; do not impose CSS easing on scientific simulation or time-based camera dynamics.",
       "Do gate all hover effects behind @media (hover: hover) and (pointer: fine).",
       "Do respect prefers-reduced-motion: reduce universally with !important overrides.",
       "Do use logical properties for all directional spacing.",
@@ -145,20 +147,22 @@
       "Do use text-wrap: balance on all h1, h2, h3 elements.",
       "Do provide explicit aria-label attributes in Persian for all interactive elements.",
       "Do use CSS animation-delay with --stagger-step (60ms) for entrance choreography.",
-      "Do scope all Three.js rendering to the .hero-stage container with aria-hidden and tabIndex=-1.",
-      "Do keep font imports minimal — only Arabic subsets for Vazirmatn and Estedad."
+      "Do scope each Three.js scene to its own dedicated host. The homepage uses .hero-stage; course pages may use a namespaced course hero container. Keep decorative canvases inaccessible to focus and semantic HTML controls accessible.",
+      "Do keep font imports minimal — only Arabic subsets for Vazirmatn and Estedad.",
+      "Do design new course pages with compact borderless scientific heroes and immediate access to course resources.",
+      "Do state sine/cosine angular coefficients in rad/s when time is in seconds; frequency in Hz is omega divided by 2*pi."
     ],
     "donts": [
       "Don't use gradient text anywhere except the hero h1 span.",
       "Don't add decorative blur or glass effects to any surface.",
-      "Don't introduce new accent colors beyond cyan, violet, and archive-metal.",
+      "Don't introduce new shared UI accent colors beyond cyan, violet, and archive-metal. Physically justified colors inside a scientific scene are allowed.",
       "Don't use box-shadow on elements at rest.",
       "Don't add kicker/eyebrow labels above section headings.",
       "Don't use icon fonts or emoji — all icons are inline SVGs.",
       "Don't use white-space: nowrap on Persian text without overflow: hidden and text-overflow: ellipsis.",
       "Don't nest cards inside cards.",
       "Don't auto-play sound, video, or high-frequency animation on page load.",
-      "Don't add new Three.js scenes to non-hero sections of existing pages."
+      "Don't add gratuitous decorative WebGL scenes; new course-specific hero visualizations are allowed when scientifically grounded and isolated."
     ]
   }
 }
