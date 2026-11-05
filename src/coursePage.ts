@@ -29,6 +29,9 @@ import {
   triggerHiddenDownload,
   setupDownloadErrorListener,
   renderDownloadButtonHtml,
+  getActiveCheckingId,
+  setActiveCheckingId,
+  clearActiveCheckingId,
   type ResourceRuntimeState,
 } from "./downloadManager.js";
 import { cancelReveals } from "./motion.js";
@@ -137,14 +140,14 @@ export class CoursePageView {
           </div>`
         : "";
 
-    // Differentiate Optics (bespoke 3D hero) from other courses (clean text-only header)
-    const isOptics = this.course.slug === "lab-optics";
-    const heroClass = isOptics ? "course-hero course-hero-optics" : "course-hero course-hero-text";
+    // Optional scientific visualization (configured per course presentation without hardcoding slugs)
+    const hasVisual = Boolean(pres.visualLoader);
+    const heroClass = hasVisual ? `course-hero course-hero-${this.course.slug}` : "course-hero course-hero-text";
 
-    const stageHtml = isOptics
+    const stageHtml = hasVisual
       ? `
         <div class="course-hero-stage" aria-hidden="true" data-motion="loading" data-ready="false">
-          ${this.buildOpticsFallbackSvg()}
+          ${pres.fallbackSvg || ""}
         </div>
       `
       : "";
@@ -190,7 +193,7 @@ export class CoursePageView {
                 <h2>منابع ${escapeHtml(this.course.shortTitle)}</h2>
               </div>
               <span class="course-file-count">
-                <span class="dot"></span>${number(courseItems.length)} فایل در دسترس
+                <span class="dot"></span>${number(courseItems.length)} منبع آموزشی
               </span>
             </div>
 
@@ -218,51 +221,16 @@ export class CoursePageView {
     `;
   }
 
-  private buildOpticsFallbackSvg(): string {
-    return `
-      <div class="course-static-fallback" hidden>
-        <svg viewBox="0 0 600 400" fill="none" xmlns="http://www.w3.org/2000/svg" class="fallback-diagram" aria-hidden="true">
-          <circle cx="300" cy="200" r="160" fill="url(#optics-glow)" opacity="0.16"/>
-          <g stroke="#56d8f5" stroke-width="1.2" opacity="0.25">
-            <circle cx="240" cy="160" r="40" stroke-dasharray="4 4"/>
-            <circle cx="240" cy="160" r="80"/>
-            <circle cx="240" cy="160" r="120" stroke-dasharray="6 6"/>
-            <circle cx="240" cy="160" r="160"/>
-            <circle cx="240" cy="240" r="40" stroke-dasharray="4 4"/>
-            <circle cx="240" cy="240" r="80"/>
-            <circle cx="240" cy="240" r="120" stroke-dasharray="6 6"/>
-            <circle cx="240" cy="240" r="160"/>
-          </g>
-          <line x1="240" y1="110" x2="240" y2="152" stroke="#c8bea8" stroke-width="3" stroke-linecap="round"/>
-          <line x1="240" y1="168" x2="240" y2="232" stroke="#c8bea8" stroke-width="3" stroke-linecap="round"/>
-          <line x1="240" y1="248" x2="240" y2="290" stroke="#c8bea8" stroke-width="3" stroke-linecap="round"/>
-          <line x1="480" y1="90" x2="480" y2="310" stroke="#1f2736" stroke-width="6"/>
-          <line x1="480" y1="185" x2="480" y2="215" stroke="#56d8f5" stroke-width="5" opacity="0.9"/>
-          <line x1="480" y1="155" x2="480" y2="175" stroke="#56d8f5" stroke-width="4" opacity="0.6"/>
-          <line x1="480" y1="225" x2="480" y2="245" stroke="#56d8f5" stroke-width="4" opacity="0.6"/>
-          <line x1="480" y1="130" x2="480" y2="145" stroke="#56d8f5" stroke-width="3" opacity="0.3"/>
-          <line x1="480" y1="255" x2="480" y2="270" stroke="#56d8f5" stroke-width="3" opacity="0.3"/>
-          <defs>
-            <radialGradient id="optics-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(300 200) rotate(90) scale(160)">
-              <stop stop-color="#56d8f5" stop-opacity="0.8"/>
-              <stop offset="1" stop-color="#0e131e" stop-opacity="0"/>
-            </radialGradient>
-          </defs>
-        </svg>
-      </div>
-    `;
-  }
-
   private async initHeroVisual(): Promise<void> {
     const stage = this.container.querySelector<HTMLElement>(".course-hero-stage");
     if (!stage) return;
 
     const pres = getCoursePresentation(this.course.slug);
-    if (pres.visualKind === "optics-3d" && pres.visualLoader) {
+    if (pres.visualLoader) {
       try {
         const mod = await pres.visualLoader();
         if (this.disposed) return;
-        const visual = (await mod.initCourseVisual(stage)) as CourseVisualScene;
+        const visual = (await (mod as { initCourseVisual: (c: HTMLElement) => Promise<CourseVisualScene> }).initCourseVisual(stage));
         if (this.disposed) {
           visual.dispose();
           return;
@@ -326,9 +294,11 @@ export class CoursePageView {
           return;
         }
 
-        const btn = target?.closest<HTMLButtonElement>("button.download[data-id]");
+        const btn = target?.closest<HTMLButtonElement>(
+          "button.download[data-id], button.download[data-download-id]",
+        );
         if (!btn || btn.disabled) return;
-        const id = btn.dataset.id;
+        const id = btn.dataset.id || btn.dataset.downloadId;
         if (id) {
           void this.handleDownload(id);
         }
@@ -527,16 +497,9 @@ export class CoursePageView {
   }
 
   private getDownloadButton(r: CuratedResource): string {
-    const isChecking = this.checkingResourceId === r.id;
+    const isChecking = getActiveCheckingId() === r.id;
     const avail = getCachedAvailability(r.id);
-    const state: ResourceRuntimeState | undefined = avail
-      ? {
-          available: avail.available,
-          status: avail.status,
-          message: avail.message || "",
-        }
-      : undefined;
-    return renderDownloadButtonHtml(r, isChecking, state);
+    return renderDownloadButtonHtml(r, isChecking, avail);
   }
 
   private updateDownloadsInDom(): void {
@@ -547,18 +510,11 @@ export class CoursePageView {
       const resource = resources.find((item) => item.id === id);
       const btn = row.querySelector(".download") as HTMLButtonElement | null;
       if (!resource || !btn) continue;
-      const isChecking = this.checkingResourceId === id;
+      const isChecking = getActiveCheckingId() === id;
       const avail = getCachedAvailability(id);
-      const state: ResourceRuntimeState | undefined = avail
-        ? {
-            available: avail.available,
-            status: avail.status,
-            message: avail.message || "",
-          }
-        : undefined;
 
       const template = document.createElement("template");
-      template.innerHTML = renderDownloadButtonHtml(resource, isChecking, state);
+      template.innerHTML = renderDownloadButtonHtml(resource, isChecking, avail);
       const next = template.content.firstElementChild as HTMLButtonElement;
       if (!next || btn.outerHTML === next.outerHTML) continue;
 
@@ -585,19 +541,20 @@ export class CoursePageView {
   private async handleDownload(id: string): Promise<void> {
     const r = resources.find((item) => item.id === id);
     if (!r || !r.published) return;
-    if (this.checkingResourceId === id) return;
+    if (getActiveCheckingId() !== null) return;
 
+    setActiveCheckingId(id);
     this.checkingResourceId = id;
-    this.showFeedback(`در حال بررسی و آماده‌سازی دانلود «${r.title}»...`, "info");
-    this.updateDownloadsInDom();
 
     try {
+      this.showFeedback(`در حال بررسی و آماده‌سازی دانلود «${r.title}»...`, "info");
+      this.updateDownloadsInDom();
       const check = await checkSingleDownload(id);
       if (this.disposed) return;
 
       if (check.ok && check.available) {
         this.showFeedback(check.message || `دانلود «${r.title}» آغاز شد.`, "info");
-        triggerHiddenDownload(id);
+        triggerHiddenDownload(id, check.downloadPath);
       } else {
         this.showFeedback(
           check.message || "امکان دانلود این فایل در حال حاضر فراهم نیست. لطفاً دوباره تلاش کنید.",
@@ -612,16 +569,24 @@ export class CoursePageView {
         );
       }
     } finally {
-      if (!this.disposed) {
-        this.checkingResourceId = null;
-        this.updateDownloadsInDom();
-        // Restore focus if button is still enabled
-        const btn = this.container.querySelector<HTMLButtonElement>(
-          `button.download[data-id="${id}"]:not(:disabled)`,
-        );
-        btn?.focus({ preventScroll: true });
+      clearActiveCheckingId(id);
+      this.checkingResourceId = null;
+      try {
+        if (!this.disposed) {
+          this.updateDownloadsInDom();
+          this.restoreFocus(id);
+        }
+      } catch {
+        // ignore DOM error on unmounted view
       }
     }
+  }
+
+  private restoreFocus(id: string): void {
+    const btn = this.container.querySelector<HTMLButtonElement>(
+      `button.download[data-id="${id}"]:not(:disabled), button.download[data-download-id="${id}"]:not(:disabled)`,
+    );
+    btn?.focus({ preventScroll: true });
   }
 
   private showFeedback(message: string, tone: "info" | "error" = "info"): void {
@@ -654,6 +619,10 @@ export class CoursePageView {
 
   public dispose(): void {
     this.disposed = true;
+    if (this.checkingResourceId !== null) {
+      clearActiveCheckingId(this.checkingResourceId);
+      this.checkingResourceId = null;
+    }
     if (this.activeVisual) {
       this.activeVisual.dispose();
       this.activeVisual = null;

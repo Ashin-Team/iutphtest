@@ -13,9 +13,49 @@ export interface CoursePresentation {
   lead: string;
   secondary?: string;
   topics?: string[];
-  visualKind: "optics-3d" | "text-only";
+  visualKind: "3d-scene" | "text-only";
   visualLoader?: () => Promise<{ initCourseVisual: (container: HTMLElement) => Promise<unknown> }>;
+  fallbackSvg?: string;
 }
+
+const OPTICS_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 520 260" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="optics-beam" x1="1" y1="0" x2="0" y2="0">
+          <stop offset="0%" stop-color="#56d8f5" stop-opacity="0.9" />
+          <stop offset="60%" stop-color="#56d8f5" stop-opacity="0.5" />
+          <stop offset="100%" stop-color="#56d8f5" stop-opacity="0.2" />
+        </linearGradient>
+      </defs>
+      <rect x="20" y="240" width="480" height="8" rx="4" fill="#425268" />
+      <!-- Laser Emitter -->
+      <rect x="420" y="90" width="70" height="36" rx="4" fill="#334358" stroke="#56d8f5" stroke-width="1.5" />
+      <text x="455" y="113" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">لیزر He-Ne</text>
+      <!-- Incident Beam -->
+      <rect x="290" y="103" width="130" height="10" fill="url(#optics-beam)" />
+      <!-- Double-slit diaphragm -->
+      <line x1="290" y1="50" x2="290" y2="230" stroke="#7a92ad" stroke-width="6" />
+      <line x1="290" y1="92" x2="290" y2="102" stroke="#0e131e" stroke-width="8" />
+      <line x1="290" y1="114" x2="290" y2="124" stroke="#0e131e" stroke-width="8" />
+      <text x="290" y="38" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">روزنه‌های دوتایی</text>
+      <!-- Wavefront Arcs -->
+      <path d="M 285 97 A 30 30 0 0 0 260 75" fill="none" stroke="#56d8f5" stroke-width="1.5" opacity="0.7" />
+      <path d="M 285 119 A 30 30 0 0 1 260 141" fill="none" stroke="#56d8f5" stroke-width="1.5" opacity="0.7" />
+      <path d="M 285 97 A 60 60 0 0 0 235 55" fill="none" stroke="#56d8f5" stroke-width="1.5" opacity="0.5" />
+      <path d="M 285 119 A 60 60 0 0 1 235 161" fill="none" stroke="#56d8f5" stroke-width="1.5" opacity="0.5" />
+      <!-- Detector Screen -->
+      <rect x="60" y="45" width="16" height="170" rx="3" fill="#1b2533" stroke="#425268" stroke-width="1.5" />
+      <!-- Interference Fringes on Screen -->
+      <line x1="68" y1="60" x2="68" y2="70" stroke="#56d8f5" stroke-width="8" opacity="0.25" />
+      <line x1="68" y1="80" x2="68" y2="92" stroke="#56d8f5" stroke-width="8" opacity="0.65" />
+      <line x1="68" y1="100" x2="68" y2="120" stroke="#e0f8ff" stroke-width="8" opacity="1.0" />
+      <line x1="68" y1="128" x2="68" y2="140" stroke="#56d8f5" stroke-width="8" opacity="0.65" />
+      <line x1="68" y1="150" x2="68" y2="160" stroke="#56d8f5" stroke-width="8" opacity="0.25" />
+      <text x="68" y="32" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">پرده تداخل</text>
+    </svg>
+  </div>
+`;
 
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
@@ -23,8 +63,9 @@ export const coursePresentations: Record<string, CoursePresentation> = {
     lead: "بررسی تجربی رفتار موجی نور، پدیده‌های تداخل، پراش فرانهوفر و تداخل‌سنجی در محیط آزمایشگاه.",
     secondary: "شامل دستورکار مصوب، گزارشکارهای تفصیلی تداخل‌سنج مایکلسون، دو شکاف یانگ و قانون مالوس.",
     topics: ["تداخل امواج نوری", "تداخل‌سنج مایکلسون", "پراش فرانهوفر", "قطبش و قانون مالوس"],
-    visualKind: "optics-3d",
+    visualKind: "3d-scene",
     visualLoader: () => import("./courseVisuals/optics.js"),
+    fallbackSvg: OPTICS_FALLBACK_SVG,
   },
   "lab-physics-1": {
     slug: "lab-physics-1",
