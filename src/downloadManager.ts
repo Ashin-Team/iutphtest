@@ -66,6 +66,21 @@ export type CheckDownloadResponse = {
 const availabilityCache = new Map<string, DownloadAvailability>();
 let availabilityPromise: Promise<Record<string, DownloadAvailability>> | null = null;
 const inFlightChecks = new Map<string, Promise<CheckDownloadResponse>>();
+let activeCheckingId: string | null = null;
+
+export function getActiveCheckingId(): string | null {
+  return activeCheckingId;
+}
+
+export function setActiveCheckingId(id: string | null): void {
+  activeCheckingId = id;
+}
+
+export function clearActiveCheckingId(id?: string | null): void {
+  if (!id || activeCheckingId === id) {
+    activeCheckingId = null;
+  }
+}
 
 function escapeHtml(str: string): string {
   return str
@@ -170,6 +185,7 @@ export function setCachedAvailability(
 export function clearAvailabilityCache(): void {
   availabilityCache.clear();
   availabilityPromise = null;
+  clearActiveCheckingId();
 }
 
 /**
@@ -204,9 +220,13 @@ export async function checkSingleDownload(resourceId: string): Promise<CheckDown
             ? data.status
             : res.status === 404
               ? "missing"
-              : res.status === 503
-                ? "upstream_error"
-                : "http_error";
+              : res.status === 409
+                ? "ambiguous"
+                : res.status === 422
+                  ? "invalid_mime"
+                  : res.status === 503
+                    ? "upstream_error"
+                    : "http_error";
 
         const serverMessage =
           data && typeof data.message === "string" && data.message.trim()
@@ -215,7 +235,11 @@ export async function checkSingleDownload(resourceId: string): Promise<CheckDown
               ? "ارتباط با سرور مخزن فایل برقرار نشد. لطفاً چند لحظه دیگر دوباره تلاش کنید."
               : res.status === 404
                 ? "منبع درخواستی در فهرست کتابخانه وجود ندارد."
-                : `خطای سرور (${res.status})`;
+                : res.status === 409
+                  ? "چندین فایل با نام مشابه در مخزن یافت شد."
+                  : res.status === 422
+                    ? "قالب فایل درخواستی معتبر نیست."
+                    : `خطای سرور (${res.status})`;
 
         // Update cache for permanent failure statuses only
         if (
@@ -251,21 +275,44 @@ export async function checkSingleDownload(resourceId: string): Promise<CheckDown
           ? data.message
           : isSuccess
             ? "فایل برای دانلود آماده است."
-            : "این فایل در دسترس نیست.";
+            : status === "unconfigured"
+              ? "این منبع هنوز در مخزن فایل پیکربندی نشده است."
+              : "این فایل در دسترس نیست.";
       const downloadPath =
-        typeof data?.downloadPath === "string"
+        isSuccess && typeof data?.downloadPath === "string" && data.downloadPath.startsWith("/api/download")
           ? data.downloadPath
-          : `/api/download/${encodeURIComponent(resourceId)}`;
+          : isSuccess
+            ? `/api/download/${encodeURIComponent(resourceId)}`
+            : null;
 
-      availabilityCache.set(resourceId, {
-        available: isSuccess,
-        status,
-        message,
-        downloadPath,
-        sizeBytes: typeof data?.sizeBytes === "number" ? data.sizeBytes : null,
-        mimeType: typeof data?.mimeType === "string" ? data.mimeType : null,
-        verifiedAt: now,
-      });
+      if (isSuccess) {
+        availabilityCache.set(resourceId, {
+          available: true,
+          status,
+          message,
+          downloadPath,
+          sizeBytes: typeof data?.sizeBytes === "number" ? data.sizeBytes : null,
+          mimeType: typeof data?.mimeType === "string" ? data.mimeType : null,
+          verifiedAt: now,
+        });
+      } else {
+        if (
+          status === "missing" ||
+          status === "ambiguous" ||
+          status === "invalid_mime" ||
+          status === "unconfigured"
+        ) {
+          availabilityCache.set(resourceId, {
+            available: false,
+            status,
+            message,
+            downloadPath: null,
+            sizeBytes: null,
+            mimeType: null,
+            verifiedAt: now,
+          });
+        }
+      }
 
       return {
         ok: isSuccess,
@@ -294,10 +341,9 @@ export async function checkSingleDownload(resourceId: string): Promise<CheckDown
 }
 
 /**
- * Trigger browser download via hidden iframe
- * Restores explicit iframe=1 marker and cache-busting timestamp
+ * Reuse or create exactly one #download-frame hidden iframe per document.
  */
-export function triggerHiddenDownload(resourceId: string): void {
+export function getOrCreateHiddenDownloadFrame(): HTMLIFrameElement {
   let frame = document.querySelector<HTMLIFrameElement>("#download-frame");
   if (!frame) {
     frame = document.createElement("iframe");
@@ -309,7 +355,27 @@ export function triggerHiddenDownload(resourceId: string): void {
     frame.tabIndex = -1;
     document.body.appendChild(frame);
   }
-  frame.src = `/api/download/${encodeURIComponent(resourceId)}?iframe=1&ts=${Date.now()}`;
+  return frame;
+}
+
+/**
+ * Trigger browser download via hidden iframe
+ * Restores explicit iframe=1 marker and cache-busting timestamp
+ */
+export function triggerHiddenDownload(
+  resourceId: string,
+  downloadPath?: string | null,
+): void {
+  const frame = getOrCreateHiddenDownloadFrame();
+  const basePath =
+    downloadPath &&
+    downloadPath.startsWith("/api/download") &&
+    !downloadPath.startsWith("/api/download/..") &&
+    !downloadPath.startsWith("//")
+      ? downloadPath
+      : `/api/download/${encodeURIComponent(resourceId)}`;
+  const separator = basePath.includes("?") ? "&" : "?";
+  frame.src = `${basePath}${separator}iframe=1&ts=${Date.now()}`;
 }
 
 /**
@@ -337,25 +403,28 @@ export function setupDownloadErrorListener(
   return () => window.removeEventListener("message", handler);
 }
 
+const downloadIconSvg = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4"/></svg>`;
+
 /**
  * Generate standardized, secure HTML for download action button.
  * Strict HTML escaping for title, id, and reasons.
- * Restores quiet .button.download styling (no generic .primary override).
+ * Restores canonical SVG download icon, .download-spinner animation,
+ * and quiet .button.download styling (no generic .primary override).
  */
 export function renderDownloadButtonHtml(
   resource: { id: string; title: string },
   isChecking: boolean,
-  state?: ResourceRuntimeState,
+  state?: ResourceRuntimeState | DownloadAvailability,
 ): string {
   const escapedId = escapeHtml(resource.id);
   const escapedTitle = escapeHtml(resource.title);
 
   if (isChecking) {
-    return `<button class="button download checking" type="button" data-id="${escapedId}" data-download-id="${escapedId}" disabled aria-busy="true" title="در حال بررسی فایل..." aria-label="در حال آماده‌سازی دانلود ${escapedTitle}"><span class="download-spinner"></span><span>بررسی...</span></button>`;
+    return `<button class="button download checking" type="button" data-id="${escapedId}" data-download-id="${escapedId}" disabled aria-busy="true" title="در حال بررسی فایل..." aria-label="در حال آماده‌سازی دانلود ${escapedTitle}"><span class="download-spinner">${downloadIconSvg}</span><span>بررسی...</span></button>`;
   }
 
   if (state?.available) {
-    return `<button class="button download" type="button" data-id="${escapedId}" data-download-id="${escapedId}" title="دانلود ${escapedTitle}" aria-label="دانلود ${escapedTitle}"><span>دانلود</span></button>`;
+    return `<button class="button download" type="button" data-id="${escapedId}" data-download-id="${escapedId}" title="دانلود ${escapedTitle}" aria-label="دانلود ${escapedTitle}">${downloadIconSvg}<span>دانلود</span></button>`;
   }
 
   if (
@@ -367,14 +436,21 @@ export function renderDownloadButtonHtml(
   ) {
     const reason = state.message || "این فایل در حال حاضر در دسترس نیست";
     const escapedReason = escapeHtml(reason);
-    return `<button class="button download" type="button" data-id="${escapedId}" data-download-id="${escapedId}" disabled title="${escapedReason}" aria-label="دانلود ${escapedTitle}؛ ناموجود"><span>ناموجود</span></button>`;
+    return `<button class="button download" type="button" data-id="${escapedId}" data-download-id="${escapedId}" disabled title="${escapedReason}" aria-label="دانلود ${escapedTitle}؛ ناموجود">${downloadIconSvg}<span>ناموجود</span></button>`;
   }
 
   if (state && (state.status === "upstream_error" || state.status === "network_error")) {
-    const reason = state.message || "خطا در ارتباط با مخزن فایل؛ برای تلاش مجدد کلیک کنید";
+    // Transient error: Keep button enabled as "دانلود" so user can retry immediately
+    const reason = state.message || `دانلود ${escapedTitle}`;
     const escapedReason = escapeHtml(reason);
-    return `<button class="button download retry" type="button" data-id="${escapedId}" data-download-id="${escapedId}" title="${escapedReason}" aria-label="تلاش مجدد برای دانلود ${escapedTitle}"><span>تلاش مجدد</span></button>`;
+    return `<button class="button download" type="button" data-id="${escapedId}" data-download-id="${escapedId}" title="${escapedReason}" aria-label="دانلود ${escapedTitle}">${downloadIconSvg}<span>دانلود</span></button>`;
   }
 
-  return `<button class="button download" type="button" data-id="${escapedId}" data-download-id="${escapedId}" disabled title="دانلود به‌زودی" aria-label="دانلود ${escapedTitle}؛ به‌زودی"><span>به‌زودی</span></button>`;
+  if (state && state.status === "unconfigured") {
+    const reason = state.message || "دانلود به‌زودی";
+    const escapedReason = escapeHtml(reason);
+    return `<button class="button download" type="button" data-id="${escapedId}" data-download-id="${escapedId}" disabled title="${escapedReason}" aria-label="دانلود ${escapedTitle}؛ به‌زودی">${downloadIconSvg}<span>به‌زودی</span></button>`;
+  }
+
+  return `<button class="button download" type="button" data-id="${escapedId}" data-download-id="${escapedId}" disabled title="دانلود به‌زودی" aria-label="دانلود ${escapedTitle}؛ به‌زودی">${downloadIconSvg}<span>به‌زودی</span></button>`;
 }

@@ -19,6 +19,10 @@ import {
   checkSingleDownload,
   setupDownloadErrorListener,
   renderDownloadButtonHtml,
+  triggerHiddenDownload,
+  getActiveCheckingId,
+  setActiveCheckingId,
+  clearActiveCheckingId,
   type ResourceRuntimeState,
 } from "./downloadManager.js";
 import { searchGlobal, renderGlobalSearchResultsHtml } from "./globalSearch.js";
@@ -331,11 +335,10 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
   const categoriesGroupEl = document.querySelector<HTMLElement>("#categories-group")!;
 
   const resourceStates = new Map<string, ResourceRuntimeState>();
-  let checkingResourceId: string | null = null;
 
   const downloadButtonHtml = (r: CuratedResource): string => {
-    const isChecking = checkingResourceId === r.id;
-    const state = resourceStates.get(r.id);
+    const isChecking = getActiveCheckingId() === r.id;
+    const state = getCachedAvailability(r.id) ?? resourceStates.get(r.id);
     return renderDownloadButtonHtml(r, isChecking, state);
   };
 
@@ -344,8 +347,8 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
       const resource = resources.find((r) => r.id === row.dataset.id);
       const button = row.querySelector<HTMLButtonElement>(".download");
       if (!resource || !button) return;
-      const isChecking = checkingResourceId === resource.id;
-      const state = resourceStates.get(resource.id);
+      const isChecking = getActiveCheckingId() === resource.id;
+      const state = getCachedAvailability(resource.id) ?? resourceStates.get(resource.id);
       const template = document.createElement("template");
       template.innerHTML = renderDownloadButtonHtml(resource, isChecking, state);
       const next = template.content.firstElementChild as HTMLButtonElement;
@@ -374,37 +377,25 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
     showFeedback(msg, "error");
   });
 
-  function getOrCreateHiddenDownloadFrame(): HTMLIFrameElement {
-    let frame = document.querySelector<HTMLIFrameElement>("#download-frame");
-    if (!frame) {
-      frame = document.createElement("iframe");
-      frame.id = "download-frame";
-      frame.name = "download-frame";
-      frame.hidden = true;
-      frame.style.display = "none";
-      frame.setAttribute("aria-hidden", "true");
-      frame.tabIndex = -1;
-      document.body.appendChild(frame);
-    }
-    return frame;
-  }
-
   const handleDownloadClick = async (id: string) => {
-    if (checkingResourceId) return;
+    if (getActiveCheckingId() !== null) return;
     const resource = resources.find((r) => r.id === id);
     if (!resource) return;
 
     const restoreFocus =
       document.activeElement instanceof HTMLButtonElement &&
-      document.activeElement.dataset.downloadId === id;
-    checkingResourceId = id;
-    showFeedback(
-      `در حال بررسی و آماده‌سازی دانلود «${resource.title}»...`,
-      "info",
-    );
-    updateDownloadsInDom();
+      (document.activeElement.dataset.downloadId === id ||
+        document.activeElement.dataset.id === id);
+
+    setActiveCheckingId(id);
 
     try {
+      showFeedback(
+        `در حال بررسی و آماده‌سازی دانلود «${resource.title}»...`,
+        "info",
+      );
+      updateDownloadsInDom();
+
       const check = await checkSingleDownload(id);
       if (!check.ok || !check.available) {
         const status = check.status || "upstream_error";
@@ -426,8 +417,7 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
         return;
       }
 
-      const frame = getOrCreateHiddenDownloadFrame();
-      frame.src = `/api/download/${encodeURIComponent(id)}?iframe=1&ts=${Date.now()}`;
+      triggerHiddenDownload(id, check.downloadPath);
 
       showFeedback(
         check.message || `دانلود «${resource.title}» آغاز شد.`,
@@ -439,14 +429,18 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
         "error",
       );
     } finally {
-      checkingResourceId = null;
-      updateDownloadsInDom();
-      if (restoreFocus && document.activeElement === document.body) {
-        catalogEl
-          .querySelector<HTMLButtonElement>(
-            `[data-download-id="${id}"]:not(:disabled)`,
-          )
-          ?.focus({ preventScroll: true });
+      clearActiveCheckingId(id);
+      try {
+        updateDownloadsInDom();
+        if (restoreFocus) {
+          catalogEl
+            .querySelector<HTMLButtonElement>(
+              `button.download[data-download-id="${id}"]:not(:disabled), button.download[data-id="${id}"]:not(:disabled)`,
+            )
+            ?.focus({ preventScroll: true });
+        }
+      } catch {
+        // ignore DOM error
       }
     }
   };
@@ -454,10 +448,10 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
   catalogEl.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
     const downloadButton = target?.closest<HTMLButtonElement>(
-      "button.download[data-download-id]",
+      "button.download[data-download-id], button.download[data-id]",
     );
     if (!downloadButton || downloadButton.disabled) return;
-    const resourceId = downloadButton.dataset.downloadId;
+    const resourceId = downloadButton.dataset.downloadId || downloadButton.dataset.id;
     if (resourceId) {
       void handleDownloadClick(resourceId);
     }
