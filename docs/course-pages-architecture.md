@@ -128,9 +128,17 @@ To ensure optimal performance and prevent WebGL initialization from stalling use
 
 ## 6. Physical Model & Implementation of the Optics Simulation
 
-The 3D Optics simulation (`src/courseVisuals/optics.ts`) models a physical Young's double-slit interference and diffraction apparatus along an optical rail.
+The 3D Optics simulation (`src/courseVisuals/optics.ts`) models a physical Young's double-slit wave interference apparatus on a machined steel optical bench, combining Fraunhofer single-slit diffraction envelopes with double-slit interference in the far-field approximation.
 
-### 6.1 Mathematical Formulation
+### 6.1 Scientific Model & Apparatus Arrangement
+
+The apparatus elements are arranged sequentially along the optical bench axis ($y = -0.6$, rail at $y = -1.8$):
+1. **Laser Emitter ($x = 3.2$):** A coherent monochromatic laser source rendered in false-colour cyan (`#56d8f5`) for high contrast and visual harmony with the departmental palette (distinguished from physical red 632.8 nm He-Ne emission).
+2. **Beam-Conditioning Optic ($x = 2.05$):** A precision brass mounting ring, holder post, and anti-reflective lens element serving as a schematic collimator / beam-expander stage that widens the beam into a coherent sheet spanning $z \in [-0.80, +0.80]$.
+3. **Double-Slit Diaphragm ($x = 1.20$):** Machined metal plate with genuine open slit apertures at $z = \pm d/2 = \pm 0.60$ and an opaque central barrier of width $d - a = 0.96$.
+4. **Observation Screen ($x = -3.20$):** Observation detector with analytical far-field fringe distribution.
+
+#### Mathematical Formulation
 
 1. **Fraunhofer Diffraction Factor (Single Slit):**
    For slit width $a$, wavelength $\lambda$, and angular position $\theta$:
@@ -159,6 +167,7 @@ The 3D Optics simulation (`src/courseVisuals/optics.ts`) models a physical Young
 - **PBR Materials & Lighting:** Balanced studio lighting across metallic/roughness PBR materials (optical rail, mounts, laser body, detector plate).
 - **Responsive Framing:** Dynamic aspect and width camera calculation on resize, preventing clipping or diorama-shrinking across mobile, tablet, and desktop viewports.
 - **State Synchronization & Lifecycle:** Canvas container exposes dynamic `data-motion` attribute (`running`, `static`, `paused`, `context-lost`, `disposed`) for accessibility and automated testing. Disconnects observers, cancels RAF, and disposes GPU resources on unmount.
+- **Lifecycle Cleanup on Disposal:** CoursePageView now cleanly unregisters window `popstate` listeners and clears pending anchor highlight timers in `dispose()`, preventing memory leaks and dangling DOM operations across page unmounts.
 
 ---
 
@@ -203,11 +212,11 @@ npm test
 
 | Test File | Test Count | Status | Scope |
 | :--- | :-: | :-: | :--- |
-| `tests/optics.spec.js` | 10 | Passed | Math models (`sinc`, `diffraction`, `interference`), WebGL mount, non-blocking render, reduced motion, context loss recovery, fallback SVG, negative control, mobile bounds, physical aperture geometry & illumination invariants, incident planar guides replacing slabs. |
+| `tests/optics.spec.js` | 12 | Passed | Math models (`sinc`, `diffraction`, `interference`), WebGL mount, non-blocking render, reduced motion, context loss recovery, fallback SVG, negative control, mobile bounds, physical aperture geometry & illumination invariants, incident planar guides replacing slabs, CoursePageView lifecycle disposal, GPU mesh scene graph inspection. |
 | `tests/ui.spec.js` | 37 | Passed | RTL layouts (320px to 1920px), multi-column grids, navigation, Persian search, empty state reset, 11 course routes, compatibility adapter, mobile hamburger drawer, adjacent header controls. |
 | `tests/hero.spec.js` | 9 | Passed | Kinetic dipole field mathematics, pointer bounded displacement, WebGL fallback, context loss recovery, responsive camera framing. |
 | `tests/motion.spec.js` | 13 | Passed | Page entrance motion, visibility observer pause/resume, availability preserving DOM focus, keyboard skip links, touch scroll. |
 | `tests/download.spec.js` | 3 | 2 Passed, 1 Skipped | Hidden-iframe download flow on `/library.html` and course detail page, XML parser, 503 retry, XSS defense. *(Live IUTBox smoke test skipped when env unset)* |
 | `tests/backend.spec.js` | 6 | Passed | HTTPS config enforcement, curated 86-file catalog data model validation, 4-level WebDAV path matching, health/download endpoints. |
 | `tests/challenger_stress_download.spec.js` | 6 | Passed | Concurrency stress testing, status code matrix (404/409/422 permanent disable), 503 transient retry, single-lock in-flight gate, surgical DOM focus. |
-| **Total** | **84** | **83 Passed, 1 Skipped** | **0 Failures across the entire repository.** |
+| **Total** | **86** | **85 Passed, 1 Skipped** | **0 Failures across the entire repository.** |
