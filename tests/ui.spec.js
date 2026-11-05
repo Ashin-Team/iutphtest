@@ -134,6 +134,34 @@ for (const width of [320, 360, 375, 390, 520, 600, 700, 768, 1024, 1440, 1920]) 
         }
       }
 
+      // Mobile header controls adjacency: search and hamburger side-by-side with 8-16px gap
+      if (width <= 700) {
+        const searchBtn = page.locator("#header-search-trigger");
+        const toggleBtn = page.locator(".mobile-nav-toggle");
+        await expect(searchBtn).toBeVisible();
+        await expect(toggleBtn).toBeVisible();
+
+        const sBox = await searchBtn.boundingBox();
+        const tBox = await toggleBtn.boundingBox();
+        expect(sBox.height).toBeGreaterThanOrEqual(44);
+        expect(sBox.width).toBeGreaterThanOrEqual(44);
+        expect(tBox.height).toBeGreaterThanOrEqual(44);
+        expect(tBox.width).toBeGreaterThanOrEqual(44);
+
+        const sCenterY = sBox.y + sBox.height / 2;
+        const tCenterY = tBox.y + tBox.height / 2;
+        expect(Math.abs(sCenterY - tCenterY)).toBeLessThanOrEqual(2);
+
+        const btnGap = Math.abs(sBox.x - (tBox.x + tBox.width));
+        expect(btnGap).toBeGreaterThanOrEqual(8);
+        expect(btnGap).toBeLessThanOrEqual(16);
+
+        const brandBox = await page.locator("header .brand").boundingBox();
+        expect(brandBox.x + brandBox.width).toBeLessThanOrEqual(width);
+        expect(sBox.x).toBeGreaterThanOrEqual(0);
+        expect(tBox.x).toBeGreaterThanOrEqual(0);
+      }
+
       expect(errors).toEqual([]);
       expect(external).toEqual([]);
       expect(failures).toEqual([]);

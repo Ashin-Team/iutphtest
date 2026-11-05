@@ -58,7 +58,7 @@ The system catalogs exactly **11 courses** and **86 published resources** strict
 
 | # | Course Slug | Persian Title | Type | Level | Published Files | Hero Presentation |
 | :-: | :--- | :--- | :--- | :--- | :-: | :--- |
-| 1 | `lab-optics` | آزمایشگاه اپتیک | laboratory | کارشناسی | 17 | 3D Wave Interference Pilot (`optics-3d`) |
+| 1 | `lab-optics` | آزمایشگاه اپتیک | laboratory | کارشناسی | 17 | 3D Wave Interference Pilot (`3d-scene`) |
 | 2 | `lab-physics-1` | آزمایشگاه فیزیک پایه ۱ | laboratory | کارشناسی | 11 | Restrained text-first (`text-only`) |
 | 3 | `lab-physics-2` | آزمایشگاه فیزیک پایه ۲ | laboratory | کارشناسی | 10 | Restrained text-first (`text-only`) |
 | 4 | `lab-physics-3` | آزمایشگاه فیزیک ۳ | laboratory | کارشناسی | 2 | Restrained text-first (`text-only`) |
@@ -84,12 +84,13 @@ export interface CoursePresentation {
   lead: string;
   secondary?: string;
   topics?: string[];
-  visualKind: "optics-3d" | "text-only";
+  visualKind: "3d-scene" | "text-only";
   visualLoader?: () => Promise<{ initCourseVisual: (container: HTMLElement) => Promise<unknown> }>;
+  fallbackSvg?: string;
 }
 ```
 
-- Only `lab-optics` configures `visualKind: "optics-3d"` and `visualLoader: () => import("./courseVisuals/optics.js")`.
+- Only `lab-optics` configures `visualKind: "3d-scene"`, `visualLoader: () => import("./courseVisuals/optics.js")`, and an inline accessible `fallbackSvg`.
 - The remaining 10 courses explicitly configure `visualKind: "text-only"` with no visual loader or synthetic graphic.
 
 ### 4.2 3D Visual Scene Interface (`src/courseVisuals/types.ts`)
@@ -119,7 +120,7 @@ To ensure optimal performance and prevent WebGL initialization from stalling use
 2. **Synchronous Catalog Render (`renderCatalog()`):** Resource cards and category filters are rendered immediately. Users can search, filter, and inspect files before any WebGL assets are evaluated.
 3. **Asynchronous Availability (`loadAvailability()`):** Centralized download availability is fetched in the background from `/api/resources` without blocking UI.
 4. **Lazy Visual Loading (`initHeroVisual()`):**
-   - If `visualKind === "optics-3d"`, dynamically imports `./courseVisuals/optics.js`.
+   - If `visualKind === "3d-scene"`, dynamically imports `./courseVisuals/optics.js`.
    - Checks `window.matchMedia("(prefers-reduced-motion: reduce)")`. If reduced motion is active, sets `state = "static"`, renders a single settled frame, and halts the animation loop.
    - If WebGL initialization throws or the context cannot be created, catches error cleanly, unmounts the canvas, and reveals `.course-static-fallback` SVG without throwing or degrading page functionality.
 
@@ -151,8 +152,8 @@ The 3D Optics simulation (`src/courseVisuals/optics.ts`) models a physical Young
 ### 6.2 Key Scientific & Engineering Fixes
 
 - **Slit Geometry Invariants Aligned to Analytical Model:** The physical double-slit aperture width $a$ strictly derives from `OPTICS_CONSTANTS.slitWidth = 0.24` (fixing the prior $0.08$ visual discrepancy). Slit centers are symmetrically placed at $z = \pm d/2 = \pm 0.60$, yielding an exact central opaque divider width of $d - a = 0.96 \ge 0$ and outer wings of $0.48$, eliminating Z-fighting and geometry inversion.
-- **Incident Illumination Coherence:** Replaced the pencil-thin beam (which previously hit only the central opaque divider) with an optical beam expander / collimator stage at $x = 2.05$ that expands into a coherent planar wavefront beam sheet spanning $z \in [-0.82, +0.82]$. This ensures both physical apertures at $z = \pm 0.60$ receive coherent, simultaneous incident illumination.
-- **Outgoing Wavefront Coherence (Option B):** Cylindrical wave arcs emerge with a shared phase reference directly from the two aperture coordinates $(x=1.20, z=\pm 0.60)$. Spacing is intentionally and legibly exaggerated (Option B), explicitly decoupled from the optical carrier wavelength ($\lambda = 0.18$) and documented as a schematic phase envelope to prevent visual moiré degradation.
+- **Incident Illumination Coherence:** Replaced the previous opaque mechanical slabs with a precision beam expander / collimator optic stage (featuring a brass mounting ring and subtle anti-reflective lens at $x = 2.05$). The expanded illumination forms a restrained, low-opacity coherent corridor spanning $z \in [-0.80, +0.80]$ that terminates cleanly at the barrier front surface ($x = 1.24$). Guided optical ray paths and thin planar wavefront lines trace coherent phase directly into both slit apertures without clipping through the opaque central divider.
+- **Outgoing Wavefront Coherence & Schematic Scaling:** Cylindrical wave arcs emerge with a shared phase reference directly from the two aperture coordinates $(x=1.20, z=\pm 0.60)$ and are focused cleanly toward the detector screen. Arc spacing is intentionally schematic and illustrative, explicitly dimensionless, and not optical scale (never mislabeled as literal 632.8 nm He-Ne laser wavelength), preserving educational legibility and preventing visual moiré artifacts.
 - **Detector Screen Visibility:** Open peripheral frame (top, bottom, side bars) leaving the detector screen face 100% visible from all camera angles without occlusion.
 - **Precomputed Texture Performance:** Pre-computes far-field Fraunhofer intensity distribution once onto a 2D offscreen canvas texture, eliminating per-frame pixel processing loops in `requestAnimationFrame`.
 - **PBR Materials & Lighting:** Balanced studio lighting across metallic/roughness PBR materials (optical rail, mounts, laser body, detector plate).
@@ -166,8 +167,8 @@ The 3D Optics simulation (`src/courseVisuals/optics.ts`) models a physical Young
 On mobile viewports ($< 700\text{px}$):
 1. **Elimination of Dead Whitespace:** Removed contradictory `min-height: 380px/400px` constraints. The hero height is derived from content with a bounded stage (~$290\text{px}$), bringing the badge, title, and lead into natural proximity with the breadcrumb while eliminating the large empty dark void between the CTA and the resource catalog.
 2. **First-Fold Reachability:** The course catalog heading and first resource row appear on the first mobile screen fold ($y \le 600\text{px}$), with `scroll-margin-top: 24px` on `#catalog-section` for smooth anchor jumps.
-3. **Unified Composition:** The 3D canvas is embedded inside `.course-hero-optics` behind a subtle linear top-to-bottom mask and balanced text scrim, eliminating detached stage boxes.
-4. **Compact Search Trigger:** The header search trigger renders as a compact 44x44px accessible icon-only button, preventing multi-line header wrapping.
+3. **Unified Composition:** The 3D canvas is embedded inside `.course-hero-lab-optics` behind a subtle linear top-to-bottom mask and balanced text scrim, eliminating detached stage boxes.
+4. **Adjacent Header Controls:** Semantic `.header-actions` flex container groups `#header-search-trigger` and `.mobile-nav-toggle` with a 10px visual gap, $\ge 44\text{px} \times 44\text{px}$ touch targets, and identical vertical centering at the end edge opposite the brand in Persian RTL.
 5. **Touch Safety:** Pointer hit-testing ensures all hero text, CTAs, and filter buttons are fully clickable ($\ge 44\text{px} \times 44\text{px}$).
 
 ---
@@ -202,11 +203,11 @@ npm test
 
 | Test File | Test Count | Status | Scope |
 | :--- | :-: | :-: | :--- |
-| `tests/optics.spec.js` | 9 | Passed | Math models (`sinc`, `diffraction`, `interference`), WebGL mount, non-blocking render, reduced motion, context loss recovery, fallback SVG, negative control, mobile bounds, physical aperture geometry & illumination invariants. |
-| `tests/ui.spec.js` | 37 | Passed | RTL layouts (320px to 1920px), multi-column grids, navigation, Persian search, empty state reset, 11 course routes, compatibility adapter, mobile hamburger drawer. |
+| `tests/optics.spec.js` | 10 | Passed | Math models (`sinc`, `diffraction`, `interference`), WebGL mount, non-blocking render, reduced motion, context loss recovery, fallback SVG, negative control, mobile bounds, physical aperture geometry & illumination invariants, incident planar guides replacing slabs. |
+| `tests/ui.spec.js` | 37 | Passed | RTL layouts (320px to 1920px), multi-column grids, navigation, Persian search, empty state reset, 11 course routes, compatibility adapter, mobile hamburger drawer, adjacent header controls. |
 | `tests/hero.spec.js` | 9 | Passed | Kinetic dipole field mathematics, pointer bounded displacement, WebGL fallback, context loss recovery, responsive camera framing. |
 | `tests/motion.spec.js` | 13 | Passed | Page entrance motion, visibility observer pause/resume, availability preserving DOM focus, keyboard skip links, touch scroll. |
 | `tests/download.spec.js` | 3 | 2 Passed, 1 Skipped | Hidden-iframe download flow on `/library.html` and course detail page, XML parser, 503 retry, XSS defense. *(Live IUTBox smoke test skipped when env unset)* |
 | `tests/backend.spec.js` | 6 | Passed | HTTPS config enforcement, curated 86-file catalog data model validation, 4-level WebDAV path matching, health/download endpoints. |
 | `tests/challenger_stress_download.spec.js` | 6 | Passed | Concurrency stress testing, status code matrix (404/409/422 permanent disable), 503 transient retry, single-lock in-flight gate, surgical DOM focus. |
-| **Total** | **83** | **82 Passed, 1 Skipped** | **0 Failures across the entire repository.** |
+| **Total** | **84** | **83 Passed, 1 Skipped** | **0 Failures across the entire repository.** |

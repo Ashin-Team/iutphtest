@@ -223,7 +223,25 @@ test("mobile hero at 390x844 integrates composition without detached 300px stage
   await expect(headerSearchBtn).toBeVisible();
   const headerSearchBox = await headerSearchBtn.boundingBox();
   expect(headerSearchBox.height).toBeGreaterThanOrEqual(44);
+  expect(headerSearchBox.width).toBeGreaterThanOrEqual(44);
   expect(headerSearchBox.width).toBeLessThanOrEqual(60);
+
+  // Mobile header controls: search and hamburger are adjacent with controlled 8-16px gap
+  const mobileToggle = page.locator(".mobile-nav-toggle");
+  await expect(mobileToggle).toBeVisible();
+  const toggleBox = await mobileToggle.boundingBox();
+  expect(toggleBox.height).toBeGreaterThanOrEqual(44);
+  expect(toggleBox.width).toBeGreaterThanOrEqual(44);
+
+  // Shared vertical center within 2px
+  const searchCenterY = headerSearchBox.y + headerSearchBox.height / 2;
+  const toggleCenterY = toggleBox.y + toggleBox.height / 2;
+  expect(Math.abs(searchCenterY - toggleCenterY)).toBeLessThanOrEqual(2);
+
+  // Visual gap between adjacent search and hamburger buttons is 8-16px (nominally 10px)
+  const headerGap = Math.abs(headerSearchBox.x - (toggleBox.x + toggleBox.width));
+  expect(headerGap).toBeGreaterThanOrEqual(8);
+  expect(headerGap).toBeLessThanOrEqual(16);
 });
 
 test("optics apparatus physical geometry invariants: slit aperture width matches analytical model and illumination reaches both slits", async ({ page }) => {
@@ -264,4 +282,68 @@ test("optics apparatus physical geometry invariants: slit aperture width matches
   const rightApertureOuter = geom.info.rightSlitCenterZ + geom.info.slitWidth / 2; // +0.72
   expect(geom.info.beamSpanZ[0]).toBeLessThanOrEqual(leftApertureOuter);
   expect(geom.info.beamSpanZ[1]).toBeGreaterThanOrEqual(rightApertureOuter);
+});
+
+test("optics incident beam geometry: planar wavefront guides replace opaque white slabs without clipping barrier", async ({ page }) => {
+  await page.goto("/library.html?course=lab-optics");
+  await page.waitForSelector('.course-hero-stage[data-ready="true"]');
+
+  const incidentInfo = await page.evaluate(async () => {
+    const { OpticsSimulation } = await import("/src/courseVisuals/optics.ts");
+    const dummyContainer = document.createElement("div");
+    dummyContainer.style.width = "400px";
+    dummyContainer.style.height = "300px";
+    document.body.appendChild(dummyContainer);
+    const sim = new OpticsSimulation(dummyContainer);
+
+    const group = sim.benchGroup;
+    let slabCount = 0;
+    let incidentGuideCount = 0;
+    let hasLens = false;
+    let hasPrimaryRay = false;
+    let hasCorridor = false;
+
+    group.traverse((obj) => {
+      if (obj.isMesh && obj.geometry?.type === "BoxGeometry") {
+        const p = obj.geometry.parameters;
+        // Check if old bright slab exists (width 0.015, height 0.22, depth 1.60)
+        if (Math.abs(p.width - 0.015) < 0.005 && Math.abs(p.height - 0.22) < 0.01) {
+          slabCount++;
+        }
+        if (Math.abs(p.width - 0.81) < 0.02 && Math.abs(p.depth - 1.60) < 0.05) {
+          hasCorridor = true;
+        }
+      }
+      if (obj.isMesh && obj.geometry?.type === "CylinderGeometry") {
+        const p = obj.geometry.parameters;
+        if (Math.abs(p.radiusTop - 0.32) < 0.02) {
+          hasLens = true;
+        }
+        if (Math.abs(p.radiusTop - 0.04) < 0.01) {
+          hasPrimaryRay = true;
+        }
+      }
+      if (obj.isLine && obj.geometry?.attributes?.position) {
+        // Incident lines have 6 points (with vertical end ticks)
+        if (obj.geometry.attributes.position.count === 6) {
+          incidentGuideCount++;
+        }
+      }
+    });
+
+    sim.dispose();
+    dummyContainer.remove();
+    return { slabCount, incidentGuideCount, hasLens, hasPrimaryRay, hasCorridor };
+  });
+
+  // Old bright white rectangular slabs are completely removed
+  expect(incidentInfo.slabCount).toBe(0);
+
+  // Collimator lens and primary laser ray are present
+  expect(incidentInfo.hasLens).toBe(true);
+  expect(incidentInfo.hasPrimaryRay).toBe(true);
+  expect(incidentInfo.hasCorridor).toBe(true);
+
+  // Exactly 3 elegant planar wavefront guides are present
+  expect(incidentInfo.incidentGuideCount).toBe(3);
 });
