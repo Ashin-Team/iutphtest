@@ -89,6 +89,8 @@ export class CoursePageView {
   private checkingResourceId: string | null = null;
   private disposed = false;
   private downloadErrorUnbind: (() => void) | null = null;
+  private popstateHandler: (() => void) | null = null;
+  private anchorTimers: number[] = [];
 
   constructor(course: Course, container: HTMLElement) {
     this.course = course;
@@ -311,11 +313,13 @@ export class CoursePageView {
     });
 
     // Popstate support
-    window.addEventListener("popstate", () => {
+    this.popstateHandler = () => {
+      if (this.disposed) return;
       const p = new URLSearchParams(window.location.search);
       this.selectedCategory = p.get("category") || "all";
       this.renderCatalog();
-    });
+    };
+    window.addEventListener("popstate", this.popstateHandler);
   }
 
   private syncUrl(): void {
@@ -604,7 +608,8 @@ export class CoursePageView {
     if (!hash || !/^#resource-[A-Za-z0-9_-]+$/.test(hash)) return;
     const targetId = hash.slice(1);
 
-    setTimeout(() => {
+    const timer1 = window.setTimeout(() => {
+      if (this.disposed) return;
       const el = document.getElementById(targetId);
       if (el) {
         const prefersReduced =
@@ -612,13 +617,26 @@ export class CoursePageView {
           window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         el.scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth", block: "center" });
         el.classList.add("resource-anchor-highlight");
-        setTimeout(() => el.classList.remove("resource-anchor-highlight"), 3000);
+        const timer2 = window.setTimeout(() => {
+          if (this.disposed) return;
+          el.classList.remove("resource-anchor-highlight");
+        }, 3000);
+        this.anchorTimers.push(timer2);
       }
     }, 200);
+    this.anchorTimers.push(timer1);
   }
 
   public dispose(): void {
     this.disposed = true;
+    for (const t of this.anchorTimers) {
+      clearTimeout(t);
+    }
+    this.anchorTimers = [];
+    if (this.popstateHandler) {
+      window.removeEventListener("popstate", this.popstateHandler);
+      this.popstateHandler = null;
+    }
     if (this.checkingResourceId !== null) {
       clearActiveCheckingId(this.checkingResourceId);
       this.checkingResourceId = null;
