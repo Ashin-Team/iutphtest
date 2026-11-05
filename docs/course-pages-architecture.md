@@ -150,36 +150,38 @@ The 3D Optics simulation (`src/courseVisuals/optics.ts`) models a physical Young
 
 ### 6.2 Key Scientific & Engineering Fixes
 
-- **Genuine Slit Openings:** Replaced solid occluding box with discrete opaque plates and real geometric gaps at $z = -d/2$ and $z = +d/2$.
-- **Primitive Fix:** Authentic `THREE.Line` cylindrical wave arcs with radial $1/\sqrt{r}$ decay, emerging directly from the two physical slit openings.
-- **Screen Visibility:** Open peripheral frame (top, bottom, side bars) leaving the detector screen face 100% visible from all camera angles.
-- **Texture Performance:** Pre-computes far-field intensity distribution once onto a 2D offscreen canvas texture, eliminating per-frame pixel processing loops in `requestAnimationFrame`.
+- **Slit Geometry Invariants Aligned to Analytical Model:** The physical double-slit aperture width $a$ strictly derives from `OPTICS_CONSTANTS.slitWidth = 0.24` (fixing the prior $0.08$ visual discrepancy). Slit centers are symmetrically placed at $z = \pm d/2 = \pm 0.60$, yielding an exact central opaque divider width of $d - a = 0.96 \ge 0$ and outer wings of $0.48$, eliminating Z-fighting and geometry inversion.
+- **Incident Illumination Coherence:** Replaced the pencil-thin beam (which previously hit only the central opaque divider) with an optical beam expander / collimator stage at $x = 2.05$ that expands into a coherent planar wavefront beam sheet spanning $z \in [-0.82, +0.82]$. This ensures both physical apertures at $z = \pm 0.60$ receive coherent, simultaneous incident illumination.
+- **Outgoing Wavefront Coherence (Option B):** Cylindrical wave arcs emerge with a shared phase reference directly from the two aperture coordinates $(x=1.20, z=\pm 0.60)$. Spacing is intentionally and legibly exaggerated (Option B), explicitly decoupled from the optical carrier wavelength ($\lambda = 0.18$) and documented as a schematic phase envelope to prevent visual moiré degradation.
+- **Detector Screen Visibility:** Open peripheral frame (top, bottom, side bars) leaving the detector screen face 100% visible from all camera angles without occlusion.
+- **Precomputed Texture Performance:** Pre-computes far-field Fraunhofer intensity distribution once onto a 2D offscreen canvas texture, eliminating per-frame pixel processing loops in `requestAnimationFrame`.
 - **PBR Materials & Lighting:** Balanced studio lighting across metallic/roughness PBR materials (optical rail, mounts, laser body, detector plate).
-- **Responsive Framing:** Dynamic aspect and width camera calculation on resize, preventing clipping on mobile viewports.
-- **State Synchronization:** Canvas container exposes dynamic `data-motion` attribute (`running`, `static`, `paused`, `context-lost`, `disposed`) for accessibility and automated testing.
+- **Responsive Framing:** Dynamic aspect and width camera calculation on resize, preventing clipping or diorama-shrinking across mobile, tablet, and desktop viewports.
+- **State Synchronization & Lifecycle:** Canvas container exposes dynamic `data-motion` attribute (`running`, `static`, `paused`, `context-lost`, `disposed`) for accessibility and automated testing. Disconnects observers, cancels RAF, and disposes GPU resources on unmount.
 
 ---
 
-## 7. Mobile Hero Integration Invariants
+## 7. Mobile Hero Integration & Whitespace Optimization
 
 On mobile viewports ($< 700\text{px}$):
-1. **Unified Composition:** The 3D canvas is embedded inside `.course-hero-optics` behind a subtle linear top-to-bottom mask and balanced text scrim, eliminating detached stage boxes.
-2. **Compact Search Trigger:** The header search trigger renders as a compact 44x44px accessible icon-only button, preventing multi-line header wrapping.
-3. **Bounded Vertical Footprint:** Hero height is constrained to $380\text{px} - 410\text{px}$.
-4. **Fast Resource Reach:** First resource heading offset is maintained within first scroll gesture.
+1. **Elimination of Dead Whitespace:** Removed contradictory `min-height: 380px/400px` constraints. The hero height is derived from content with a bounded stage (~$290\text{px}$), bringing the badge, title, and lead into natural proximity with the breadcrumb while eliminating the large empty dark void between the CTA and the resource catalog.
+2. **First-Fold Reachability:** The course catalog heading and first resource row appear on the first mobile screen fold ($y \le 600\text{px}$), with `scroll-margin-top: 24px` on `#catalog-section` for smooth anchor jumps.
+3. **Unified Composition:** The 3D canvas is embedded inside `.course-hero-optics` behind a subtle linear top-to-bottom mask and balanced text scrim, eliminating detached stage boxes.
+4. **Compact Search Trigger:** The header search trigger renders as a compact 44x44px accessible icon-only button, preventing multi-line header wrapping.
 5. **Touch Safety:** Pointer hit-testing ensures all hero text, CTAs, and filter buttons are fully clickable ($\ge 44\text{px} \times 44\text{px}$).
 
 ---
 
 ## 8. Download Subsystem (`src/downloadManager.ts`)
 
-The download architecture decouples file downloads from catalog rendering:
-- **Availability Cache:** Queries `/api/resources` once and caches availability records (`DownloadAvailability`), allowing safe retry on failure without permanently caching empty results.
-- **Pre-Flight Verification:** On click, queries `/api/download/:id/check`. Parses non-2xx JSON error responses faithfully to preserve authoritative Persian messages.
+The download architecture decouples file downloads from catalog rendering and restores proven native browser download semantics:
+- **Single Hidden Iframe:** Reuses or creates exactly one `#download-frame` hidden iframe document-wide. Downloads occur without opening visible new tabs or navigating away from the course page.
+- **Page-Wide In-Flight Check Gate:** Enforces a single active checking gate document-wide with ownership-guarded release (`clearActiveCheckingId(id?: string)`), completely eliminating hidden iframe assignment races on concurrent or rapid multi-button clicks.
+- **Pre-Flight Verification & Server Authority:** On click, queries `GET /api/download/:id/check`. Validates `ok && available`, and strictly respects same-origin `downloadPath` returned by the backend with `iframe=1` and timestamp cache-busting.
 - **Transient vs. Permanent Errors:**
-  - `status === "upstream_error"` (503) or network error: Displays Persian toast feedback and keeps button interactive for retry.
-  - `status === "missing" | "ambiguous" | "invalid_mime"`: Updates button state to disabled ("ناموجود").
-- **Hidden IFrame Dispatch:** Native download triggered via hidden `#download-frame` with explicit `?iframe=1&ts=...` parameters.
+  - `status === "upstream_error"` (503) or network error: Displays Persian toast feedback and keeps button interactive for immediate retry.
+  - `status === "missing" | "ambiguous" | "invalid_mime"`: Updates button state permanently to disabled ("ناموجود") with authoritative Persian status message.
+- **Surgical DOM Updates:** Updates only the targeted button DOM without re-rendering the full catalog, preserving user search input, active category filters, and keyboard focus.
 - **XSS Defense:** Full HTML entity escaping on all button attributes, labels, and titles.
 
 ---
@@ -200,10 +202,11 @@ npm test
 
 | Test File | Test Count | Status | Scope |
 | :--- | :-: | :-: | :--- |
-| `tests/optics.spec.js` | 8 | Passed | Math models (`sinc`, `diffraction`, `interference`), WebGL mount, non-blocking render, reduced motion, context loss recovery, fallback SVG, negative control, mobile bounds. |
+| `tests/optics.spec.js` | 9 | Passed | Math models (`sinc`, `diffraction`, `interference`), WebGL mount, non-blocking render, reduced motion, context loss recovery, fallback SVG, negative control, mobile bounds, physical aperture geometry & illumination invariants. |
 | `tests/ui.spec.js` | 37 | Passed | RTL layouts (320px to 1920px), multi-column grids, navigation, Persian search, empty state reset, 11 course routes, compatibility adapter, mobile hamburger drawer. |
 | `tests/hero.spec.js` | 9 | Passed | Kinetic dipole field mathematics, pointer bounded displacement, WebGL fallback, context loss recovery, responsive camera framing. |
 | `tests/motion.spec.js` | 13 | Passed | Page entrance motion, visibility observer pause/resume, availability preserving DOM focus, keyboard skip links, touch scroll. |
 | `tests/download.spec.js` | 3 | 2 Passed, 1 Skipped | Hidden-iframe download flow on `/library.html` and course detail page, XML parser, 503 retry, XSS defense. *(Live IUTBox smoke test skipped when env unset)* |
 | `tests/backend.spec.js` | 6 | Passed | HTTPS config enforcement, curated 86-file catalog data model validation, 4-level WebDAV path matching, health/download endpoints. |
-| **Total** | **76** | **75 Passed, 1 Skipped** | **0 Failures across the entire repository.** |
+| `tests/challenger_stress_download.spec.js` | 6 | Passed | Concurrency stress testing, status code matrix (404/409/422 permanent disable), 503 transient retry, single-lock in-flight gate, surgical DOM focus. |
+| **Total** | **83** | **82 Passed, 1 Skipped** | **0 Failures across the entire repository.** |
