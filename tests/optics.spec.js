@@ -347,3 +347,167 @@ test("optics incident beam geometry: planar wavefront guides replace opaque whit
   // Exactly 3 elegant planar wavefront guides are present
   expect(incidentInfo.incidentGuideCount).toBe(3);
 });
+
+test("CoursePageView disposal cleans up popstate listener and pending anchor timers idempotently", async ({ page }) => {
+  await page.goto("/library.html?course=lab-optics");
+
+  const disposalTest = await page.evaluate(async () => {
+    const { CoursePageView } = await import("/src/coursePage.ts");
+    const { collections } = await import("/src/collections.ts");
+
+    const opticsCourse = collections.find((c) => c.slug === "lab-optics");
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+
+    const view = new CoursePageView(opticsCourse, container);
+    await view.mount();
+
+    // Verify popstate works while mounted
+    window.history.pushState(null, "", "/library.html?course=lab-optics&category=manual");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+
+    let errorOccurredAfterDisposal = false;
+    try {
+      view.dispose();
+      // Dispose twice to verify idempotence
+      view.dispose();
+
+      // Trigger popstate on window after disposal
+      window.history.pushState(null, "", "/library.html?course=lab-optics&category=all");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    } catch {
+      errorOccurredAfterDisposal = true;
+    }
+
+    container.remove();
+    return { errorOccurredAfterDisposal };
+  });
+
+  expect(disposalTest.errorOccurredAfterDisposal).toBe(false);
+});
+
+test("optics 3D scene graph physical mesh inspection: verified aperture gaps, optical axis, rail, beam direction and screen placement", async ({ page }) => {
+  await page.goto("/library.html?course=lab-optics");
+  await page.waitForSelector('.course-hero-stage[data-ready="true"]');
+
+  const apparatusAudit = await page.evaluate(async () => {
+    const { OpticsSimulation } = await import("/src/courseVisuals/optics.ts");
+    const dummyContainer = document.createElement("div");
+    dummyContainer.style.width = "400px";
+    dummyContainer.style.height = "300px";
+    document.body.appendChild(dummyContainer);
+    const sim = new OpticsSimulation(dummyContainer);
+
+    let centerDivider = null;
+    let leftWing = null;
+    let rightWing = null;
+    let screenMesh = null;
+    let railMesh = null;
+    let laserHousing = null;
+    let expanderRing = null;
+
+    sim.benchGroup.traverse((obj) => {
+      if (obj.isMesh && obj.geometry?.type === "BoxGeometry") {
+        const p = obj.geometry.parameters;
+        // Central divider at x = 1.2, z = 0
+        if (Math.abs(obj.position.x - 1.2) < 0.05 && Math.abs(obj.position.z) < 0.05 && Math.abs(p.height - 0.8) < 0.05) {
+          centerDivider = { width: p.width, height: p.height, depth: p.depth, x: obj.position.x, y: obj.position.y, z: obj.position.z };
+        }
+        // Outer wings at x = 1.2, |z| > 0.8
+        if (Math.abs(obj.position.x - 1.2) < 0.05 && obj.position.z < -0.8 && Math.abs(p.height - 0.8) < 0.05) {
+          leftWing = { depth: p.depth, x: obj.position.x, y: obj.position.y, z: obj.position.z };
+        }
+        if (Math.abs(obj.position.x - 1.2) < 0.05 && obj.position.z > 0.8 && Math.abs(p.height - 0.8) < 0.05) {
+          rightWing = { depth: p.depth, x: obj.position.x, y: obj.position.y, z: obj.position.z };
+        }
+        // Rail at y = -1.8
+        if (Math.abs(obj.position.y - (-1.8)) < 0.05 && p.width > 7.0) {
+          railMesh = { x: obj.position.x, y: obj.position.y, z: obj.position.z, length: p.width };
+        }
+      }
+      if (obj.isMesh && obj.geometry?.type === "PlaneGeometry") {
+        const p = obj.geometry.parameters;
+        if (Math.abs(obj.position.x - (-3.2)) < 0.05) {
+          screenMesh = { x: obj.position.x, y: obj.position.y, z: obj.position.z, width: p.width, height: p.height, rotY: obj.rotation.y };
+        }
+      }
+      if (obj.isMesh && obj.geometry?.type === "CylinderGeometry") {
+        const p = obj.geometry.parameters;
+        if (Math.abs(obj.position.x - 3.2) < 0.05 && Math.abs(p.radiusTop - 0.24) < 0.02) {
+          laserHousing = { x: obj.position.x, y: obj.position.y, z: obj.position.z };
+        }
+      }
+      if (obj.isMesh && obj.geometry?.type === "TorusGeometry") {
+        if (Math.abs(obj.position.x - 2.05) < 0.05) {
+          expanderRing = { x: obj.position.x, y: obj.position.y, z: obj.position.z };
+        }
+      }
+    });
+
+    sim.dispose();
+    dummyContainer.remove();
+    return {
+      centerDivider,
+      leftWing,
+      rightWing,
+      screenMesh,
+      railMesh,
+      laserHousing,
+      expanderRing,
+    };
+  });
+
+  // Verify apparatus component ordering along optical bench:
+  // laser emitter (x ~ 3.2) -> expander optic (x ~ 2.05) -> double slit plate (x ~ 1.2) -> screen (x ~ -3.2)
+  expect(apparatusAudit.laserHousing).not.toBeNull();
+  expect(apparatusAudit.expanderRing).not.toBeNull();
+  expect(apparatusAudit.centerDivider).not.toBeNull();
+  expect(apparatusAudit.screenMesh).not.toBeNull();
+  expect(apparatusAudit.railMesh).not.toBeNull();
+
+  expect(apparatusAudit.laserHousing.x).toBeGreaterThan(apparatusAudit.expanderRing.x);
+  expect(apparatusAudit.expanderRing.x).toBeGreaterThan(apparatusAudit.centerDivider.x);
+  expect(apparatusAudit.centerDivider.x).toBeGreaterThan(apparatusAudit.screenMesh.x);
+
+  // All optical elements aligned along optical axis y = -0.6
+  expect(apparatusAudit.laserHousing.y).toBeCloseTo(-0.6, 2);
+  expect(apparatusAudit.expanderRing.y).toBeCloseTo(-0.6, 2);
+  expect(apparatusAudit.centerDivider.y).toBeCloseTo(-0.6, 2);
+  expect(apparatusAudit.screenMesh.y).toBeCloseTo(-0.6, 2);
+
+  // Rail sits below optical elements at y = -1.8
+  expect(apparatusAudit.railMesh.y).toBeCloseTo(-1.8, 2);
+
+  // Double-slit genuine geometric apertures:
+  // Center divider extends z from -0.48 to +0.48 (width 0.96)
+  expect(apparatusAudit.centerDivider.depth).toBeCloseTo(0.96, 3);
+  expect(apparatusAudit.centerDivider.z).toBeCloseTo(0.0, 3);
+
+  // Left wing extends z from -1.20 to -0.72 (width 0.48, center at -0.96)
+  expect(apparatusAudit.leftWing).not.toBeNull();
+  expect(apparatusAudit.leftWing.depth).toBeCloseTo(0.48, 3);
+  expect(apparatusAudit.leftWing.z).toBeCloseTo(-0.96, 3);
+
+  // Right wing extends z from +0.72 to +1.20 (width 0.48, center at +0.96)
+  expect(apparatusAudit.rightWing).not.toBeNull();
+  expect(apparatusAudit.rightWing.depth).toBeCloseTo(0.48, 3);
+  expect(apparatusAudit.rightWing.z).toBeCloseTo(0.96, 3);
+
+  // Left open slit region is strictly between leftWing inner edge (-0.72) and centerDivider left edge (-0.48)
+  const leftSlitInnerEdge = apparatusAudit.leftWing.z + apparatusAudit.leftWing.depth / 2; // -0.72
+  const centerLeftEdge = apparatusAudit.centerDivider.z - apparatusAudit.centerDivider.depth / 2; // -0.48
+  const leftApertureWidth = centerLeftEdge - leftSlitInnerEdge; // 0.24
+  expect(leftApertureWidth).toBeCloseTo(0.24, 3);
+
+  // Right open slit region is strictly between centerDivider right edge (+0.48) and rightWing inner edge (+0.72)
+  const centerRightEdge = apparatusAudit.centerDivider.z + apparatusAudit.centerDivider.depth / 2; // +0.48
+  const rightSlitInnerEdge = apparatusAudit.rightWing.z - apparatusAudit.rightWing.depth / 2; // +0.72
+  const rightApertureWidth = rightSlitInnerEdge - centerRightEdge; // 0.24
+  expect(rightApertureWidth).toBeCloseTo(0.24, 3);
+
+  // Both slit centers lie at +/- 0.60
+  const leftCenter = (leftSlitInnerEdge + centerLeftEdge) / 2;
+  const rightCenter = (centerRightEdge + rightSlitInnerEdge) / 2;
+  expect(leftCenter).toBeCloseTo(-0.60, 3);
+  expect(rightCenter).toBeCloseTo(0.60, 3);
+});

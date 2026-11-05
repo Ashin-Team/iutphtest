@@ -31,7 +31,7 @@ const OPTICS_FALLBACK_SVG = `
       <rect x="20" y="240" width="480" height="8" rx="4" fill="#425268" />
       <!-- Laser Emitter -->
       <rect x="420" y="90" width="70" height="36" rx="4" fill="#334358" stroke="#56d8f5" stroke-width="1.5" />
-      <text x="455" y="113" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">لیزر He-Ne</text>
+      <text x="455" y="113" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">چشمه تکفام لیزر</text>
       <!-- Incident Beam -->
       <rect x="290" y="103" width="130" height="10" fill="url(#optics-beam)" />
       <!-- Double-slit diaphragm -->

@@ -27,7 +27,7 @@ import type { CourseVisualScene, CourseVisualState } from "./types.js";
 // ============================================================================
 
 export const OPTICS_CONSTANTS = {
-  wavelength: 0.18,      // lambda in dimensionless scene units (He-Ne laser representation)
+  wavelength: 0.18,      // lambda in dimensionless scene units (schematic coherent monochromatic laser, false-colour cyan)
   slitDistance: 1.20,    // separation d between the two slit apertures
   slitWidth: 0.24,       // aperture width a of each slit
   screenDistance: 4.4,   // distance L from slits (x = 1.2) to detector screen (x = -3.2)
