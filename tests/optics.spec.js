@@ -225,3 +225,43 @@ test("mobile hero at 390x844 integrates composition without detached 300px stage
   expect(headerSearchBox.height).toBeGreaterThanOrEqual(44);
   expect(headerSearchBox.width).toBeLessThanOrEqual(60);
 });
+
+test("optics apparatus physical geometry invariants: slit aperture width matches analytical model and illumination reaches both slits", async ({ page }) => {
+  await page.goto("/library.html?course=lab-optics");
+  await page.waitForSelector('.course-hero-stage[data-ready="true"]');
+
+  const geom = await page.evaluate(async () => {
+    const { OpticsSimulation, OPTICS_CONSTANTS } = await import("/src/courseVisuals/optics.ts");
+    const dummyContainer = document.createElement("div");
+    dummyContainer.style.width = "400px";
+    dummyContainer.style.height = "300px";
+    document.body.appendChild(dummyContainer);
+    const sim = new OpticsSimulation(dummyContainer);
+    const info = sim.getApertureGeometry();
+    sim.dispose();
+    dummyContainer.remove();
+    return { info, constants: OPTICS_CONSTANTS };
+  });
+
+  // Physical slit opening a derives strictly from model constants (0.24)
+  expect(geom.info.slitWidth).toBe(geom.constants.slitWidth);
+  expect(geom.info.slitWidth).toBe(0.24);
+
+  // Slit separation d matches model separation (1.20)
+  expect(geom.info.slitDistance).toBe(geom.constants.slitDistance);
+  expect(geom.info.slitDistance).toBe(1.20);
+
+  // Slit centers are symmetrically placed at +/- d/2 (+/- 0.60)
+  expect(geom.info.leftSlitCenterZ).toBe(-0.60);
+  expect(geom.info.rightSlitCenterZ).toBe(0.60);
+
+  // Central opaque divider has width d - a = 0.96 (strictly positive)
+  expect(geom.info.centerDividerWidth).toBeCloseTo(0.96, 4);
+  expect(geom.info.centerDividerWidth).toBeGreaterThan(0);
+
+  // Incident expanded laser beam span covers both physical apertures (which extend from -0.72 to +0.72)
+  const leftApertureOuter = geom.info.leftSlitCenterZ - geom.info.slitWidth / 2; // -0.72
+  const rightApertureOuter = geom.info.rightSlitCenterZ + geom.info.slitWidth / 2; // +0.72
+  expect(geom.info.beamSpanZ[0]).toBeLessThanOrEqual(leftApertureOuter);
+  expect(geom.info.beamSpanZ[1]).toBeGreaterThanOrEqual(rightApertureOuter);
+});

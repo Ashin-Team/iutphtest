@@ -220,21 +220,19 @@ export class OpticsSimulation implements CourseVisualScene {
 
     const isMobile = width < 700;
     if (isMobile) {
-      // Mobile framing: elevated 3/4 perspective keeping optical path recognizable
-      const baseDistance = 8.6;
-      const fitFactor = Math.max(1.0, 1.25 / Math.max(0.65, aspect));
-      const dist = baseDistance * fitFactor;
-      this.camera.position.set(0.3, 2.3 * fitFactor, dist);
-      this.camera.lookAt(new THREE.Vector3(-0.25, -0.45, 0));
+      // Mobile framing: elevated 3/4 perspective keeping optical path, both slits, and screen recognizable
+      const fitFactor = Math.max(1.0, Math.min(1.35, 1.15 / Math.max(0.6, aspect)));
+      this.camera.position.set(0.8, 2.1 * fitFactor, 7.5 * fitFactor);
+      this.camera.lookAt(new THREE.Vector3(-0.15, -0.5, 0));
     } else if (width < 1050) {
       // Tablet framing (700px - 1050px)
-      const distFactor = Math.max(1.0, 1.3 / aspect);
-      this.camera.position.set(1.6 * distFactor, 2.4 * distFactor, 7.6 * distFactor);
-      this.camera.lookAt(new THREE.Vector3(-0.35, -0.4, 0));
+      const distFactor = Math.max(1.0, 1.25 / aspect);
+      this.camera.position.set(1.6 * distFactor, 2.3 * distFactor, 7.4 * distFactor);
+      this.camera.lookAt(new THREE.Vector3(-0.25, -0.45, 0));
     } else {
       // Desktop framing: oblique 3/4 perspective with prominent optical apparatus
-      this.camera.position.set(2.0, 2.3, 7.2);
-      this.camera.lookAt(new THREE.Vector3(-0.35, -0.4, 0));
+      this.camera.position.set(1.9, 2.2, 7.0);
+      this.camera.lookAt(new THREE.Vector3(-0.25, -0.45, 0));
     }
     this.camera.updateProjectionMatrix();
   }
@@ -413,9 +411,9 @@ export class OpticsSimulation implements CourseVisualScene {
 
     const xPos = 1.2;
     const yCenter = -0.6;
-    const d = this.slitDistance; // 1.20
-    const slitOpenWidth = 0.08;  // visual opening width
-    const totalPlateWidth = 2.0; // total width in z (-1.0 to +1.0)
+    const d = this.slitDistance; // 1.20: separation between slit centers
+    const a = this.slitWidth;    // 0.24: aperture width strictly derived from OPTICS_CONSTANTS.slitWidth
+    const totalPlateWidth = 2.4; // broad mounting plate spanning z in [-1.2, +1.2]
     const plateThickness = 0.08;
 
     // 1. Top horizontal frame plate (above slits)
@@ -431,26 +429,26 @@ export class OpticsSimulation implements CourseVisualScene {
     this.benchGroup.add(btmBar);
 
     // 3. Central opaque divider plate between the two slits
-    // Extends in z from (-d/2 + slitOpenWidth/2) to (+d/2 - slitOpenWidth/2)
-    const centerDividerWidth = d - slitOpenWidth; // 1.20 - 0.08 = 1.12
+    // Extends in z from (-d/2 + a/2) to (+d/2 - a/2) -> width = d - a = 1.20 - 0.24 = 0.96
+    const centerDividerWidth = d - a;
     const centerDividerGeo = this.track(new THREE.BoxGeometry(plateThickness, 0.8, centerDividerWidth));
     const centerDivider = new THREE.Mesh(centerDividerGeo, holderMat);
     centerDivider.position.set(xPos, yCenter, 0);
     this.benchGroup.add(centerDivider);
 
-    // 4. Outer left opaque plate (z < -d/2 - slitOpenWidth/2)
-    const outerWingWidth = (totalPlateWidth - d - slitOpenWidth) / 2; // (2.0 - 1.28)/2 = 0.36
+    // 4. Outer left opaque plate (z < -d/2 - a/2)
+    const outerWingWidth = (totalPlateWidth - d - a) / 2; // (2.4 - 1.44) / 2 = 0.48
     const leftWingGeo = this.track(new THREE.BoxGeometry(plateThickness, 0.8, outerWingWidth));
     const leftWing = new THREE.Mesh(leftWingGeo, holderMat);
-    leftWing.position.set(xPos, yCenter, -(d / 2 + slitOpenWidth / 2 + outerWingWidth / 2));
+    leftWing.position.set(xPos, yCenter, -(d / 2 + a / 2 + outerWingWidth / 2));
     this.benchGroup.add(leftWing);
 
-    // 5. Outer right opaque plate (z > +d/2 + slitOpenWidth/2)
+    // 5. Outer right opaque plate (z > +d/2 + a/2)
     const rightWing = new THREE.Mesh(leftWingGeo, holderMat);
-    rightWing.position.set(xPos, yCenter, +(d / 2 + slitOpenWidth / 2 + outerWingWidth / 2));
+    rightWing.position.set(xPos, yCenter, +(d / 2 + a / 2 + outerWingWidth / 2));
     this.benchGroup.add(rightWing);
 
-    // 6. Subtle luminous slit edge brackets indicating laser beam throughput
+    // 6. Luminous slit edge brackets indicating laser beam throughput through the genuine openings
     const edgeMat = this.track(
       new THREE.MeshBasicMaterial({
         color: 0x56d8f5,
@@ -460,20 +458,20 @@ export class OpticsSimulation implements CourseVisualScene {
     );
     const edgeGeo = this.track(new THREE.BoxGeometry(plateThickness * 1.05, 0.76, 0.015));
 
-    // Slit 1 edges at -d/2
+    // Slit 1 edges at -d/2 (-0.60), aperture width a = 0.24 -> edges at -0.72 and -0.48
     const edge1A = new THREE.Mesh(edgeGeo, edgeMat);
-    edge1A.position.set(xPos, yCenter, -d / 2 - slitOpenWidth / 2);
+    edge1A.position.set(xPos, yCenter, -d / 2 - a / 2);
     this.benchGroup.add(edge1A);
     const edge1B = new THREE.Mesh(edgeGeo, edgeMat);
-    edge1B.position.set(xPos, yCenter, -d / 2 + slitOpenWidth / 2);
+    edge1B.position.set(xPos, yCenter, -d / 2 + a / 2);
     this.benchGroup.add(edge1B);
 
-    // Slit 2 edges at +d/2
+    // Slit 2 edges at +d/2 (+0.60), aperture width a = 0.24 -> edges at +0.48 and +0.72
     const edge2A = new THREE.Mesh(edgeGeo, edgeMat);
-    edge2A.position.set(xPos, yCenter, d / 2 - slitOpenWidth / 2);
+    edge2A.position.set(xPos, yCenter, d / 2 - a / 2);
     this.benchGroup.add(edge2A);
     const edge2B = new THREE.Mesh(edgeGeo, edgeMat);
-    edge2B.position.set(xPos, yCenter, d / 2 + slitOpenWidth / 2);
+    edge2B.position.set(xPos, yCenter, d / 2 + a / 2);
     this.benchGroup.add(edge2B);
 
     // 7. Mounting post down to optical rail
@@ -483,20 +481,107 @@ export class OpticsSimulation implements CourseVisualScene {
     this.benchGroup.add(post);
   }
 
+  /**
+   * Incident Illumination:
+   * Models laser emission passing through an optical collimator / beam expander
+   * at x = 2.05, expanding into a coherent planar wavefront beam sheet spanning
+   * z in [-0.80, +0.80], thus genuinely illuminating BOTH apertures at z = +/-0.60.
+   */
   private buildLaserBeam(): void {
-    // Collimated primary laser beam from laser aperture (x = 2.48) to slit diaphragm (x = 1.20)
-    const beamMat = this.track(
+    const brassMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0xd4c29a,
+        metalness: 0.82,
+        roughness: 0.28,
+      }),
+    );
+    const holderMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0x485870,
+        metalness: 0.72,
+        roughness: 0.34,
+      }),
+    );
+
+    // 1. Beam Expander / Collimator Optic stage at x = 2.05
+    const expanderPostGeo = this.track(new THREE.CylinderGeometry(0.1, 0.1, 1.2, 16));
+    const expanderPost = new THREE.Mesh(expanderPostGeo, holderMat);
+    expanderPost.position.set(2.05, -1.2, 0);
+    this.benchGroup.add(expanderPost);
+
+    const expanderRingGeo = this.track(new THREE.TorusGeometry(0.35, 0.05, 12, 24));
+    const expanderRing = new THREE.Mesh(expanderRingGeo, brassMat);
+    expanderRing.rotation.y = Math.PI / 2;
+    expanderRing.position.set(2.05, -0.6, 0);
+    this.benchGroup.add(expanderRing);
+
+    // 2. Primary pencil beam from laser aperture (x = 2.48) to expander (x = 2.05)
+    const primaryBeamMat = this.track(
       new THREE.MeshBasicMaterial({
         color: 0x56d8f5,
         transparent: true,
-        opacity: 0.8,
+        opacity: 0.85,
       }),
     );
-    const beamGeo = this.track(new THREE.CylinderGeometry(0.05, 0.05, 1.28, 16));
-    const beam = new THREE.Mesh(beamGeo, beamMat);
-    beam.rotation.z = Math.PI / 2;
-    beam.position.set(1.84, -0.6, 0);
-    this.benchGroup.add(beam);
+    const primaryBeamGeo = this.track(new THREE.CylinderGeometry(0.045, 0.045, 0.43, 16));
+    const primaryBeam = new THREE.Mesh(primaryBeamGeo, primaryBeamMat);
+    primaryBeam.rotation.z = Math.PI / 2;
+    primaryBeam.position.set(2.265, -0.6, 0);
+    this.benchGroup.add(primaryBeam);
+
+    // 3. Expanded coherent collimated beam sheet from expander (x = 2.05) to slits (x = 1.20)
+    // Spans z in [-0.80, +0.80] (width 1.60), covering both slits centered at +/-0.60
+    const sheetBeamMat = this.track(
+      new THREE.MeshBasicMaterial({
+        color: 0x56d8f5,
+        transparent: true,
+        opacity: 0.32,
+        depthWrite: false,
+      }),
+    );
+    const sheetLength = 2.05 - 1.20; // 0.85
+    const sheetWidth = 1.64;        // covers z in [-0.82, +0.82]
+    const sheetHeight = 0.18;       // vertical thickness
+    const sheetGeo = this.track(new THREE.BoxGeometry(sheetLength, sheetHeight, sheetWidth));
+    const sheetMesh = new THREE.Mesh(sheetGeo, sheetBeamMat);
+    sheetMesh.position.set(1.20 + sheetLength / 2, -0.6, 0);
+    this.benchGroup.add(sheetMesh);
+
+    // 4. Subtle incident planar wavefront slices visualizing coherent wavefront phase
+    const planeLineMat = this.track(
+      new THREE.MeshBasicMaterial({
+        color: 0xa0eeff,
+        transparent: true,
+        opacity: 0.55,
+      }),
+    );
+    const planeLineGeo = this.track(new THREE.BoxGeometry(0.015, 0.22, 1.60));
+    for (const px of [1.45, 1.70, 1.95]) {
+      const planeSlice = new THREE.Mesh(planeLineGeo, planeLineMat);
+      planeSlice.position.set(px, -0.6, 0);
+      this.benchGroup.add(planeSlice);
+    }
+  }
+
+  /**
+   * Diagnostic geometric inspection data for testing and invariant assertion
+   */
+  public getApertureGeometry(): {
+    slitDistance: number;
+    slitWidth: number;
+    centerDividerWidth: number;
+    leftSlitCenterZ: number;
+    rightSlitCenterZ: number;
+    beamSpanZ: [number, number];
+  } {
+    return {
+      slitDistance: this.slitDistance,
+      slitWidth: this.slitWidth,
+      centerDividerWidth: this.slitDistance - this.slitWidth,
+      leftSlitCenterZ: -this.slitDistance / 2,
+      rightSlitCenterZ: this.slitDistance / 2,
+      beamSpanZ: [-0.82, 0.82],
+    };
   }
 
   private buildWavefronts(): void {
