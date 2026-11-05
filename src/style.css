@@ -114,6 +114,12 @@ p {
   align-items: center;
   gap: 30px;
 }
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline-start: auto;
+}
 .header-inner nav,
 footer nav {
   display: flex;
@@ -183,7 +189,6 @@ footer nav a {
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--text);
-  margin-inline-start: auto;
   cursor: pointer;
   transition:
     background var(--dur-fast) var(--ease-physics),
@@ -1013,6 +1018,10 @@ footer p {
     gap: 10px;
     justify-content: space-between;
   }
+  .header-actions {
+    gap: 10px;
+    margin-inline-start: 0;
+  }
   .brand {
     font-size: 14px;
     gap: 7px;
@@ -1024,7 +1033,9 @@ footer p {
     display: none;
   }
   .header-search-btn {
-    padding: 8px 10px;
+    padding: 0;
+    width: 44px;
+    height: 44px;
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
@@ -1629,7 +1640,6 @@ footer p {
   font-family: Vazirmatn, Tahoma, sans-serif;
   font-size: 13px;
   cursor: pointer;
-  margin-inline-start: auto;
   transition:
     background var(--dur-fast) var(--ease-physics),
     border-color var(--dur-fast) var(--ease-physics),

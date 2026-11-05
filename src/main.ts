@@ -92,14 +92,16 @@ const header = `
         <a href="./index.html" ${!isLibraryPage ? 'aria-current="page"' : ""}>خانه</a>
         <a href="./index.html#courses">مجموعه‌های آموزشی</a>
       </nav>
-      <button type="button" class="header-search-btn" id="header-search-trigger" aria-label="جست‌وجو در منابع فیزیک">
-        ${icon("search")}
-        <span>جست‌وجو در منابع...</span>
-      </button>
-      <button type="button" class="mobile-nav-toggle" aria-expanded="false" aria-controls="mobile-nav" aria-label="باز کردن منو">
-        <span class="icon-menu">${icon("menu")}</span>
-        <span class="icon-close">${icon("close")}</span>
-      </button>
+      <div class="header-actions">
+        <button type="button" class="header-search-btn" id="header-search-trigger" aria-label="جست‌وجو در منابع فیزیک">
+          ${icon("search")}
+          <span>جست‌وجو در منابع...</span>
+        </button>
+        <button type="button" class="mobile-nav-toggle" aria-expanded="false" aria-controls="mobile-nav" aria-label="باز کردن منو">
+          <span class="icon-menu">${icon("menu")}</span>
+          <span class="icon-close">${icon("close")}</span>
+        </button>
+      </div>
     </div>
     <div id="mobile-nav" class="mobile-nav-panel" hidden>
       <nav aria-label="ناوبری موبایل">
