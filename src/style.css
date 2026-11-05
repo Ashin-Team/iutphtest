@@ -2208,12 +2208,10 @@ footer p {
   }
 
   /* Optics mobile-integrated hero composition */
-  .course-hero-optics,
   .course-hero-lab-optics {
     padding: 4px 0 10px;
     margin-bottom: 0;
   }
-  .course-hero-optics .course-hero-inner,
   .course-hero-lab-optics .course-hero-inner {
     position: relative;
     min-height: 290px;
@@ -2223,7 +2221,6 @@ footer p {
     justify-content: flex-start;
     padding: 6px 0 12px;
   }
-  .course-hero-optics .course-hero-stage,
   .course-hero-lab-optics .course-hero-stage {
     position: absolute;
     inset: 0;
@@ -2235,7 +2232,6 @@ footer p {
     mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
     -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
   }
-  .course-hero-optics .course-hero-copy,
   .course-hero-lab-optics .course-hero-copy {
     position: relative;
     z-index: 2;
@@ -2243,7 +2239,7 @@ footer p {
     margin: 0 auto;
     text-align: center;
     align-items: center;
-    background: radial-gradient(ellipse 92% 85% at center, rgba(14, 19, 30, 0.78) 0%, rgba(14, 19, 30, 0.42) 72%, transparent 100%);
+    background: radial-gradient(ellipse 94% 88% at center, rgba(14, 19, 30, 0.85) 0%, rgba(14, 19, 30, 0.50) 70%, transparent 100%);
     padding: 8px 14px;
     border-radius: 16px;
   }
@@ -2270,11 +2266,9 @@ footer p {
     line-height: 1.7;
     margin: 4px 0 8px;
   }
-  .course-hero-optics .course-secondary,
   .course-hero-lab-optics .course-secondary {
     display: none;
   }
-  .course-hero-optics .course-topics,
   .course-hero-lab-optics .course-topics {
     display: none;
   }

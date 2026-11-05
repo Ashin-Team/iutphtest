@@ -110,8 +110,9 @@ export class OpticsSimulation implements CourseVisualScene {
   // Wave components
   private waveLines1: THREE.Line[] = [];
   private waveLines2: THREE.Line[] = [];
+  private incidentLines: THREE.Line[] = [];
   private readonly waveCount = 8;
-  private readonly maxRadius = 4.5;
+  private readonly maxRadius = 4.35;
 
   // Screen texture
   private screenTexture: THREE.CanvasTexture | null = null;
@@ -221,16 +222,22 @@ export class OpticsSimulation implements CourseVisualScene {
     const isMobile = width < 700;
     if (isMobile) {
       // Mobile framing: elevated 3/4 perspective keeping optical path, both slits, and screen recognizable
+      // Shifted lookAt gently downward so apparatus anchors below/behind heading copy
       const fitFactor = Math.max(1.0, Math.min(1.35, 1.15 / Math.max(0.6, aspect)));
-      this.camera.position.set(0.8, 2.1 * fitFactor, 7.5 * fitFactor);
-      this.camera.lookAt(new THREE.Vector3(-0.15, -0.5, 0));
-    } else if (width < 1050) {
-      // Tablet framing (700px - 1050px)
+      this.camera.position.set(0.7, 2.3 * fitFactor, 7.6 * fitFactor);
+      this.camera.lookAt(new THREE.Vector3(-0.15, -0.22, 0));
+    } else if (width < 900) {
+      // Tablet column mode (700px - 899px)
       const distFactor = Math.max(1.0, 1.25 / aspect);
-      this.camera.position.set(1.6 * distFactor, 2.3 * distFactor, 7.4 * distFactor);
+      this.camera.position.set(1.4 * distFactor, 2.3 * distFactor, 7.5 * distFactor);
+      this.camera.lookAt(new THREE.Vector3(-0.20, -0.28, 0));
+    } else if (width < 1200) {
+      // Narrow desktop row mode (900px - 1199px)
+      const distFactor = Math.max(1.0, 1.15 / aspect);
+      this.camera.position.set(1.8 * distFactor, 2.2, 7.2 * distFactor);
       this.camera.lookAt(new THREE.Vector3(-0.25, -0.45, 0));
     } else {
-      // Desktop framing: oblique 3/4 perspective with prominent optical apparatus
+      // Full desktop framing (>= 1200px): oblique 3/4 perspective with prominent optical apparatus
       this.camera.position.set(1.9, 2.2, 7.0);
       this.camera.lookAt(new THREE.Vector3(-0.25, -0.45, 0));
     }
@@ -266,6 +273,7 @@ export class OpticsSimulation implements CourseVisualScene {
     this.disposables = [];
     this.waveLines1 = [];
     this.waveLines2 = [];
+    this.incidentLines = [];
     this.screenTexture = null;
     this.screenCanvas = null;
   }
@@ -485,7 +493,9 @@ export class OpticsSimulation implements CourseVisualScene {
    * Incident Illumination:
    * Models laser emission passing through an optical collimator / beam expander
    * at x = 2.05, expanding into a coherent planar wavefront beam sheet spanning
-   * z in [-0.80, +0.80], thus genuinely illuminating BOTH apertures at z = +/-0.60.
+   * z in [-0.80, +0.80], terminating cleanly at the barrier face (x = 1.24) and
+   * genuinely illuminating BOTH apertures at z = +/-0.60 without clipping through
+   * the central opaque divider.
    */
   private buildLaserBeam(): void {
     const brassMat = this.track(
@@ -509,11 +519,28 @@ export class OpticsSimulation implements CourseVisualScene {
     expanderPost.position.set(2.05, -1.2, 0);
     this.benchGroup.add(expanderPost);
 
-    const expanderRingGeo = this.track(new THREE.TorusGeometry(0.35, 0.05, 12, 24));
+    const expanderRingGeo = this.track(new THREE.TorusGeometry(0.35, 0.045, 12, 24));
     const expanderRing = new THREE.Mesh(expanderRingGeo, brassMat);
     expanderRing.rotation.y = Math.PI / 2;
     expanderRing.position.set(2.05, -0.6, 0);
     this.benchGroup.add(expanderRing);
+
+    // Subtle optical lens element inside expander ring
+    const lensMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0x8fe8fc,
+        metalness: 0.1,
+        roughness: 0.1,
+        transparent: true,
+        opacity: 0.35,
+        depthWrite: false,
+      }),
+    );
+    const lensGeo = this.track(new THREE.CylinderGeometry(0.32, 0.32, 0.02, 24));
+    const lens = new THREE.Mesh(lensGeo, lensMat);
+    lens.rotation.z = Math.PI / 2;
+    lens.position.set(2.05, -0.6, 0);
+    this.benchGroup.add(lens);
 
     // 2. Primary pencil beam from laser aperture (x = 2.48) to expander (x = 2.05)
     const primaryBeamMat = this.track(
@@ -523,43 +550,96 @@ export class OpticsSimulation implements CourseVisualScene {
         opacity: 0.85,
       }),
     );
-    const primaryBeamGeo = this.track(new THREE.CylinderGeometry(0.045, 0.045, 0.43, 16));
+    const primaryBeamGeo = this.track(new THREE.CylinderGeometry(0.04, 0.04, 0.43, 16));
     const primaryBeam = new THREE.Mesh(primaryBeamGeo, primaryBeamMat);
     primaryBeam.rotation.z = Math.PI / 2;
     primaryBeam.position.set(2.265, -0.6, 0);
     this.benchGroup.add(primaryBeam);
 
-    // 3. Expanded coherent collimated beam sheet from expander (x = 2.05) to slits (x = 1.20)
+    // Inner core for laser ray brilliance
+    const coreBeamMat = this.track(
+      new THREE.MeshBasicMaterial({
+        color: 0xf0fdff,
+        transparent: true,
+        opacity: 0.95,
+      }),
+    );
+    const coreBeamGeo = this.track(new THREE.CylinderGeometry(0.016, 0.016, 0.43, 16));
+    const coreBeam = new THREE.Mesh(coreBeamGeo, coreBeamMat);
+    coreBeam.rotation.z = Math.PI / 2;
+    coreBeam.position.set(2.265, -0.6, 0);
+    this.benchGroup.add(coreBeam);
+
+    // 3. Expanded coherent illumination corridor from expander (x = 2.05) to barrier (x = 1.24)
     // Spans z in [-0.80, +0.80] (width 1.60), covering both slits centered at +/-0.60
+    const sheetLength = 2.05 - 1.24; // 0.81
+    const sheetWidth = 1.60;
+    const sheetHeight = 0.10;
     const sheetBeamMat = this.track(
       new THREE.MeshBasicMaterial({
         color: 0x56d8f5,
         transparent: true,
-        opacity: 0.32,
+        opacity: 0.10,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
       }),
     );
-    const sheetLength = 2.05 - 1.20; // 0.85
-    const sheetWidth = 1.64;        // covers z in [-0.82, +0.82]
-    const sheetHeight = 0.18;       // vertical thickness
     const sheetGeo = this.track(new THREE.BoxGeometry(sheetLength, sheetHeight, sheetWidth));
     const sheetMesh = new THREE.Mesh(sheetGeo, sheetBeamMat);
-    sheetMesh.position.set(1.20 + sheetLength / 2, -0.6, 0);
+    sheetMesh.position.set(1.24 + sheetLength / 2, -0.6, 0);
     this.benchGroup.add(sheetMesh);
 
-    // 4. Subtle incident planar wavefront slices visualizing coherent wavefront phase
-    const planeLineMat = this.track(
-      new THREE.MeshBasicMaterial({
-        color: 0xa0eeff,
+    // Subtle optical ray guides tracing paths from expander to the two slit apertures
+    const rayGuideMat = this.track(
+      new THREE.LineBasicMaterial({
+        color: 0x7ae8fc,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.38,
+        blending: THREE.AdditiveBlending,
       }),
     );
-    const planeLineGeo = this.track(new THREE.BoxGeometry(0.015, 0.22, 1.60));
-    for (const px of [1.45, 1.70, 1.95]) {
-      const planeSlice = new THREE.Mesh(planeLineGeo, planeLineMat);
-      planeSlice.position.set(px, -0.6, 0);
-      this.benchGroup.add(planeSlice);
+    const ray1Geo = this.track(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(2.05, -0.6, -0.15),
+        new THREE.Vector3(1.24, -0.6, -0.60),
+      ]),
+    );
+    const ray1 = new THREE.Line(ray1Geo, rayGuideMat);
+    this.benchGroup.add(ray1);
+
+    const ray2Geo = this.track(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(2.05, -0.6, 0.15),
+        new THREE.Vector3(1.24, -0.6, 0.60),
+      ]),
+    );
+    const ray2 = new THREE.Line(ray2Geo, rayGuideMat);
+    this.benchGroup.add(ray2);
+
+    // 4. Elegant planar wavefront guides marking coherent phase across beam width
+    const wfPoints = [
+      new THREE.Vector3(0, -0.04, -0.76),
+      new THREE.Vector3(0, 0.04, -0.76),
+      new THREE.Vector3(0, 0, -0.76),
+      new THREE.Vector3(0, 0, 0.76),
+      new THREE.Vector3(0, -0.04, 0.76),
+      new THREE.Vector3(0, 0.04, 0.76),
+    ];
+    const wfGeo = this.track(new THREE.BufferGeometry().setFromPoints(wfPoints));
+    const wfPositions = [1.88, 1.66, 1.44];
+    for (const px of wfPositions) {
+      const wfMat = this.track(
+        new THREE.LineBasicMaterial({
+          color: 0x8ceeff,
+          transparent: true,
+          opacity: 0.40,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      const wfLine = new THREE.Line(wfGeo, wfMat);
+      wfLine.position.set(px, -0.6, 0);
+      this.benchGroup.add(wfLine);
+      this.incidentLines.push(wfLine);
     }
   }
 
@@ -580,14 +660,15 @@ export class OpticsSimulation implements CourseVisualScene {
       centerDividerWidth: this.slitDistance - this.slitWidth,
       leftSlitCenterZ: -this.slitDistance / 2,
       rightSlitCenterZ: this.slitDistance / 2,
-      beamSpanZ: [-0.82, 0.82],
+      beamSpanZ: [-0.80, 0.80],
     };
   }
 
   private buildWavefronts(): void {
     // Coherent cylindrical wavefront arcs using THREE.Line
-    // Each arc is created in the horizontal x-z plane spanning outward toward -x
-    const arcAngle = Math.PI * 0.75; // 135 degrees
+    // Each arc is created in the horizontal x-z plane spanning outward toward -x (detector screen)
+    // arcAngle of ~119 degrees focuses the outgoing field cleanly between barrier and detector
+    const arcAngle = Math.PI * 0.66;
     const startAngle = Math.PI - arcAngle / 2;
     const segments = 44;
     const points: THREE.Vector3[] = [];
@@ -923,14 +1004,27 @@ export class OpticsSimulation implements CourseVisualScene {
   private updateWavefronts(time: number): void {
     const waveSpeed = 0.85; // visual propagation speed
 
+    // Synchronize incident planar wavefront phase with coherent wave cycle
+    const incidentSpeed = 0.35;
+    for (let i = 0; i < this.incidentLines.length; i++) {
+      const line = this.incidentLines[i];
+      const phase = ((time * incidentSpeed + i / this.incidentLines.length) % 1.0);
+      line.position.x = 2.0 - phase * 0.72; // advances toward slit plate (2.00 -> 1.28)
+      const envelope = Math.sin(phase * Math.PI);
+      (line.material as THREE.LineBasicMaterial).opacity = Math.max(0.12, envelope * 0.45);
+    }
+
+    // Cylindrical outgoing wavefront propagation from both slit apertures
     for (let i = 0; i < this.waveCount; i++) {
       // Phase cycle from 0 to 1
       const phase = ((time * waveSpeed + i / this.waveCount) % 1.0);
-      const radius = phase * this.maxRadius + 0.1;
+      const radius = phase * this.maxRadius + 0.12;
 
-      // Attenuation with smooth entrance/exit envelopes
-      const envelope = Math.sin(phase * Math.PI);
-      const alpha = Math.min(0.7, (envelope * 0.55) / Math.sqrt(radius * 0.8 + 0.2));
+      // Smooth entrance from slit (no pop) and smooth extinction before observation screen
+      const entrance = Math.min(1.0, phase * 4.0);
+      const exit = Math.max(0.0, 1.0 - Math.pow(phase, 4.0));
+      const envelope = Math.sin(phase * Math.PI) * entrance * exit;
+      const alpha = Math.min(0.55, (envelope * 0.50) / Math.sqrt(radius * 0.7 + 0.3));
 
       const line1 = this.waveLines1[i];
       if (line1) {
