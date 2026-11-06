@@ -436,3 +436,67 @@ test("mobile primary CTA click is not obstructed by background canvas or overlay
   expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
   expect(page.url()).not.toContain("library.html");
 });
+
+test("all 11 courses have no decorative topic chips and present grounded editorial copy", async ({ page }) => {
+  for (const collection of collections) {
+    await page.goto(`/library.html?course=${collection.slug}`);
+
+    // Decorative topic chips must be absent from all 11 course heroes
+    await expect(page.locator(".course-topics")).toHaveCount(0);
+    await expect(page.locator(".topic-pill")).toHaveCount(0);
+
+    // Lead paragraph is visible and non-empty
+    const lead = page.locator(".course-lead");
+    await expect(lead).toBeVisible();
+    const leadText = (await lead.textContent())?.trim() ?? "";
+    expect(leadText.length).toBeGreaterThan(20);
+
+    // One-file and two-file courses without secondary paragraph do not render an empty element
+    if (["lab-physics-3", "lab-modern-physics", "lab-nuclear-physics", "physics-3"].includes(collection.slug)) {
+      await expect(page.locator(".course-secondary")).toHaveCount(0);
+    } else {
+      await expect(page.locator(".course-secondary")).toBeVisible();
+    }
+
+    // Heading and CTA point to catalog section
+    await expect(page.locator(".course-hero h1")).toHaveText(collection.title);
+    await expect(page.locator(".course-hero a.primary")).toHaveAttribute("href", "#catalog-section");
+  }
+});
+
+test("homepage cards and global search display updated source-grounded descriptions", async ({ page }) => {
+  await page.goto("/index.html");
+
+  // Verify all 11 homepage cards show updated descriptions
+  const tiles = page.locator(".collection-tile");
+  await expect(tiles).toHaveCount(11);
+
+  for (const collection of collections) {
+    const tile = tiles.filter({ has: page.locator(`h3:text-is("${collection.title}")`) });
+    await expect(tile).toBeVisible();
+    await expect(tile.locator("p")).toHaveText(collection.description);
+  }
+
+  // Verify global search modal displays corresponding descriptions
+  await page.fill("#home-search-input", "دستورکار");
+  await page.waitForTimeout(250);
+  const searchCards = page.locator(".search-course-card");
+  const count = await searchCards.count();
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) {
+    const card = searchCards.nth(i);
+    const title = (await card.locator("h4").textContent())?.trim();
+    const course = collections.find((c) => c.title === title);
+    if (course) {
+      await expect(card.locator("p")).toHaveText(course.description);
+    }
+  }
+});
+
+test("lab-physics-3 renders exactly both heat and sound manuals", async ({ page }) => {
+  await page.goto("/library.html?course=lab-physics-3");
+  const resCards = page.locator(".resource");
+  await expect(resCards).toHaveCount(2);
+  await expect(resCards.nth(0)).toContainText("دستور کار بخش حرارت");
+  await expect(resCards.nth(1)).toContainText("دستورکار بخش صوت");
+});

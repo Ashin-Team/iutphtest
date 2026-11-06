@@ -132,16 +132,6 @@ export class CoursePageView {
       this.course.type === "laboratory" ? "مجموعه آزمایشگاه" : "درس نظری";
     const typeIcon = this.course.type === "laboratory" ? "flask" : "atom";
 
-    // Topic chips (if any)
-    const topicsHtml =
-      pres.topics && pres.topics.length > 0
-        ? `<div class="course-topics" aria-label="مباحث کلیدی دوره">
-            ${pres.topics
-              .map((t) => `<span class="topic-pill">${escapeHtml(t)}</span>`)
-              .join("")}
-          </div>`
-        : "";
-
     // Optional scientific visualization (configured per course presentation without hardcoding slugs)
     const hasVisual = Boolean(pres.visualLoader);
     const heroClass = hasVisual ? `course-hero course-hero-${this.course.slug}` : "course-hero course-hero-text";
@@ -175,7 +165,6 @@ export class CoursePageView {
               <h1>${escapeHtml(this.course.title)}</h1>
               <p class="course-lead">${escapeHtml(pres.lead)}</p>
               ${pres.secondary ? `<p class="course-secondary">${escapeHtml(pres.secondary)}</p>` : ""}
-              ${topicsHtml}
               <div class="course-hero-actions">
                 <a class="button primary" href="#catalog-section">
                   مشاهده فایل‌ها (${number(courseItems.length)}) ${icon("arrow")}

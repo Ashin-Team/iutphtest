@@ -8,7 +8,7 @@ This document provides a factual, maintainer-grade reference for the reusable co
 
 1. **Reusable Course Presentation System (`src/coursePage.ts`):** A unified, non-blocking page engine powering dedicated detail views for all 11 curated courses (9 laboratory, 2 theory) defined in `src/collections.ts`.
 2. **Flagship 3D Optics Pilot (`src/courseVisuals/optics.ts`):** A physically coherent, borderless Three.js wave interference and Fraunhofer diffraction simulation for the Optics Laboratory (`lab-optics`, 17 published files).
-3. **Restrained Text-First Presentation (`src/coursePresentation.ts`):** The remaining 10 courses use an elegant, restrained text-first layout (`visualKind: "text-only"`), completely eliminating speculative prose, synthetic artwork, and unverified mock visual scenes.
+3. **Restrained Text-First Presentation & Grounded Editorial Copy (`src/coursePresentation.ts`):** Course hero copy is source-grounded in the curated resource catalog (`src/catalog.ts`), strictly describing available files and verified experiments rather than generic syllabus claims. Decorative topic chips (`.course-topics` / `.topic-pill`) have been completely eliminated. The 10 non-pilot courses use an elegant, restrained text-first layout (`visualKind: "text-only"`), completely eliminating speculative prose, synthetic artwork, and unverified mock visual scenes.
 4. **Normalized Substring Search (`src/globalSearch.ts`):** Fast, deterministic substring search across courses and all 86 published resources with Arabic/Persian NFKC normalization, diacritic removal, and keyboard navigation (`Ctrl+K`, `Cmd+K`, `/`).
 5. **Centralized Download Manager (`src/downloadManager.ts`):** Centralized download verification, availability caching, hidden-iframe dispatch (`#download-frame`), and transient error recovery without full-page reloads.
 6. **Backward Compatibility Adapter (`src/main.ts`):** Preserves the bare `/library.html` route for existing bookmarks and automated tests, while steering primary homepage navigation cleanly toward educational collections (`#courses`).
@@ -83,13 +83,13 @@ export interface CoursePresentation {
   slug: string;
   lead: string;
   secondary?: string;
-  topics?: string[];
   visualKind: "3d-scene" | "text-only";
   visualLoader?: () => Promise<{ initCourseVisual: (container: HTMLElement) => Promise<unknown> }>;
   fallbackSvg?: string;
 }
 ```
 
+- Decorative course-topic chips (`.course-topics` / `.topic-pill`) are completely eliminated from all course heroes; hero descriptions are concise, source-grounded statements of the actual indexed inventory.
 - Only `lab-optics` configures `visualKind: "3d-scene"`, `visualLoader: () => import("./courseVisuals/optics.js")`, and an inline accessible `fallbackSvg`.
 - The remaining 10 courses explicitly configure `visualKind: "text-only"` with no visual loader or synthetic graphic.
 
