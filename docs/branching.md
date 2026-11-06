@@ -1,0 +1,122 @@
+# Gitflow-Lite Branching Model & Contributor Guide
+
+This repository (`Ashin-Team/iutphtest`) uses a lightweight Gitflow model designed to protect production, support parallel development across 11 course visual modules, and keep GitHub and Gitea in exact synchronization.
+
+## Remotes Overview
+
+- `github`: Authoritative integration remote and destination for Pull Requests (`https://github.com/Ashin-Team/iutphtest.git`).
+- `origin`: Synchronized Gitea mirror (`https://git.ashinteam.ir/GayMan/iutphtest.git`).
+
+All merges occur on `github` first. Accepted commits are mirrored to `origin`. **Never merge independently on Gitea**, as that creates divergent merge commit SHAs.
+
+---
+
+## Branch Structure
+
+```
+production:   main -----------------------------------------> (deployments)
+                ^                                   | (hotfixes)
+                | (future release PR)               v
+integration:  develop <================== [merge PR] =======> (next release)
+                \                             ^
+                 \                           /
+feature:          feat/course-<slug>-visual -
+```
+
+- **`main`**: Production branch. Stable, deployed to live infrastructure. Direct pushes and direct feature merges into `main` are strictly forbidden.
+- **`develop`**: Integration branch for the upcoming release. All new course visual features and non-urgent improvements merge here first.
+- **`feat/course-<slug>-visual`**: Short-lived feature branches for individual course visuals.
+- **`hotfix/<issue>`**: Urgent production fixes branched from `main`, verified, merged to `main`, and propagated back into `develop`.
+
+---
+
+## Feature Workflow: Course Visuals
+
+### 1. Start from authoritative `develop`
+
+```bash
+git fetch github
+git checkout -b feat/course-<slug>-visual github/develop
+```
+
+### 2. Work in isolation
+
+- Add course visual logic in `src/courseVisuals/<slug>.ts`.
+- Register the scene lazily in `src/coursePresentation.ts`.
+- Avoid touching shared layout/render engines (`src/coursePage.ts`, `src/style.css`, `src/hero/**`) unless necessary and justified.
+
+### 3. Keep current with `develop`
+
+```bash
+git fetch github
+git merge github/develop
+```
+
+### 4. Local Quality Gate
+
+Run build and automated test suite:
+
+```bash
+npm run build
+npm test
+```
+
+Inspect visual appearance and responsiveness on desktop and mobile viewports before opening a PR.
+
+### 5. Open Pull Request to `develop`
+
+Push feature branch to `github`:
+
+```bash
+git push github feat/course-<slug>-visual
+```
+
+Open a Pull Request on GitHub with base: `develop` (never `main`).
+
+---
+
+## Integration & Mirroring to Gitea
+
+Once a PR is reviewed, validated, and merged into `develop` on GitHub:
+
+```bash
+# Fetch latest develop from GitHub
+git fetch github --prune
+git checkout develop
+git merge --ff-only github/develop
+
+# Mirror identical SHA to Gitea (origin)
+git push origin develop
+
+# Verify both remotes match
+git rev-parse github/develop origin/develop
+```
+
+Both remotes must report the identical commit SHA.
+
+---
+
+## Urgent Hotfixes
+
+1. Branch from `github/main`: `git checkout -b hotfix/<issue> github/main`.
+2. Fix and validate with `npm test`.
+3. Open PR to `main` with explicit owner review and approval.
+4. After release to `main`, forward-merge `main` into `develop` and mirror both to `origin`:
+   ```bash
+   git checkout develop
+   git merge main
+   git push github develop
+   git push origin develop
+   ```
+
+---
+
+## Future Release to `main` (Owner Action)
+
+When all upcoming course features are verified on `develop`:
+1. Open PR on GitHub: `develop` -> `main`.
+2. Validate automated CI and end-to-end user checks.
+3. Obtain explicit repository owner sign-off.
+4. Merge PR with merge commit on GitHub.
+5. Mirror released `main` to Gitea (`git push origin main`).
+6. Deploy production via documented operational procedures.
