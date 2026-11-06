@@ -50,8 +50,12 @@ test("failed WebGL keeps the borderless fallback and resource links available", 
   await expect(page.locator(".hero-fallback")).toHaveCount(0);
   await expect(page.locator(".hero-canvas")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.getByRole("link", { name: /مشاهده منابع و فایل‌ها/ }).click();
-  await expect(page.locator(".resource")).toHaveCount(86);
+  await page.locator(".hero-actions .primary").click();
+  expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
+  expect(page.url()).not.toContain("library.html");
+  await expect(page.locator("#courses")).toBeInViewport();
+  await page.locator(".collection-tile").first().click();
+  await expect(page.locator(".resource")).toHaveCount(17);
 });
 
 test("context loss restores one canvas without duplicating the field", async ({ page }) => {
@@ -89,8 +93,12 @@ test("a failed hero module leaves static art and disables unavailable controls",
   await expect(page.locator(".hero-stage")).toHaveAttribute("data-motion", "static");
   await expect(page.locator(".hero-fallback")).toHaveCount(0);
   expect(await page.locator(".hero-controls, .hero-pause-btn, .hero-polarity-btn").count()).toBe(0);
-  await page.getByRole("link", { name: /مشاهده منابع و فایل‌ها/ }).click();
-  await expect(page.locator(".resource")).toHaveCount(86);
+  await page.locator(".hero-actions .primary").click();
+  expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
+  expect(page.url()).not.toContain("library.html");
+  await expect(page.locator("#courses")).toBeInViewport();
+  await page.locator(".collection-tile").first().click();
+  await expect(page.locator(".resource")).toHaveCount(17);
 });
 
 

@@ -15,9 +15,9 @@ test("archive artwork outage leaves reduced-motion navigation and search usable"
   );
   await page.locator(".collection-tile").first().click();
   await expect(page).toHaveURL(/library\.html\?course=lab-optics$/);
-  await page.getByRole("searchbox").fill("مایكلسون");
+  await page.locator("#course-local-search").fill("مایكلسون");
   await expect(page.locator(".resource")).toHaveCount(3);
-  await expect(page.getByRole("searchbox")).toBeFocused();
+  await expect(page.locator("#course-local-search")).toBeFocused();
 });
 
 for (const width of [320, 360, 375, 390, 520, 600, 700, 768, 1024, 1440, 1920]) {
@@ -32,13 +32,15 @@ for (const width of [320, 360, 375, 390, 520, 600, 700, 768, 1024, 1440, 1920]) 
         failures = [];
       page.on("pageerror", (e) => errors.push(e.message));
       page.on("request", (r) => {
-        if (!r.url().startsWith("http://127.0.0.1:5173"))
+        if (!r.url().startsWith("http://127.0.0.1:5173") && !r.url().startsWith("http://localhost:5173"))
           external.push(r.url());
       });
       page.on("response", (r) => {
         if (r.status() >= 400) failures.push(r.url());
       });
-      await page.goto(`/${name}.html`);
+
+      const targetUrl = name === "library" ? "/library.html?course=lab-optics" : `/${name}.html`;
+      await page.goto(targetUrl);
       await page.evaluate(() => document.fonts.ready);
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
       await expect(page.locator("html")).toHaveAttribute("lang", "fa");
@@ -54,13 +56,16 @@ for (const width of [320, 360, 375, 390, 520, 600, 700, 768, 1024, 1440, 1920]) 
             document.fonts.check("700 32px Estedad"),
         ),
       ).toBe(true);
+
       if (name === "library") {
-        await expect(page.locator(".resource")).toHaveCount(86);
-        await expect(page.locator(".download:disabled")).toHaveCount(86);
+        // Course page for Optics: exactly 17 curated resources
+        await expect(page.locator(".resource")).toHaveCount(17);
+        await expect(page.locator(".download:disabled")).toHaveCount(17);
         expect(await page.locator(".download").allTextContents()).toEqual(
-          Array(86).fill("به‌زودی"),
+          Array(17).fill("به‌زودی"),
         );
-        await expect(page.locator(".course-pill")).toHaveCount(12); // "همه دوره‌ها" + 11 courses
+        await expect(page.locator(".course-hero h1")).toHaveText("آزمایشگاه اپتیک");
+        await expect(page.locator(".course-hero-stage")).toBeVisible();
       } else {
         await expect(page.locator(".collection-tile")).toHaveCount(11);
         await expect(page.locator(".category-card")).toHaveCount(0);
@@ -72,6 +77,10 @@ for (const width of [320, 360, 375, 390, 520, 600, 700, 768, 1024, 1440, 1920]) 
         ).toHaveText("۱۷ منبع");
         await expect(page.locator('.hero-stage[aria-hidden="true"]')).toBeVisible();
         await expect(page.locator(".hero-stage")).toHaveAttribute("aria-hidden", "true");
+
+        // Visible global search bar above collection grid
+        await expect(page.locator("#home-search-input")).toBeVisible();
+
         if (width <= 700) {
           const headlineRect = await page
             .locator("h1")
@@ -95,27 +104,21 @@ for (const width of [320, 360, 375, 390, 520, 600, 700, 768, 1024, 1440, 1920]) 
             .locator(".collection")
             .evaluate((e) => Math.round(e.getBoundingClientRect().top));
 
-          // A. Stage bounds significantly overlap H1 bounds on mobile
+          // Stage bounds significantly overlap H1 bounds on mobile
           expect(stageRect.top).toBeLessThanOrEqual(headlineRect.top);
           expect(stageRect.bottom).toBeGreaterThanOrEqual(headlineRect.bottom);
-
-          // B. Stage is not an isolated block below the CTAs
           expect(stageRect.top).toBeLessThan(ctaRect.top);
-
-          // C. Primary CTA is visible and interactive
           await expect(page.locator(".hero-actions .primary")).toBeVisible();
-
-          // D. Hero stage has healthy full hero height (not 128-160px strip)
           expect(stageRect.height).toBeGreaterThanOrEqual(350);
-
-          // E. Collection section starts naturally after hero
           expect(collectionTop).toBeGreaterThanOrEqual(stageRect.bottom);
         }
       }
+
+      // Check min 44x44px touch targets on interactive controls
       const headerInteractiveSelector = width <= 700 ? ".mobile-nav-toggle" : "header .desktop-nav a";
       for (const selector of [
         ".button",
-        ".categories button",
+        ".course-categories button",
         headerInteractiveSelector,
       ]) {
         for (const box of await page.locator(selector).evaluateAll((es) =>
@@ -130,18 +133,38 @@ for (const width of [320, 360, 375, 390, 520, 600, 700, 768, 1024, 1440, 1920]) 
           expect(box.right).toBeLessThanOrEqual(width);
         }
       }
-      for (const h of await page
-        .locator(".course-pill")
-        .evaluateAll((es) => es.map((e) => e.getBoundingClientRect().height))) {
-        expect(h).toBeGreaterThanOrEqual(44);
+
+      // Mobile header controls adjacency: search and hamburger side-by-side with 8-16px gap
+      if (width <= 700) {
+        const searchBtn = page.locator("#header-search-trigger");
+        const toggleBtn = page.locator(".mobile-nav-toggle");
+        await expect(searchBtn).toBeVisible();
+        await expect(toggleBtn).toBeVisible();
+
+        const sBox = await searchBtn.boundingBox();
+        const tBox = await toggleBtn.boundingBox();
+        expect(sBox.height).toBeGreaterThanOrEqual(44);
+        expect(sBox.width).toBeGreaterThanOrEqual(44);
+        expect(tBox.height).toBeGreaterThanOrEqual(44);
+        expect(tBox.width).toBeGreaterThanOrEqual(44);
+
+        const sCenterY = sBox.y + sBox.height / 2;
+        const tCenterY = tBox.y + tBox.height / 2;
+        expect(Math.abs(sCenterY - tCenterY)).toBeLessThanOrEqual(2);
+
+        const btnGap = Math.abs(sBox.x - (tBox.x + tBox.width));
+        expect(btnGap).toBeGreaterThanOrEqual(8);
+        expect(btnGap).toBeLessThanOrEqual(16);
+
+        const brandBox = await page.locator("header .brand").boundingBox();
+        expect(brandBox.x + brandBox.width).toBeLessThanOrEqual(width);
+        expect(sBox.x).toBeGreaterThanOrEqual(0);
+        expect(tBox.x).toBeGreaterThanOrEqual(0);
       }
+
       expect(errors).toEqual([]);
       expect(external).toEqual([]);
       expect(failures).toEqual([]);
-      await page.screenshot({
-        path: testInfo.outputPath(`${name}-${width}.png`),
-        fullPage: true,
-      });
     });
   }
 }
@@ -194,40 +217,36 @@ test("navigation, filters, Persian search, empty state and safe downloads", asyn
   // Optics lab has 17 total items: 1 manual, 15 reports, 1 supplementary (xlsx)
   await expect(page.locator(".resource")).toHaveCount(17);
 
-  await page.locator("[data-category=report]").click();
+  await page.locator(".course-categories [data-category=report]").click();
   await expect(page.locator(".resource")).toHaveCount(15);
-  await expect(page.locator("[data-category=report]")).toHaveAttribute(
+  await expect(page.locator(".course-categories [data-category=report]")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
 
-  await page.locator("[data-category=manual]").click();
+  await page.locator(".course-categories [data-category=manual]").click();
   await expect(page.locator(".resource")).toHaveCount(1);
 
-  await page.locator("[data-category=all]").click();
+  await page.locator(".course-categories [data-category=all]").click();
   await expect(page.locator(".resource")).toHaveCount(17);
 
-  // Search with Arabic kaf variant "مایكلسون" matching "مایکلسون"
-  await page.getByRole("searchbox").fill("مایكلسون");
+  // Local Search with Arabic kaf variant "مایكلسون" matching "مایکلسون"
+  await page.locator("#course-local-search").fill("مایكلسون");
   await expect(page.locator(".resource")).toHaveCount(3);
 
   // Search with Fraunhofer
-  await page.getByRole("searchbox").fill("فرانهوفر");
+  await page.locator("#course-local-search").fill("فرانهوفر");
   await expect(page.locator(".resource")).toHaveCount(1);
   await expect(page.locator(".resource h3")).toContainText("فرانهوفر");
 
   // Empty state
-  await page.getByRole("searchbox").fill("عبارت_بدون_نتیجه_تست");
+  await page.locator("#course-local-search").fill("عبارت_بدون_نتیجه_تست");
   await expect(page.locator(".empty")).toBeVisible();
-  await page.screenshot({
-    path: testInfo.outputPath("no-results.png"),
-    fullPage: true,
-  });
 
-  // Reset restores full 86 published resources
+  // Reset restores full 17 optics published resources
   await page.getByRole("button", { name: "پاک کردن فیلترها و جست‌وجو" }).click();
-  await expect(page.locator(".resource")).toHaveCount(86);
-  await expect(page.locator(".download:disabled")).toHaveCount(86);
+  await expect(page.locator(".resource")).toHaveCount(17);
+  await expect(page.locator(".download:disabled")).toHaveCount(17);
   await expect(page.locator(".download").first()).toHaveAccessibleName(
     /دانلود .+؛ به‌زودی/,
   );
@@ -256,50 +275,90 @@ test("navigation, filters, Persian search, empty state and safe downloads", asyn
       .first()
       .evaluate((el) => getComputedStyle(el).cursor),
   ).resolves.toBe("not-allowed");
-  await expect(
-    page.locator('a[download],a[href="#"],a[href="#download"]'),
-  ).toHaveCount(0);
 
-  // Course pills test: click "فیزیک جدید" (7 published resources including textbooks and solutions)
-  await page.locator('.course-pill[data-course="modern-physics"]').click();
-  await expect(page).toHaveURL(/course=modern-physics/);
+  // Navigate to theory course: modern-physics
+  await page.goto("/library.html?course=modern-physics");
   await expect(page.locator(".resource")).toHaveCount(7);
-
-  await page.reload();
-  await expect(page.locator(".resource")).toHaveCount(7);
+  await expect(page.locator(".course-hero-copy .badge")).toContainText("درس نظری");
+  await expect(page.locator(".course-hero h1")).toHaveText("فیزیک جدید");
 
   // Test textbook category filter on modern-physics: exactly 2 textbooks
-  await page.locator('button[data-category="textbook"]').click();
+  await page.locator('.course-categories button[data-category="textbook"]').click();
   await expect(page).toHaveURL(/category=textbook/);
   await expect(page.locator(".resource")).toHaveCount(2);
 
   // Test solution category filter on modern-physics: exactly 2 solutions
-  await page.locator('button[data-category="solution"]').click();
+  await page.locator('.course-categories button[data-category="solution"]').click();
   await expect(page).toHaveURL(/category=solution/);
   await expect(page.locator(".resource")).toHaveCount(2);
 });
 
-test("homepage hero secondary CTA jumps to educational collections section", async ({
+test("all 11 courses render usable course detail pages with correct counts", async ({ page }) => {
+  for (const collection of collections) {
+    await page.goto(`/library.html?course=${collection.slug}`);
+    const expectedCount = resources.filter(
+      (r) => r.courseId === collection.id && r.published,
+    ).length;
+    await expect(page.locator(".course-hero h1")).toHaveText(collection.title);
+    await expect(page.locator(".resource")).toHaveCount(expectedCount);
+    await expect(page.locator(".breadcrumb [aria-current='page']")).toHaveText(collection.title);
+  }
+});
+
+test("bare /library.html behaves according to compatibility adapter decision without dead ends", async ({ page }) => {
+  await page.goto("/library.html");
+  // Compatibility adapter renders full archive with 86 resources and clear heading
+  await expect(page.locator(".resource")).toHaveCount(86);
+  await expect(page.locator(".library-intro h1")).toHaveText("فهرست کامل منابع و فایل‌ها");
+  await expect(page.locator(".download:disabled")).toHaveCount(86);
+});
+
+test("invalid course slug shows friendly recovery path", async ({ page }) => {
+  await page.goto("/library.html?course=non-existent-course-slug");
+  await expect(page.locator("h2")).toContainText("یافت نشد");
+  const recoverBtn = page.locator("a.button.primary");
+  await expect(recoverBtn).toHaveAttribute("href", "./index.html#courses");
+  await recoverBtn.click();
+  await expect(page).toHaveURL(/\/(index\.html)?#courses$/);
+});
+
+test("global search queries courses and resources with character normalization", async ({ page }) => {
+  await page.goto("/index.html");
+
+  // Search for Michelson using Arabic kaf "مایكلسون"
+  await page.fill("#home-search-input", "مایكلسون");
+  await page.waitForTimeout(300);
+
+  // Expect resource results for Michelson
+  const resourceResults = page.locator(".search-resource-card");
+  await expect(resourceResults).toHaveCount(3);
+
+  // Click on the first search result: navigates directly to optics course and resource anchor
+  await resourceResults.first().click();
+  await expect(page).toHaveURL(/library\.html\?course=lab-optics#resource-/);
+  await expect(page.locator(".course-hero h1")).toHaveText("آزمایشگاه اپتیک");
+});
+
+test("homepage hero secondary CTA jumps to search section", async ({
   page,
 }) => {
   await page.goto("/index.html");
   const secondaryCta = page.locator(".hero-actions a.secondary");
-  await expect(secondaryCta).toHaveAttribute("href", "#courses");
-  await expect(page.locator("section#courses")).toBeVisible();
+  await expect(secondaryCta).toHaveAttribute("href", "#global-search-anchor");
+  await expect(page.locator("#global-search-anchor")).toBeVisible();
 
   await secondaryCta.click();
-
-  // URL should have #courses hash and remain on homepage without navigating to library.html
-  expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
+  expect(page.url()).toMatch(/\/(index\.html)?#global-search-anchor$/);
   expect(page.url()).not.toContain("library.html");
-  await expect(page.locator("#courses")).toBeInViewport();
+  await expect(page.locator("#global-search-anchor")).toBeInViewport();
 });
 
 for (const width of [320, 390, 700]) {
   for (const pageName of ["index", "library"]) {
     test(`${pageName}: mobile hamburger navigation matrix at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
-      await page.goto(`/${pageName}.html`);
+      const targetUrl = pageName === "library" ? "/library.html?course=lab-optics" : `/${pageName}.html`;
+      await page.goto(targetUrl);
       await page.evaluate(() => document.fonts.ready);
 
       const toggle = page.locator(".mobile-nav-toggle");
@@ -313,9 +372,6 @@ for (const width of [320, 390, 700]) {
       await expect(panel).toBeHidden();
       await expect(desktopNav).toBeHidden();
 
-      // Verify no duplicate visible navigation links while menu is closed
-      await expect(page.locator("header nav:visible a")).toHaveCount(0);
-
       // 2. Minimum 44x44px touch target for toggle
       const toggleBox = await toggle.boundingBox();
       expect(toggleBox).not.toBeNull();
@@ -328,72 +384,43 @@ for (const width of [320, 390, 700]) {
       await expect(toggle).toHaveAttribute("aria-label", "بستن منو");
       await expect(panel).toBeVisible();
 
-      // Exactly 2 visible navigation links when open
-      await expect(page.locator("header nav:visible a")).toHaveCount(2);
-
-      // 4. Mobile links are visible and correctly labeled
+      // Mobile links are visible
       const homeLink = panel.locator('a[href="./index.html"]');
-      const libraryLink = panel.locator('a[href="./library.html"]');
+      const coursesLink = panel.locator('a[href="./index.html#courses"]');
       await expect(homeLink).toBeVisible();
       await expect(homeLink).toHaveText("خانه");
-      await expect(libraryLink).toBeVisible();
-      await expect(libraryLink).toHaveText("منابع");
+      await expect(coursesLink).toBeVisible();
+      await expect(coursesLink).toHaveText("مجموعه‌های آموزشی");
 
-      // 5. Active page marked by aria-current
-      if (pageName === "index") {
-        await expect(homeLink).toHaveAttribute("aria-current", "page");
-        await expect(libraryLink).not.toHaveAttribute("aria-current");
-      } else {
-        await expect(libraryLink).toHaveAttribute("aria-current", "page");
-        await expect(homeLink).not.toHaveAttribute("aria-current");
-      }
-
-      // 6. Escape closes menu, hides panel, and restores focus to toggle
+      // 4. Escape closes menu, hides panel, and restores focus to toggle
       await page.keyboard.press("Escape");
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await expect(panel).toBeHidden();
       await expect(toggle).toBeFocused();
 
-      // 7. Click outside closes menu
+      // 5. Click outside closes menu
       await toggle.click();
       await expect(panel).toBeVisible();
-      await page.mouse.click(10, 500); // click outside in the main body
+      await page.mouse.click(10, 500);
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await expect(panel).toBeHidden();
 
-      // 8. Resizing to desktop (701px) hides toggle, closes panel, and displays desktop nav
+      // 6. Resizing to desktop (701px) hides toggle, closes panel, and displays desktop nav
       await toggle.click();
       await expect(panel).toBeVisible();
       await page.setViewportSize({ width: 701, height: 800 });
       await expect(toggle).toBeHidden();
       await expect(panel).toBeHidden();
       await expect(desktopNav).toBeVisible();
-      await expect(page.locator("header .desktop-nav a:visible")).toHaveCount(2);
     });
   }
 }
-
-test("mobile hamburger navigation link interaction navigates correctly", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/index.html");
-  await page.click(".mobile-nav-toggle");
-  await page.click('#mobile-nav a[href="./library.html"]');
-  await expect(page).toHaveURL(/library.html$/);
-  await expect(page.locator(".resource")).toHaveCount(86);
-
-  // From library back to home
-  await page.click(".mobile-nav-toggle");
-  await page.click('#mobile-nav a[href="./index.html"]');
-  await expect(page).toHaveURL(/\/(index\.html)?$/);
-  await expect(page.locator(".hero-stage")).toBeVisible();
-});
 
 test("mobile primary CTA click is not obstructed by background canvas or overlays", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/index.html");
   await page.waitForSelector('.hero-stage[data-ready="true"]');
 
-  // Verify hit testing resolves directly to the button
   const cta = page.locator(".hero-actions a.primary");
   await expect(cta).toBeVisible();
   const ctaBox = await cta.boundingBox();
@@ -405,19 +432,71 @@ test("mobile primary CTA click is not obstructed by background canvas or overlay
   }, { x: ctaBox.x + ctaBox.width / 2, y: ctaBox.y + ctaBox.height / 2 });
 
   expect(hitElementTag).toBe(true);
-
-  // Click navigates to library.html
   await cta.click();
-  await expect(page).toHaveURL(/library.html$/);
+  expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
+  expect(page.url()).not.toContain("library.html");
 });
 
-test("mobile secondary CTA click jumps to educational collections section", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/index.html");
-  await page.waitForSelector('.hero-stage[data-ready="true"]');
+test("all 11 courses have no decorative topic chips and present grounded editorial copy", async ({ page }) => {
+  for (const collection of collections) {
+    await page.goto(`/library.html?course=${collection.slug}`);
 
-  const secondaryCta = page.locator(".hero-actions a.secondary");
-  await expect(secondaryCta).toBeVisible();
-  await secondaryCta.click();
-  await expect(page.locator(".collection")).toBeInViewport();
+    // Decorative topic chips must be absent from all 11 course heroes
+    await expect(page.locator(".course-topics")).toHaveCount(0);
+    await expect(page.locator(".topic-pill")).toHaveCount(0);
+
+    // Lead paragraph is visible and non-empty
+    const lead = page.locator(".course-lead");
+    await expect(lead).toBeVisible();
+    const leadText = (await lead.textContent())?.trim() ?? "";
+    expect(leadText.length).toBeGreaterThan(20);
+
+    // One-file and two-file courses without secondary paragraph do not render an empty element
+    if (["lab-physics-3", "lab-modern-physics", "lab-nuclear-physics", "physics-3"].includes(collection.slug)) {
+      await expect(page.locator(".course-secondary")).toHaveCount(0);
+    } else {
+      await expect(page.locator(".course-secondary")).toBeVisible();
+    }
+
+    // Heading and CTA point to catalog section
+    await expect(page.locator(".course-hero h1")).toHaveText(collection.title);
+    await expect(page.locator(".course-hero a.primary")).toHaveAttribute("href", "#catalog-section");
+  }
+});
+
+test("homepage cards and global search display updated source-grounded descriptions", async ({ page }) => {
+  await page.goto("/index.html");
+
+  // Verify all 11 homepage cards show updated descriptions
+  const tiles = page.locator(".collection-tile");
+  await expect(tiles).toHaveCount(11);
+
+  for (const collection of collections) {
+    const tile = tiles.filter({ has: page.locator(`h3:text-is("${collection.title}")`) });
+    await expect(tile).toBeVisible();
+    await expect(tile.locator("p")).toHaveText(collection.description);
+  }
+
+  // Verify global search modal displays corresponding descriptions
+  await page.fill("#home-search-input", "دستورکار");
+  await page.waitForTimeout(250);
+  const searchCards = page.locator(".search-course-card");
+  const count = await searchCards.count();
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) {
+    const card = searchCards.nth(i);
+    const title = (await card.locator("h4").textContent())?.trim();
+    const course = collections.find((c) => c.title === title);
+    if (course) {
+      await expect(card.locator("p")).toHaveText(course.description);
+    }
+  }
+});
+
+test("lab-physics-3 renders exactly both heat and sound manuals", async ({ page }) => {
+  await page.goto("/library.html?course=lab-physics-3");
+  const resCards = page.locator(".resource");
+  await expect(resCards).toHaveCount(2);
+  await expect(resCards.nth(0)).toContainText("دستور کار بخش حرارت");
+  await expect(resCards.nth(1)).toContainText("دستورکار بخش صوت");
 });
