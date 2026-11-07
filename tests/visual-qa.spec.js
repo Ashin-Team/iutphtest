@@ -1,0 +1,86 @@
+import { test, expect } from "@playwright/test";
+import path from "path";
+import fs from "fs";
+
+const outDir = process.env.SCREENSHOT_DIR || "./test-results/screenshots";
+if (!fs.existsSync(outDir)) {
+  fs.mkdirSync(outDir, { recursive: true });
+}
+
+test("QA 1: capture Lab 3 desktop initial frame (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-physics-3");
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: path.join(outDir, "lab3-desktop-initial.png") });
+});
+
+test("QA 2: capture Lab 3 desktop heating equilibrium (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-physics-3");
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
+  // Wait for heating animation to reach equilibrium hold
+  await page.waitForTimeout(7800);
+  await page.screenshot({ path: path.join(outDir, "lab3-desktop-equilibrium.png") });
+});
+
+test("QA 3: capture Lab 3 tablet framing (768x1024)", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/library.html?course=lab-physics-3");
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: path.join(outDir, "lab3-tablet.png") });
+});
+
+test("QA 4: capture Lab 3 mobile 360x800 (Samsung Galaxy A54 viewport)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-physics-3");
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: path.join(outDir, "lab3-mobile-360.png") });
+});
+
+test("QA 5: capture Lab 3 mobile 390x844", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/library.html?course=lab-physics-3");
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: path.join(outDir, "lab3-mobile-390.png") });
+});
+
+test("QA 6: capture Lab 3 mobile reduced-motion static frame", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-physics-3");
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(outDir, "lab3-reduced-motion.png") });
+});
+
+test("QA 7: capture Lab 3 forced WebGL-failure SVG fallback", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = function (type) {
+      if (type.includes("webgl")) return null;
+      return null;
+    };
+  });
+  await page.goto("/library.html?course=lab-physics-3");
+  await expect(page.locator(".course-static-fallback")).toBeVisible();
+  await page.screenshot({ path: path.join(outDir, "lab3-webgl-fallback.png") });
+});
+
+test("QA 8: capture Optics desktop (regression check)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-optics");
+  await expect(page.locator(".optics-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: path.join(outDir, "optics-desktop.png") });
+});
+
+test("QA 9: capture Home desktop (regression check)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/index.html");
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: path.join(outDir, "home-desktop.png") });
+});

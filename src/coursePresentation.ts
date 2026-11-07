@@ -56,6 +56,48 @@ const OPTICS_FALLBACK_SVG = `
   </div>
 `;
 
+const EXPANSION_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 520 260" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="copper-gradient" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#c86a3d" />
+          <stop offset="60%" stop-color="#e08558" />
+          <stop offset="100%" stop-color="#c86a3d" />
+        </linearGradient>
+      </defs>
+      <!-- Base Rail -->
+      <rect x="25" y="210" width="470" height="12" rx="4" fill="#1b2535" stroke="#324158" stroke-width="1.5" />
+      <!-- Fixed Clamp Block (Left) -->
+      <rect x="45" y="125" width="45" height="85" rx="3" fill="#243144" stroke="#465873" stroke-width="1.5" />
+      <circle cx="67" cy="115" r="8" fill="#d4af37" />
+      <text x="67" y="100" fill="#a0b8d4" font-size="11" text-anchor="middle" font-family="sans-serif">گیره ثابت</text>
+      <!-- Copper Specimen Rod -->
+      <rect x="90" y="152" width="305" height="10" rx="3" fill="url(#copper-gradient)" />
+      <!-- Steam Sleeve / Jacket -->
+      <rect x="125" y="137" width="235" height="40" rx="6" fill="#141c28" fill-opacity="0.75" stroke="#3d4f68" stroke-width="1.5" stroke-dasharray="4 2" />
+      <text x="242" y="162" fill="#d1e3f8" font-size="11" text-anchor="middle" font-family="sans-serif">میله مسی و غلاف بخار</text>
+      <!-- Steam Inlet & Drain -->
+      <line x1="165" y1="137" x2="165" y2="115" stroke="#56d8f5" stroke-width="3" />
+      <path d="M 160 120 L 165 112 L 170 120" fill="none" stroke="#56d8f5" stroke-width="2" />
+      <text x="165" y="102" fill="#56d8f5" font-size="10" text-anchor="middle" font-family="sans-serif">ورودی بخار</text>
+      <line x1="320" y1="177" x2="320" y2="198" stroke="#7a8fa6" stroke-width="2.5" />
+      <!-- Dial Indicator Assembly (Right) -->
+      <rect x="415" y="120" width="35" height="90" rx="3" fill="#243144" stroke="#465873" stroke-width="1.5" />
+      <!-- Plunger Spindle contacting rod -->
+      <line x1="395" y1="157" x2="425" y2="157" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round" />
+      <!-- Circular Dial Gauge -->
+      <circle cx="432" cy="95" r="42" fill="#151c27" stroke="#56d8f5" stroke-width="2" />
+      <circle cx="432" cy="95" r="38" fill="none" stroke="#2e3e54" stroke-width="1" stroke-dasharray="2 3" />
+      <!-- Dial Needle rotated ~252 degrees -->
+      <line x1="432" y1="95" x2="412" y2="118" stroke="#56d8f5" stroke-width="2.5" stroke-linecap="round" />
+      <circle cx="432" cy="95" r="4" fill="#e2e8f0" />
+      <text x="432" y="44" fill="#a0b8d4" font-size="11" text-anchor="middle" font-family="sans-serif">ریزسنج ساعتی</text>
+      <text x="432" y="82" fill="#56d8f5" font-size="9" text-anchor="middle" font-family="sans-serif">0.01 mm</text>
+    </svg>
+  </div>
+`;
+
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
     slug: "lab-optics",
@@ -80,7 +122,9 @@ export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-physics-3": {
     slug: "lab-physics-3",
     lead: "دستورکارهای بخش حرارت و بخش صوت آزمایشگاه فیزیک پایه ۳، در دو فایل جداگانه.",
-    visualKind: "text-only",
+    visualKind: "3d-scene",
+    visualLoader: () => import("./courseVisuals/physics3Expansion.js"),
+    fallbackSvg: EXPANSION_FALLBACK_SVG,
   },
   "lab-advanced-physics": {
     slug: "lab-advanced-physics",
