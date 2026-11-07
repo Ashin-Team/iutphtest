@@ -2047,6 +2047,15 @@ footer p {
 .course-hero-text .course-hero-inner {
   min-height: 280px;
 }
+/* Physics Lab 3 desktop hero stage refinement */
+.course-hero-lab-physics-3 .course-hero-inner {
+  min-height: 440px;
+}
+.course-hero-lab-physics-3 .course-hero-stage {
+  min-height: 440px;
+  flex: 1 1 50%;
+}
+
 
 /* Course Catalog Section */
 .course-catalog-section {
@@ -2241,12 +2250,12 @@ footer p {
   }
   .course-hero-lab-physics-3 .course-hero-inner {
     position: relative;
-    min-height: 290px;
+    min-height: 310px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    padding: 6px 0 12px;
+    padding: 6px 0 14px;
   }
   .course-hero-lab-physics-3 .course-hero-stage {
     position: absolute;
@@ -2256,19 +2265,23 @@ footer p {
     min-height: auto;
     pointer-events: none;
     z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 86%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 86%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
   }
   .course-hero-lab-physics-3 .course-hero-copy {
     position: relative;
     z-index: 2;
-    max-width: 480px;
+    max-width: 490px;
     margin: 0 auto;
     text-align: center;
     align-items: center;
-    background: radial-gradient(ellipse 96% 90% at center, rgba(14, 19, 30, 0.78) 0%, rgba(14, 19, 30, 0.42) 72%, transparent 100%);
+    background: radial-gradient(ellipse 94% 88% at center, rgba(14, 19, 30, 0.84) 0%, rgba(14, 19, 30, 0.48) 72%, transparent 100%);
     padding: 8px 14px;
     border-radius: 16px;
+  }
+  .course-hero-lab-physics-3 .course-hero-copy h1,
+  .course-hero-lab-physics-3 .course-hero-copy .course-lead {
+    text-shadow: 0 2px 10px rgba(8, 13, 24, 0.85);
   }
 }
 
