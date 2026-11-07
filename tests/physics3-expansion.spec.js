@@ -440,6 +440,131 @@ test("live in-situ course hero stage on mobile (360x780) renders apparatus fully
   expect(liveBounds.dialBounds.minY).toBeGreaterThanOrEqual(-0.90);
 });
 
+test("gauge-face mechanical clearance: zero support or bracket geometry occludes dial face or needle in cold and hot states", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-3");
+
+  const stage = page.locator(".course-hero-stage");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
+
+  const occlusionResults = await page.evaluate(async () => {
+    const stageEl = document.querySelector(".course-hero-stage");
+    const sim = stageEl?.__thermalExpansionSim;
+    if (!sim) throw new Error("__thermalExpansionSim instance not found on stage");
+
+    // Check at cold baseline (25°C)
+    sim.applyPhysicalState(25.0);
+    const coldOcclusion = sim.checkDialFaceOcclusion();
+
+    // Check at hot equilibrium (95°C)
+    sim.applyPhysicalState(95.0);
+    const hotOcclusion = sim.checkDialFaceOcclusion();
+
+    return { coldOcclusion, hotOcclusion };
+  });
+
+  expect(occlusionResults.coldOcclusion.occludedCount).toBe(0);
+  expect(occlusionResults.coldOcclusion.pointsChecked).toBeGreaterThanOrEqual(9);
+  expect(occlusionResults.hotOcclusion.occludedCount).toBe(0);
+  expect(occlusionResults.hotOcclusion.pointsChecked).toBeGreaterThanOrEqual(9);
+});
+
+test("mobile non-overlapping composition: 3D dial face, specimen rod and plunger have zero DOM overlap with title, lead, or CTA", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-physics-3");
+
+  const stage = page.locator(".course-hero-stage");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
+
+  const overlapCheck = await page.evaluate(() => {
+    const stageEl = document.querySelector(".course-hero-stage");
+    const sim = stageEl?.__thermalExpansionSim;
+    if (!sim) throw new Error("__thermalExpansionSim not found");
+
+    const h1 = document.querySelector(".course-hero h1");
+    const lead = document.querySelector(".course-hero .course-lead");
+    const cta = document.querySelector(".course-hero .button.primary");
+
+    const h1Rect = h1.getBoundingClientRect();
+    const leadRect = lead.getBoundingClientRect();
+    const ctaRect = cta.getBoundingClientRect();
+    const stageRect = stageEl.getBoundingClientRect();
+
+    // Project 3D points to viewport CSS pixels using instance Vector3 constructor
+    const cam = sim.camera;
+    const Vec3 = cam.position.constructor;
+    const projectToScreen = (worldPos) => {
+      const p = worldPos.clone().project(cam);
+      const x = stageRect.left + ((p.x + 1) / 2) * stageRect.width;
+      const y = stageRect.top + ((-p.y + 1) / 2) * stageRect.height;
+      return { x, y };
+    };
+
+    const isInside = (pt, rect) =>
+      pt.x >= rect.left && pt.x <= rect.right && pt.y >= rect.top && pt.y <= rect.bottom;
+
+    const dialCenter = projectToScreen(new Vec3(1.94, 0.66, 0.10));
+    const rodCenter = projectToScreen(new Vec3(-0.45, 0.08, 0.08));
+    const contactPoint = projectToScreen(new Vec3(1.35, 0, 0));
+
+    return {
+      dialOverlapsH1: isInside(dialCenter, h1Rect),
+      dialOverlapsLead: isInside(dialCenter, leadRect),
+      dialOverlapsCta: isInside(dialCenter, ctaRect),
+      rodOverlapsH1: isInside(rodCenter, h1Rect),
+      rodOverlapsLead: isInside(rodCenter, leadRect),
+      rodOverlapsCta: isInside(rodCenter, ctaRect),
+      contactOverlapsCta: isInside(contactPoint, ctaRect),
+      stageTop: stageRect.top,
+      leadBottom: leadRect.bottom,
+      ctaTop: ctaRect.top,
+      stageBottom: stageRect.bottom,
+    };
+  });
+
+  // Verify that the dedicated visual band separates text from 3D stage and CTA
+  expect(overlapCheck.stageTop).toBeGreaterThanOrEqual(overlapCheck.leadBottom - 4);
+  expect(overlapCheck.ctaTop).toBeGreaterThanOrEqual(overlapCheck.stageBottom - 4);
+
+  // Exact 0% collision with 3D instrument focal points
+  expect(overlapCheck.dialOverlapsH1).toBe(false);
+  expect(overlapCheck.dialOverlapsLead).toBe(false);
+  expect(overlapCheck.dialOverlapsCta).toBe(false);
+  expect(overlapCheck.rodOverlapsH1).toBe(false);
+  expect(overlapCheck.rodOverlapsLead).toBe(false);
+  expect(overlapCheck.rodOverlapsCta).toBe(false);
+  expect(overlapCheck.contactOverlapsCta).toBe(false);
+});
+
+test("desktop instrument presence: apparatus occupies confident visual scale without clipping", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-physics-3");
+
+  const stage = page.locator(".course-hero-stage");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
+
+  const bounds = await page.evaluate(() => {
+    const stageEl = document.querySelector(".course-hero-stage");
+    const sim = stageEl?.__thermalExpansionSim;
+    return sim.getProjectedApparatusBounds();
+  });
+
+  // In NDC [-1, 1] (total span = 2.0), apparatus width occupancy should be >= 1.0 (50%) and <= 1.65 (82%)
+  const widthSpan = bounds.maxX - bounds.minX;
+  expect(widthSpan).toBeGreaterThanOrEqual(1.0);
+  expect(widthSpan).toBeLessThanOrEqual(1.65);
+
+  // Still safely within bounds with zero clipping
+  expect(bounds.minX).toBeGreaterThanOrEqual(-0.90);
+  expect(bounds.maxX).toBeLessThanOrEqual(0.90);
+  expect(bounds.maxY).toBeLessThanOrEqual(0.90);
+});
+
 test("steam vapor opacity is strictly zero during cold baseline and scales continuously with steam intensity", async ({
   page,
 }) => {

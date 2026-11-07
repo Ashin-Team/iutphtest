@@ -828,23 +828,42 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
       }),
     );
 
-    // 1. Heavy cast-iron upright indicator stand
-    const pillarGeo = this.track(new THREE.BoxGeometry(0.48, 1.25, 0.48));
+    // 1. Heavy cast-iron upright indicator stand - REAR MOUNTED
+    // Positioned strictly behind dial casing (z <= -0.10) to guarantee zero face/needle occlusion
+    const baseClampGeo = this.track(new THREE.BoxGeometry(0.44, 0.14, 0.38));
+    const baseClamp = new THREE.Mesh(baseClampGeo, steelMat);
+    baseClamp.position.set(2.05, -0.62, -0.26);
+    this.apparatusGroup.add(baseClamp);
+
+    const pillarGeo = this.track(new THREE.BoxGeometry(0.36, 1.25, 0.30));
     const pillar = new THREE.Mesh(pillarGeo, steelMat);
-    pillar.position.set(2.05, -0.10, 0);
+    pillar.position.set(2.05, -0.05, -0.26);
     this.apparatusGroup.add(pillar);
 
-    // Height & angle adjustment clamping collar with brass thumbscrews
-    const clampCollarGeo = this.track(new THREE.BoxGeometry(0.54, 0.26, 0.54));
+    // Height & angle adjustment clamping collar on rear pillar
+    const clampCollarGeo = this.track(new THREE.BoxGeometry(0.42, 0.22, 0.36));
     const clampCollar = new THREE.Mesh(clampCollarGeo, steelMat);
-    clampCollar.position.set(2.05, 0.46, 0);
+    clampCollar.position.set(2.05, 0.58, -0.26);
     this.apparatusGroup.add(clampCollar);
 
-    const lockScrewGeo = this.track(new THREE.CylinderGeometry(0.045, 0.045, 0.18, 16));
+    // Brass thumbscrew located on the side (+X) of the rear collar (completely clear of dial face)
+    const lockScrewGeo = this.track(new THREE.CylinderGeometry(0.045, 0.045, 0.16, 16));
     const lockScrew = new THREE.Mesh(lockScrewGeo, brassMat);
-    lockScrew.rotation.x = Math.PI / 2;
-    lockScrew.position.set(2.05, 0.46, 0.32);
+    lockScrew.rotation.z = Math.PI / 2;
+    lockScrew.position.set(2.28, 0.58, -0.26);
     this.apparatusGroup.add(lockScrew);
+
+    // Rigid horizontal mounting bracket extending forward to connect with rear dial casing
+    const bracketGeo = this.track(new THREE.BoxGeometry(0.22, 0.16, 0.24));
+    const bracket = new THREE.Mesh(bracketGeo, steelMat);
+    bracket.position.set(1.98, 0.58, -0.10);
+    this.apparatusGroup.add(bracket);
+
+    // Vertical indicator mounting stem coupling dial housing base to spindle sleeve
+    const stemGeo = this.track(new THREE.CylinderGeometry(0.048, 0.048, 0.28, 16));
+    const stem = new THREE.Mesh(stemGeo, polishedSteelMat);
+    stem.position.set(1.92, 0.14, 0.02);
+    this.apparatusGroup.add(stem);
 
     // 2. Precision Spindle Sleeve holding the measuring plunger
     const spindleSleeveGeo = this.track(new THREE.CylinderGeometry(0.075, 0.075, 0.65, 24));
@@ -883,19 +902,19 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     const anvil = new THREE.Mesh(anvilGeo, polishedSteelMat);
     this.plungerMesh.add(anvil);
 
-    // 4. Heroic Metrology Dial Housing: enlarged radius = 0.88 units for monumental clarity
-    const dialRadius = 0.88;
-    const dialDepth = 0.22;
+    // 4. Heroic Metrology Dial Housing: enlarged radius = 0.84 units for monumental clarity
+    const dialRadius = 0.84;
+    const dialDepth = 0.20;
     this.dialGroup = new THREE.Group();
     // Offset above spindle and angled toward camera for optimal visibility
-    this.dialGroup.position.set(1.92, 0.64, 0.12);
+    this.dialGroup.position.set(1.94, 0.66, 0.10);
     this.dialGroup.rotation.y = -0.22; // ~13° face angle toward viewer
     this.dialGroup.rotation.x = 0.07;  // gentle upward tilt
 
     // Set conservative bounding box for the complete dial assembly (including casing and crown cap)
     this.dialBoundsBox.set(
-      new THREE.Vector3(1.92 - dialRadius, 0.64 - dialRadius, 0.12 - 0.18),
-      new THREE.Vector3(1.92 + dialRadius, 0.64 + dialRadius + 0.18, 0.12 + 0.18),
+      new THREE.Vector3(1.94 - dialRadius, 0.66 - dialRadius, 0.10 - 0.18),
+      new THREE.Vector3(1.94 + dialRadius, 0.66 + dialRadius + 0.18, 0.10 + 0.18),
     );
 
     // Heavy cylindrical casing with milled knurling
@@ -903,6 +922,13 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     const casing = new THREE.Mesh(casingGeo, steelMat);
     casing.rotation.x = Math.PI / 2;
     this.dialGroup.add(casing);
+
+    // Rear mounting lug on back of casing (receives rear bracket arm)
+    const rearLugGeo = this.track(new THREE.CylinderGeometry(0.08, 0.08, 0.12, 16));
+    const rearLug = new THREE.Mesh(rearLugGeo, steelMat);
+    rearLug.rotation.x = Math.PI / 2;
+    rearLug.position.set(0, -0.06, -dialDepth / 2 - 0.05);
+    this.dialGroup.add(rearLug);
 
     // Top zero-reset bezel locking crown
     const crownStemGeo = this.track(new THREE.CylinderGeometry(0.04, 0.04, 0.16, 16));
@@ -1109,6 +1135,75 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     return { minX, maxX, midX: (minX + maxX) / 2, minY, maxY };
   }
 
+  /**
+   * Tests visibility of key dial face positions (center, lower center, cardinal points, graduations)
+   * to ensure no stand, bracket, or support geometry occludes the instrument face.
+   */
+  public checkDialFaceOcclusion(targetCamera?: THREE.Camera): {
+    occludedCount: number;
+    pointsChecked: number;
+    occludedDetails: { pt: THREE.Vector3; objectType: string; pos: THREE.Vector3 }[];
+  } {
+    const cam = targetCamera || this.camera;
+    cam.updateMatrixWorld();
+    this.apparatusGroup.updateMatrixWorld(true);
+
+    if (!this.dialFaceMesh) return { occludedCount: 0, pointsChecked: 0, occludedDetails: [] };
+
+    const samplePoints = [
+      new THREE.Vector3(0, 0, 0),         // center
+      new THREE.Vector3(0, -0.25, 0),     // lower center / revolution subdial
+      new THREE.Vector3(0, -0.50, 0),     // bottom graduations
+      new THREE.Vector3(0, -0.70, 0),     // bottom edge (0/100 mark)
+      new THREE.Vector3(-0.35, -0.35, 0), // bottom-left quadrant
+      new THREE.Vector3(0.35, -0.35, 0),  // bottom-right quadrant
+      new THREE.Vector3(0, 0.50, 0),      // top graduations
+      new THREE.Vector3(-0.55, 0, 0),     // left graduations
+      new THREE.Vector3(0.55, 0, 0),      // right graduations
+    ];
+
+    const isDescendant = (obj: THREE.Object3D, ancestor: THREE.Object3D): boolean => {
+      let curr = obj.parent;
+      while (curr) {
+        if (curr === ancestor) return true;
+        curr = curr.parent;
+      }
+      return false;
+    };
+
+    const raycaster = new THREE.Raycaster();
+    let occludedCount = 0;
+    const occludedDetails: { pt: THREE.Vector3; objectType: string; pos: THREE.Vector3 }[] = [];
+
+    for (const pt of samplePoints) {
+      const worldPt = pt.clone().applyMatrix4(this.dialFaceMesh.matrixWorld);
+      const dir = worldPt.clone().sub(cam.position).normalize();
+      raycaster.set(cam.position, dir);
+
+      const intersects = raycaster.intersectObjects(this.apparatusGroup.children, true);
+      if (intersects.length > 0) {
+        const first = intersects[0];
+        const distToFace = raycaster.ray.origin.distanceTo(worldPt);
+        // An occlusion occurs if an external object (NOT part of the dial assembly itself)
+        // stands in front of the dial face
+        if (
+          first.object !== this.dialFaceMesh &&
+          !isDescendant(first.object, this.dialGroup) &&
+          first.distance < distToFace - 0.01
+        ) {
+          occludedCount++;
+          occludedDetails.push({
+            pt,
+            objectType: (first.object as THREE.Mesh).geometry?.type || first.object.type,
+            pos: first.object.position.clone(),
+          });
+        }
+      }
+    }
+
+    return { occludedCount, pointsChecked: samplePoints.length, occludedDetails };
+  }
+
   private createHighResDialTexture(): THREE.CanvasTexture {
     const size = 1024;
     const canvas = document.createElement("canvas");
@@ -1311,11 +1406,12 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
       );
       const mesh = new THREE.Mesh(puffGeo, puffMat);
 
-      // Emerge from relief vent (x = 0.72) and inlet fitting (x = -1.72)
-      const isVent = i % 2 === 0;
-      const basePos = isVent
-        ? new THREE.Vector3(0.72 + (Math.random() - 0.5) * 0.06, 0.28, (Math.random() - 0.5) * 0.06)
-        : new THREE.Vector3(-1.72 + (Math.random() - 0.5) * 0.06, 0.32, (Math.random() - 0.5) * 0.06);
+      // Emerge exclusively from relief vent on upper jacket (x = 0.72)
+      const basePos = new THREE.Vector3(
+        0.72 + (Math.random() - 0.5) * 0.05,
+        0.28,
+        (Math.random() - 0.5) * 0.05,
+      );
 
       mesh.position.copy(basePos);
       this.steamVaporGroup.add(mesh);
@@ -1384,25 +1480,26 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
       // Full apparatus bounding box spans x in [-2.80, 2.80], y in [-0.95, 1.66].
       // Dynamically scales distance with aspect ratio so both fixed clamp on the left
       // and dial indicator on the right remain comfortably in-frame with safe margins
-      // (minX >= -0.85, maxX <= 0.80) and centered within stage (|midX| <= 0.02).
+      // (minX >= -0.80, maxX <= 0.78) and centered within stage (|midX| <= 0.02).
       const targetAspect = 1.16; // reference aspect (e.g. 360 / 310)
-      const dist = Math.max(1.0, targetAspect / aspect) * 9.5;
-      this.camera.position.set(0.1, 1.35, dist);
-      this.camera.lookAt(new THREE.Vector3(0.05, 0.35, 0));
+      const dist = Math.max(1.0, targetAspect / aspect) * 8.8;
+      this.camera.position.set(0.08, 1.25, dist);
+      this.camera.lookAt(new THREE.Vector3(0.04, 0.32, 0));
     } else if (width < 900) {
       // Tablet column (700-899px)
-      const dist = Math.max(1.0, 1.8 / aspect) * 6.5;
-      this.camera.position.set(0.1, 1.45, dist);
-      this.camera.lookAt(new THREE.Vector3(0.05, 0.35, 0));
+      const dist = Math.max(1.0, 1.8 / aspect) * 6.2;
+      this.camera.position.set(0.08, 1.40, dist);
+      this.camera.lookAt(new THREE.Vector3(0.04, 0.32, 0));
     } else if (width < 1200) {
       // Compact desktop (900-1199px)
-      const dist = Math.max(1.0, 2.2 / aspect) * 5.6;
-      this.camera.position.set(0.1, 1.5, dist);
-      this.camera.lookAt(new THREE.Vector3(0.05, 0.35, 0));
+      const dist = Math.max(1.0, 2.2 / aspect) * 5.2;
+      this.camera.position.set(0.08, 1.45, dist);
+      this.camera.lookAt(new THREE.Vector3(0.04, 0.32, 0));
     } else {
       // Full desktop (>= 1200px): Monumental, authoritative presence with clear crown clearance
-      this.camera.position.set(0.1, 1.55, 6.2);
-      this.camera.lookAt(new THREE.Vector3(0.05, 0.35, 0));
+      // Scaled for confident, bold instrument presence (~20% increase in scale)
+      this.camera.position.set(0.08, 1.50, 5.4);
+      this.camera.lookAt(new THREE.Vector3(0.04, 0.32, 0));
     }
     this.camera.updateProjectionMatrix();
   }

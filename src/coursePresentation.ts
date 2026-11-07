@@ -4,8 +4,8 @@
  * Defines course-specific editorial copy and lazy-loaded visual configuration
  * without duplicating canonical course identity or resource catalogs.
  *
- * Optics Laboratory (lab-optics) is the sole flagship pilot with a 3D visualization.
- * All other courses use a restrained, accessible text-first header presentation.
+ * Optics Laboratory (lab-optics) and Physics Laboratory 3 (lab-physics-3) feature dedicated 3D visualizations.
+ * The other 9 courses use a restrained, accessible text-first header presentation.
  */
 
 export interface CoursePresentation {
