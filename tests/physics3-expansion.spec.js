@@ -358,6 +358,179 @@ test("dial indicator assembly projected bounds: crown and bezel are 100% within 
   }
 });
 
+test("full apparatus projected bounds: both left clamp and right dial are 100% inside visible frame and horizontally centered across mobile viewports", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-3");
+
+  const stage = page.locator(".course-hero-stage");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
+
+  const apparatusResults = await page.evaluate(async () => {
+    const { ThermalExpansionSimulation } = await import(
+      "/src/courseVisuals/physics3Expansion.ts"
+    );
+
+    const testWidths = [320, 346, 360, 375, 390, 412, 430];
+    const testHeight = 310;
+    const results = [];
+
+    for (const w of testWidths) {
+      const container = document.createElement("div");
+      container.style.width = `${w}px`;
+      container.style.height = `${testHeight}px`;
+      document.body.appendChild(container);
+
+      const sim = new ThermalExpansionSimulation(container);
+      const bounds = sim.getProjectedApparatusBounds();
+
+      sim.dispose();
+      container.remove();
+
+      results.push({ width: w, height: testHeight, ...bounds });
+    }
+
+    return results;
+  });
+
+  for (const r of apparatusResults) {
+    // Both extremities (left rail/clamp and right dial) comfortably inside NDC [-0.92, 0.90]
+    expect(r.minX, `Left rail tip/clamp clipped at width ${r.width}`).toBeGreaterThanOrEqual(-0.92);
+    expect(r.maxX, `Right rail tip/dial clipped at width ${r.width}`).toBeLessThanOrEqual(0.90);
+
+    // Apparatus is horizontally centered within 7% of screen center
+    expect(Math.abs(r.midX), `Apparatus off-center at width ${r.width}`).toBeLessThanOrEqual(0.07);
+
+    // Vertical framing preserves top crown and bottom leveling feet
+    expect(r.maxY, `Crown cap clipped at top at width ${r.width}`).toBeLessThanOrEqual(0.90);
+    expect(r.minY, `Leveling feet clipped at bottom at width ${r.width}`).toBeGreaterThanOrEqual(-0.90);
+  }
+});
+
+test("live in-situ course hero stage on mobile (360x780) renders apparatus fully in-frame with balanced margins", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/library.html?course=lab-physics-3");
+
+  const stage = page.locator(".course-hero-stage");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
+
+  const liveBounds = await page.evaluate(() => {
+    const stageEl = document.querySelector(".course-hero-stage");
+    const sim = stageEl?.__thermalExpansionSim;
+    if (!sim) throw new Error("__thermalExpansionSim instance not found on stage");
+
+    const appBounds = sim.getProjectedApparatusBounds();
+    const dialBounds = sim.getProjectedDialBounds();
+    return { appBounds, dialBounds };
+  });
+
+  // Full apparatus verification on live page
+  expect(liveBounds.appBounds.minX).toBeGreaterThanOrEqual(-0.92);
+  expect(liveBounds.appBounds.maxX).toBeLessThanOrEqual(0.90);
+  expect(Math.abs(liveBounds.appBounds.midX)).toBeLessThanOrEqual(0.07);
+  expect(liveBounds.appBounds.maxY).toBeLessThanOrEqual(0.90);
+  expect(liveBounds.appBounds.minY).toBeGreaterThanOrEqual(-0.90);
+
+  // Dial assembly verification on live page
+  expect(liveBounds.dialBounds.minX).toBeGreaterThanOrEqual(-0.95);
+  expect(liveBounds.dialBounds.maxX).toBeLessThanOrEqual(0.90);
+  expect(liveBounds.dialBounds.maxY).toBeLessThanOrEqual(0.90);
+  expect(liveBounds.dialBounds.minY).toBeGreaterThanOrEqual(-0.90);
+});
+
+test("steam vapor opacity is strictly zero during cold baseline and scales continuously with steam intensity", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-3");
+
+  const stage = page.locator(".course-hero-stage");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
+
+  const steamCheck = await page.evaluate(async () => {
+    const { ThermalExpansionSimulation } = await import(
+      "/src/courseVisuals/physics3Expansion.ts"
+    );
+
+    const testContainer = document.createElement("div");
+    testContainer.style.width = "400px";
+    testContainer.style.height = "300px";
+    document.body.appendChild(testContainer);
+
+    const sim = new ThermalExpansionSimulation(testContainer);
+
+    // Apply baseline state (ambient 25°C, steamIntensity = 0)
+    sim.applyPhysicalState(25.0);
+
+    // Check steam particles opacity
+    const particles = sim.steamParticles || [];
+    const maxColdOpacity = particles.reduce(
+      (max, p) => Math.max(max, p.mesh.material.opacity),
+      0,
+    );
+
+    // Now apply full steam state (95°C, steamIntensity = 1.0)
+    sim.applyPhysicalState(95.0);
+    // Let particle age progress slightly
+    sim.updateSteam(1.0, 0.5);
+    const maxHotOpacity = particles.reduce(
+      (max, p) => Math.max(max, p.mesh.material.opacity),
+      0,
+    );
+
+    sim.dispose();
+    testContainer.remove();
+
+    return { maxColdOpacity, maxHotOpacity };
+  });
+
+  // Cold baseline: zero ghost steam particles visible
+  expect(steamCheck.maxColdOpacity).toBe(0);
+  // Full steam: active plumes visible
+  expect(steamCheck.maxHotOpacity).toBeGreaterThan(0.05);
+});
+
+test("webgl context restore reinitializes scene cleanly without duplicating lights", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-3");
+
+  const stage = page.locator(".course-hero-stage");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
+
+  const lightCounts = await page.evaluate(async () => {
+    const { ThermalExpansionSimulation } = await import(
+      "/src/courseVisuals/physics3Expansion.ts"
+    );
+
+    const container = document.createElement("div");
+    container.style.width = "400px";
+    container.style.height = "300px";
+    document.body.appendChild(container);
+
+    const sim = new ThermalExpansionSimulation(container);
+    const initialLightCount = sim.lightsGroup.children.length;
+
+    // Simulate WebGL context loss and restoration
+    const canvas = container.querySelector("canvas");
+    canvas.dispatchEvent(new Event("webglcontextlost"));
+    canvas.dispatchEvent(new Event("webglcontextrestored"));
+
+    const restoredLightCount = sim.lightsGroup.children.length;
+
+    sim.dispose();
+    container.remove();
+
+    return { initialLightCount, restoredLightCount };
+  });
+
+  // There are exactly 5 lights in lightsGroup (key, warmFill, rim, dialBackRim, ambient)
+  expect(lightCounts.initialLightCount).toBe(5);
+  // After context restored, lightsGroup must NOT accumulate duplicate lights
+  expect(lightCounts.restoredLightCount).toBe(5);
+});
+
 // ============================================================================
 // 2. Application Integration & UI Lifecycle Tests (Section 13)
 // ============================================================================

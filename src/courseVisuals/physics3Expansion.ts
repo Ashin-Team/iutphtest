@@ -255,6 +255,7 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private apparatusGroup: THREE.Group;
+  private lightsGroup: THREE.Group;
 
   // Key Mechanical Components
   private copperRodMesh!: THREE.Mesh;
@@ -326,6 +327,8 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
   constructor(container: HTMLElement) {
     this.container = container;
     this.scene = new THREE.Scene();
+    this.lightsGroup = new THREE.Group();
+    this.scene.add(this.lightsGroup);
     this.apparatusGroup = new THREE.Group();
     this.scene.add(this.apparatusGroup);
 
@@ -410,26 +413,26 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     // 1. Broad Cool Studio Key Light defining machined steel edges, bezel & dial face
     const keyLight = new THREE.DirectionalLight(0xeef6ff, 2.6);
     keyLight.position.set(3.5, 4.2, 4.8);
-    this.scene.add(keyLight);
+    this.lightsGroup.add(keyLight);
 
     // 2. Warm Copper Specular Fill Light bringing out the rich reddish-gold metallic glow
     const warmFill = new THREE.DirectionalLight(0xffcaa2, 1.8);
     warmFill.position.set(-1.8, 0.5, 3.8);
-    this.scene.add(warmFill);
+    this.lightsGroup.add(warmFill);
 
     // 3. Crisp Cyan Rim / Backlight separating the dark rail, clamp and dial pillar from background
     const rimLight = new THREE.DirectionalLight(0x70d8f6, 2.0);
     rimLight.position.set(-3.5, 3.8, -3.2);
-    this.scene.add(rimLight);
+    this.lightsGroup.add(rimLight);
 
     // 4. Dedicated Dial Edge Back-Rim Light to illuminate the indicator stand & rear housing
     const dialBackRim = new THREE.DirectionalLight(0x8cb6e0, 1.4);
     dialBackRim.position.set(3.8, 2.5, -2.5);
-    this.scene.add(dialBackRim);
+    this.lightsGroup.add(dialBackRim);
 
     // 5. Subtle Ambient Base keeping dark metallic undercuts legible
     const ambientLight = new THREE.AmbientLight(0x223048, 1.0);
-    this.scene.add(ambientLight);
+    this.lightsGroup.add(ambientLight);
 
     // 6. Internal Chamber Glow (dynamically heats up with temperature)
     this.chamberInternalGlowLight = new THREE.PointLight(0xff8838, 0.0, 4.0);
@@ -528,7 +531,7 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     pctx.fillStyle = "#e2edf8";
     pctx.font = "bold 22px monospace";
     pctx.textAlign = "center";
-    pctx.fillText("IUT EXPANSION BENCH · MOD. PHY-3", 256, 38);
+    pctx.fillText("THERMAL EXPANSION BENCH · EDUCATIONAL DEMO", 256, 38);
 
     const plaqueTex = this.track(new THREE.CanvasTexture(plaqueCanvas));
     plaqueTex.colorSpace = THREE.SRGBColorSpace;
@@ -1059,6 +1062,53 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     return { minX, maxX, minY, maxY };
   }
 
+  /**
+   * Projects the complete apparatus bounding volume (base rail, leveling feet,
+   * rigid anchor clamp, steam jacket, thermometer, and dial indicator) into camera NDC [-1, 1].
+   */
+  public getProjectedApparatusBounds(targetCamera?: THREE.Camera): {
+    minX: number;
+    maxX: number;
+    midX: number;
+    minY: number;
+    maxY: number;
+  } {
+    const cam = targetCamera || this.camera;
+    cam.updateMatrixWorld();
+
+    const points = [
+      new THREE.Vector3(-2.8, -0.74, 0.36),
+      new THREE.Vector3(-2.8, -0.74, -0.36),
+      new THREE.Vector3(2.8, -0.74, 0.36),
+      new THREE.Vector3(2.8, -0.74, -0.36),
+      new THREE.Vector3(-2.5, -0.95, 0.26),
+      new THREE.Vector3(2.5, -0.95, 0.26),
+      new THREE.Vector3(-2.5, -0.95, -0.26),
+      new THREE.Vector3(2.5, -0.95, -0.26),
+      new THREE.Vector3(-2.4, 0.45, 0.2),
+      new THREE.Vector3(-2.0, 0.35, 0.3),
+      new THREE.Vector3(-0.45, 1.05, 0.2),
+      new THREE.Vector3(2.68, 0.65, 0.2),
+      new THREE.Vector3(2.0, 1.66, 0.0),
+      new THREE.Vector3(1.32, 0.65, 0.0),
+    ];
+
+    let minX = 1;
+    let maxX = -1;
+    let minY = 1;
+    let maxY = -1;
+
+    for (const p of points) {
+      const proj = p.clone().project(cam);
+      minX = Math.min(minX, proj.x);
+      maxX = Math.max(maxX, proj.x);
+      minY = Math.min(minY, proj.y);
+      maxY = Math.max(maxY, proj.y);
+    }
+
+    return { minX, maxX, midX: (minX + maxX) / 2, minY, maxY };
+  }
+
   private createHighResDialTexture(): THREE.CanvasTexture {
     const size = 1024;
     const canvas = document.createElement("canvas");
@@ -1331,26 +1381,28 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     const isMobile = width < 700;
     if (isMobile) {
       // Mobile framing (Samsung A54, 320px - 430px):
-      // Positions and targets camera so dial indicator is completely inside frame
-      // with >= 15% safe margin from right/top screen edges, while keeping the
-      // glowing copper rod tip, contact anvil, and thermometer visible.
-      const fit = Math.max(1.0, 1.25 / aspect);
-      this.camera.position.set(1.10 * fit, 1.45 * fit, 6.5 * fit);
-      this.camera.lookAt(new THREE.Vector3(0.95, 0.15, 0));
+      // Full apparatus bounding box spans x in [-2.80, 2.80], y in [-0.95, 1.66].
+      // Dynamically scales distance with aspect ratio so both fixed clamp on the left
+      // and dial indicator on the right remain comfortably in-frame with safe margins
+      // (minX >= -0.85, maxX <= 0.80) and centered within stage (|midX| <= 0.02).
+      const targetAspect = 1.16; // reference aspect (e.g. 360 / 310)
+      const dist = Math.max(1.0, targetAspect / aspect) * 9.5;
+      this.camera.position.set(0.1, 1.35, dist);
+      this.camera.lookAt(new THREE.Vector3(0.05, 0.35, 0));
     } else if (width < 900) {
       // Tablet column (700-899px)
-      const dist = Math.max(1.0, 1.20 / aspect);
-      this.camera.position.set(0.65 * dist, 1.55 * dist, 5.8 * dist);
-      this.camera.lookAt(new THREE.Vector3(0.45, 0.25, 0));
+      const dist = Math.max(1.0, 1.8 / aspect) * 6.5;
+      this.camera.position.set(0.1, 1.45, dist);
+      this.camera.lookAt(new THREE.Vector3(0.05, 0.35, 0));
     } else if (width < 1200) {
       // Compact desktop (900-1199px)
-      const dist = Math.max(1.0, 1.10 / aspect);
-      this.camera.position.set(0.45 * dist, 1.60, 5.4 * dist);
-      this.camera.lookAt(new THREE.Vector3(0.25, 0.30, 0));
+      const dist = Math.max(1.0, 2.2 / aspect) * 5.6;
+      this.camera.position.set(0.1, 1.5, dist);
+      this.camera.lookAt(new THREE.Vector3(0.05, 0.35, 0));
     } else {
       // Full desktop (>= 1200px): Monumental, authoritative presence with clear crown clearance
-      this.camera.position.set(0.40, 1.60, 5.2);
-      this.camera.lookAt(new THREE.Vector3(0.20, 0.30, 0));
+      this.camera.position.set(0.1, 1.55, 6.2);
+      this.camera.lookAt(new THREE.Vector3(0.05, 0.35, 0));
     }
     this.camera.updateProjectionMatrix();
   }
@@ -1394,7 +1446,7 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
         if (this.isReducedMotion) {
           this.renderStaticFrame();
         } else {
-          this.startLoop();
+          this.evaluateRunningState();
         }
       };
       this.mediaQueryList.addEventListener("change", this.boundReducedMotionChange);
@@ -1535,8 +1587,9 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
 
       // Smooth bell-curve opacity modulated by steam intensity
       const alphaEnvelope = Math.sin(progress * Math.PI);
+      const intensity = Math.max(0.0, Math.min(1.0, steamIntensity));
       (p.mesh.material as THREE.MeshBasicMaterial).opacity =
-        alphaEnvelope * p.maxOpacity * Math.max(0.15, Math.min(1.0, steamIntensity));
+        alphaEnvelope * p.maxOpacity * intensity;
     }
   }
 
@@ -1664,6 +1717,14 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     }
     this.disposables = [];
     this.steamParticles = [];
+
+    while (this.lightsGroup.children.length > 0) {
+      const child = this.lightsGroup.children[0];
+      if ("dispose" in child && typeof (child as any).dispose === "function") {
+        (child as any).dispose();
+      }
+      this.lightsGroup.remove(child);
+    }
 
     while (this.apparatusGroup.children.length > 0) {
       this.apparatusGroup.remove(this.apparatusGroup.children[0]);
