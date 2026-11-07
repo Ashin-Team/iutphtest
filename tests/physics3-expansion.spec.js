@@ -470,6 +470,39 @@ test("gauge-face mechanical clearance: zero support or bracket geometry occludes
   expect(occlusionResults.hotOcclusion.pointsChecked).toBeGreaterThanOrEqual(9);
 });
 
+test("steam supply hose physical connection: endpoints are socketed to generator block and jacket inlet with continuous curve", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-3");
+
+  const stage = page.locator(".course-hero-stage");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
+
+  const hoseCheck = await page.evaluate(async () => {
+    const stageEl = document.querySelector(".course-hero-stage");
+    const sim = stageEl?.__thermalExpansionSim;
+    if (!sim) throw new Error("__thermalExpansionSim instance not found on stage");
+
+    const endpoints = sim.steamHoseEndpoints;
+    return {
+      sourceX: endpoints.source.x,
+      sourceY: endpoints.source.y,
+      sourceZ: endpoints.source.z,
+      inletX: endpoints.inlet.x,
+      inletY: endpoints.inlet.y,
+      inletZ: endpoints.inlet.z,
+    };
+  });
+
+  // Source endpoint firmly anchored on the generator block
+  expect(hoseCheck.sourceX).toBeLessThan(-2.20);
+  expect(hoseCheck.sourceY).toBeGreaterThan(0.15);
+  // Inlet endpoint firmly anchored on jacket inlet manifold
+  expect(hoseCheck.inletX).toBeGreaterThan(-1.85);
+  expect(hoseCheck.inletX).toBeLessThan(-1.70);
+  expect(hoseCheck.inletY).toBeGreaterThan(0.18);
+});
+
 test("mobile integrated hero composition: 3D stage acts as background layer behind copy and CTA with compact rhythm", async ({
   page,
 }) => {

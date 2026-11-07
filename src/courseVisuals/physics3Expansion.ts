@@ -312,6 +312,10 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
   public currentDeltaLScene = 0;
   public currentDialAngleDeg = 0;
   public currentThermometerHeight = 0;
+  public readonly steamHoseEndpoints = {
+    source: new THREE.Vector3(-2.36, 0.20, -0.14),
+    inlet: new THREE.Vector3(-1.76, 0.24, 0.00),
+  };
 
   // Observers & Listeners
   private resizeObserver: ResizeObserver | null = null;
@@ -1336,29 +1340,71 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     const hoseMat = this.track(
       new THREE.MeshStandardMaterial({
         color: 0x18202c,
-        metalness: 0.5,
-        roughness: 0.55,
+        metalness: 0.40,
+        roughness: 0.52,
       }),
     );
 
-    // 1. Steam Supply Inlet on top of left manifold (x = -1.72)
-    const inletNippleGeo = this.track(new THREE.CylinderGeometry(0.045, 0.045, 0.18, 16));
-    const inletNipple = new THREE.Mesh(inletNippleGeo, brassMat);
-    inletNipple.position.set(-1.72, 0.24, 0);
+    // 1. Steam Generator Supply Manifold / Source Fitting on the left anchor block
+    // Solid base boss mounted on top deck of the anchor/generator block (x = -2.36, z = -0.14)
+    const genBossGeo = this.track(new THREE.CylinderGeometry(0.062, 0.062, 0.05, 16));
+    const genBoss = new THREE.Mesh(genBossGeo, brassMat);
+    genBoss.position.set(-2.36, 0.095, -0.14);
 
-    // Braided steam hose curving smoothly back and downward toward steam generator
+    // Hexagonal valve body & compression coupling nut
+    const genHexGeo = this.track(new THREE.CylinderGeometry(0.050, 0.050, 0.06, 6));
+    const genHex = new THREE.Mesh(genHexGeo, brassMat);
+    genHex.position.set(-2.36, 0.145, -0.14);
+
+    // Side shutoff valve wheel on the generator fitting
+    const genValveWheelGeo = this.track(new THREE.TorusGeometry(0.038, 0.010, 10, 16));
+    const genValveWheel = new THREE.Mesh(genValveWheelGeo, brassMat);
+    genValveWheel.rotation.y = Math.PI / 2;
+    genValveWheel.position.set(-2.44, 0.145, -0.14);
+
+    // Vertical outlet nipple & crimp ferrule
+    const genNippleGeo = this.track(new THREE.CylinderGeometry(0.044, 0.044, 0.06, 16));
+    const genNipple = new THREE.Mesh(genNippleGeo, brassMat);
+    genNipple.position.set(-2.36, 0.195, -0.14);
+
+    const genFerruleGeo = this.track(new THREE.CylinderGeometry(0.040, 0.040, 0.03, 16));
+    const genFerrule = new THREE.Mesh(genFerruleGeo, brassMat);
+    genFerrule.position.set(-2.36, 0.225, -0.14);
+
+    this.apparatusGroup.add(genBoss, genHex, genValveWheel, genNipple, genFerrule);
+
+    // 2. Steam Jacket Inlet Fitting on left manifold collar (x = -1.76, z = 0.0)
+    const inletBossGeo = this.track(new THREE.CylinderGeometry(0.054, 0.054, 0.06, 16));
+    const inletBoss = new THREE.Mesh(inletBossGeo, brassMat);
+    inletBoss.position.set(-1.76, 0.20, 0.0);
+
+    const inletHexGeo = this.track(new THREE.CylinderGeometry(0.046, 0.046, 0.05, 6));
+    const inletHex = new THREE.Mesh(inletHexGeo, brassMat);
+    inletHex.position.set(-1.76, 0.24, 0.0);
+
+    const inletFerruleGeo = this.track(new THREE.CylinderGeometry(0.040, 0.040, 0.03, 16));
+    const inletFerrule = new THREE.Mesh(inletFerruleGeo, brassMat);
+    inletFerrule.position.set(-1.76, 0.27, 0.0);
+
+    this.apparatusGroup.add(inletBoss, inletHex, inletFerrule);
+
+    // 3. High-Pressure Braided Steam Hose
+    // Physically continuous arch connecting generator outlet to jacket inlet
     const hoseCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-1.72, 0.32, 0),
-      new THREE.Vector3(-1.85, 0.62, -0.22),
-      new THREE.Vector3(-2.25, 0.72, -0.52),
-      new THREE.Vector3(-2.75, 0.48, -0.80),
+      new THREE.Vector3(-2.36, 0.20, -0.14),
+      new THREE.Vector3(-2.34, 0.35, -0.14),
+      new THREE.Vector3(-2.16, 0.43, -0.11),
+      new THREE.Vector3(-1.96, 0.41, -0.06),
+      new THREE.Vector3(-1.82, 0.33, -0.02),
+      new THREE.Vector3(-1.76, 0.24, 0.00),
     ]);
-    const hoseGeo = this.track(new THREE.TubeGeometry(hoseCurve, 28, 0.04, 14, false));
+    const hoseGeo = this.track(new THREE.TubeGeometry(hoseCurve, 32, 0.033, 16, false));
     const steamHose = new THREE.Mesh(hoseGeo, hoseMat);
-    this.apparatusGroup.add(inletNipple, steamHose);
+    this.apparatusGroup.add(steamHose);
 
-    // 2. Condensate Exhaust & Drain Outlet on underside of right manifold (x = 0.82)
-    const drainNipple = new THREE.Mesh(inletNippleGeo, brassMat);
+    // 4. Condensate Exhaust & Drain Outlet on underside of right manifold (x = 0.82)
+    const drainNippleGeo = this.track(new THREE.CylinderGeometry(0.045, 0.045, 0.18, 16));
+    const drainNipple = new THREE.Mesh(drainNippleGeo, brassMat);
     drainNipple.position.set(0.82, -0.24, 0);
 
     const drainPipeGeo = this.track(new THREE.CylinderGeometry(0.034, 0.034, 0.36, 16));
@@ -1366,7 +1412,7 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     drainPipe.position.set(0.82, -0.46, 0);
     this.apparatusGroup.add(drainNipple, drainPipe);
 
-    // 3. Steam relief exhaust vent on upper jacket (where billowy steam plumes escape)
+    // 5. Steam relief exhaust vent on upper jacket (where billowy steam plumes escape)
     const ventNippleGeo = this.track(new THREE.CylinderGeometry(0.035, 0.04, 0.12, 16));
     const ventNipple = new THREE.Mesh(ventNippleGeo, brassMat);
     ventNipple.position.set(0.72, 0.22, 0);

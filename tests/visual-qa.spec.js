@@ -15,6 +15,14 @@ test("QA 1: capture Lab 3 desktop initial frame (1440x900)", async ({ page }) =>
   await page.screenshot({ path: path.join(outDir, "lab3-desktop-initial.png") });
 });
 
+test("QA 1b: capture Lab 3 desktop 1366x768", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/library.html?course=lab-physics-3");
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: path.join(outDir, "lab3-desktop-1366.png") });
+});
+
 test("QA 2: capture Lab 3 desktop heating equilibrium (1440x900)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/library.html?course=lab-physics-3");
