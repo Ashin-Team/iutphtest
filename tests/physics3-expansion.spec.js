@@ -470,7 +470,7 @@ test("gauge-face mechanical clearance: zero support or bracket geometry occludes
   expect(occlusionResults.hotOcclusion.pointsChecked).toBeGreaterThanOrEqual(9);
 });
 
-test("mobile non-overlapping composition: 3D dial face, specimen rod and plunger have zero DOM overlap with title, lead, or CTA", async ({
+test("mobile integrated hero composition: 3D stage acts as background layer behind copy and CTA with compact rhythm", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -479,64 +479,64 @@ test("mobile non-overlapping composition: 3D dial face, specimen rod and plunger
   const stage = page.locator(".course-hero-stage");
   await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
 
-  const overlapCheck = await page.evaluate(() => {
+  const heroLayout = await page.evaluate(() => {
+    const hero = document.querySelector(".course-hero");
+    const inner = document.querySelector(".course-hero-inner");
     const stageEl = document.querySelector(".course-hero-stage");
-    const sim = stageEl?.__thermalExpansionSim;
-    if (!sim) throw new Error("__thermalExpansionSim not found");
-
+    const copy = document.querySelector(".course-hero-copy");
     const h1 = document.querySelector(".course-hero h1");
     const lead = document.querySelector(".course-hero .course-lead");
     const cta = document.querySelector(".course-hero .button.primary");
+    const catalog = document.querySelector("#catalog-section");
 
-    const h1Rect = h1.getBoundingClientRect();
-    const leadRect = lead.getBoundingClientRect();
-    const ctaRect = cta.getBoundingClientRect();
+    const stageStyle = window.getComputedStyle(stageEl);
+    const copyStyle = window.getComputedStyle(copy);
+
+    const innerRect = inner.getBoundingClientRect();
     const stageRect = stageEl.getBoundingClientRect();
-
-    // Project 3D points to viewport CSS pixels using instance Vector3 constructor
-    const cam = sim.camera;
-    const Vec3 = cam.position.constructor;
-    const projectToScreen = (worldPos) => {
-      const p = worldPos.clone().project(cam);
-      const x = stageRect.left + ((p.x + 1) / 2) * stageRect.width;
-      const y = stageRect.top + ((-p.y + 1) / 2) * stageRect.height;
-      return { x, y };
-    };
-
-    const isInside = (pt, rect) =>
-      pt.x >= rect.left && pt.x <= rect.right && pt.y >= rect.top && pt.y <= rect.bottom;
-
-    const dialCenter = projectToScreen(new Vec3(1.94, 0.66, 0.10));
-    const rodCenter = projectToScreen(new Vec3(-0.45, 0.08, 0.08));
-    const contactPoint = projectToScreen(new Vec3(1.35, 0, 0));
+    const copyRect = copy.getBoundingClientRect();
+    const h1Rect = h1.getBoundingClientRect();
+    const ctaRect = cta.getBoundingClientRect();
+    const catalogRect = catalog ? catalog.getBoundingClientRect() : null;
 
     return {
-      dialOverlapsH1: isInside(dialCenter, h1Rect),
-      dialOverlapsLead: isInside(dialCenter, leadRect),
-      dialOverlapsCta: isInside(dialCenter, ctaRect),
-      rodOverlapsH1: isInside(rodCenter, h1Rect),
-      rodOverlapsLead: isInside(rodCenter, leadRect),
-      rodOverlapsCta: isInside(rodCenter, ctaRect),
-      contactOverlapsCta: isInside(contactPoint, ctaRect),
+      stagePosition: stageStyle.position,
+      copyPosition: copyStyle.position,
+      copyDisplay: copyStyle.display,
+      stageZIndex: parseInt(stageStyle.zIndex, 10) || 0,
+      copyZIndex: parseInt(copyStyle.zIndex, 10) || 0,
+      innerTop: innerRect.top,
+      innerHeight: innerRect.height,
       stageTop: stageRect.top,
-      leadBottom: leadRect.bottom,
+      stageHeight: stageRect.height,
+      copyTop: copyRect.top,
+      copyHeight: copyRect.height,
+      h1Top: h1Rect.top,
       ctaTop: ctaRect.top,
-      stageBottom: stageRect.bottom,
+      catalogTop: catalogRect ? catalogRect.top : 0,
     };
   });
 
-  // Verify that the dedicated visual band separates text from 3D stage and CTA
-  expect(overlapCheck.stageTop).toBeGreaterThanOrEqual(overlapCheck.leadBottom - 4);
-  expect(overlapCheck.ctaTop).toBeGreaterThanOrEqual(overlapCheck.stageBottom - 4);
+  // 1. Stage is positioned absolutely as a background layer, not in normal flow
+  expect(heroLayout.stagePosition).toBe("absolute");
 
-  // Exact 0% collision with 3D instrument focal points
-  expect(overlapCheck.dialOverlapsH1).toBe(false);
-  expect(overlapCheck.dialOverlapsLead).toBe(false);
-  expect(overlapCheck.dialOverlapsCta).toBe(false);
-  expect(overlapCheck.rodOverlapsH1).toBe(false);
-  expect(overlapCheck.rodOverlapsLead).toBe(false);
-  expect(overlapCheck.rodOverlapsCta).toBe(false);
-  expect(overlapCheck.contactOverlapsCta).toBe(false);
+  // 2. Copy wrapper has real layout (never display: contents) and higher z-index than stage
+  expect(heroLayout.copyDisplay).not.toBe("contents");
+  expect(heroLayout.copyPosition).toBe("relative");
+  expect(heroLayout.copyZIndex).toBeGreaterThan(heroLayout.stageZIndex);
+
+  // 3. Stage and copy intentionally share spatial envelope (background layer under copy)
+  expect(heroLayout.stageTop).toBeLessThanOrEqual(heroLayout.copyTop + 10);
+  expect(heroLayout.innerHeight).toBeLessThanOrEqual(360);
+
+  // 4. Compact vertical rhythm: catalog appears prompt on first fold (< 460px from top at 360x800)
+  expect(heroLayout.catalogTop).toBeLessThanOrEqual(460);
+
+  // 5. CTA is clickable, not obstructed by the decorative stage
+  const ctaBtn = page.locator(".course-hero-actions a.button");
+  await expect(ctaBtn).toBeVisible();
+  await ctaBtn.click();
+  await expect(page).toHaveURL(/#catalog-section/);
 });
 
 test("desktop instrument presence: apparatus occupies confident visual scale without clipping", async ({

@@ -48,12 +48,43 @@ test("QA 4: capture Lab 3 mobile 360x800 (Samsung Galaxy A54 viewport)", async (
   await page.screenshot({ path: path.join(outDir, "lab3-mobile-360.png") });
 });
 
+test("QA 4b: capture Lab 3 mobile 360x800 warm equilibrium", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-physics-3");
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__thermalExpansionSim;
+    if (sim) {
+      sim.applyPhysicalState(95.0);
+    }
+  });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: path.join(outDir, "lab3-mobile-360-equilibrium.png") });
+});
+
 test("QA 5: capture Lab 3 mobile 390x844", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/library.html?course=lab-physics-3");
   await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
   await page.waitForTimeout(1000);
   await page.screenshot({ path: path.join(outDir, "lab3-mobile-390.png") });
+});
+
+test("QA 5b: capture Lab 3 mobile 320x700", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/library.html?course=lab-physics-3");
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: path.join(outDir, "lab3-mobile-320.png") });
+});
+
+test("QA 5c: capture Lab 3 mobile 430x900", async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 900 });
+  await page.goto("/library.html?course=lab-physics-3");
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: path.join(outDir, "lab3-mobile-430.png") });
 });
 
 test("QA 6: capture Lab 3 mobile reduced-motion static frame", async ({ page }) => {
@@ -91,4 +122,12 @@ test("QA 9: capture Home desktop (regression check)", async ({ page }) => {
   await page.goto("/index.html");
   await page.waitForTimeout(1000);
   await page.screenshot({ path: path.join(outDir, "home-desktop.png") });
+});
+
+test("QA 10: capture Lab 3 desktop 1920x1080", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/library.html?course=lab-physics-3");
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: path.join(outDir, "lab3-desktop-1920.png") });
 });
