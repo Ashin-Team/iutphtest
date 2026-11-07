@@ -152,12 +152,14 @@ test("thermal expansion physical apparatus invariants: fixed end anchor, free en
     sim.applyPhysicalState(EXPANSION_CONSTANTS.initialTempC);
     const restTemp = sim.currentTemperatureC;
     const restDeltaL = sim.currentDeltaLMm;
+    const restDeltaLScene = sim.currentDeltaLScene;
     const restDialAngle = sim.currentDialAngleDeg;
 
     // Inspect at full steam heat (95°C)
     sim.applyPhysicalState(EXPANSION_CONSTANTS.targetTempC);
     const heatTemp = sim.currentTemperatureC;
     const heatDeltaL = sim.currentDeltaLMm;
+    const heatDeltaLScene = sim.currentDeltaLScene;
     const heatDialAngle = sim.currentDialAngleDeg;
 
     sim.dispose();
@@ -166,22 +168,194 @@ test("thermal expansion physical apparatus invariants: fixed end anchor, free en
     return {
       restTemp,
       restDeltaL,
+      restDeltaLScene,
       restDialAngle,
       heatTemp,
       heatDeltaL,
+      heatDeltaLScene,
       heatDialAngle,
+      expectedSceneExtension: EXPANSION_CONSTANTS.finalDeltaLScene,
     };
   });
 
   // At ambient rest
   expect(invariantCheck.restTemp).toBe(25.0);
   expect(invariantCheck.restDeltaL).toBe(0);
+  expect(invariantCheck.restDeltaLScene).toBe(0);
   expect(invariantCheck.restDialAngle).toBe(0);
 
   // At steam heat (95°C)
   expect(invariantCheck.heatTemp).toBe(95.0);
   expect(invariantCheck.heatDeltaL).toBeCloseTo(0.7014, 3);
-  expect(invariantCheck.heatDialAngle).toBeCloseTo(252.5, 1);
+  expect(invariantCheck.heatDialAngle).toBeCloseTo(252.504, 2);
+
+  // Physical displacement matches SI world scale (0.0042084 scene units for 3.6 scene units / 600mm specimen)
+  expect(invariantCheck.heatDeltaLScene).toBeCloseTo(0.0042084, 5);
+  expect(invariantCheck.heatDeltaLScene).toBeCloseTo(invariantCheck.expectedSceneExtension, 5);
+});
+
+test("thermal cycle state machine continuity and monotonicity: zero jump at boundaries, reversible dial motion, and smooth hold phases", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-3");
+
+  const results = await page.evaluate(async () => {
+    const { sampleThermalCycle, EXPANSION_CONSTANTS } = await import(
+      "/src/courseVisuals/physics3Expansion.ts"
+    );
+
+    // Test phase boundaries with tiny epsilon (1 millisecond)
+    const eps = 0.001;
+    const b1 = EXPANSION_CONSTANTS.baselineDuration; // 3.0 s
+    const b2 = b1 + EXPANSION_CONSTANTS.heatingDuration; // 12.0 s
+    const b3 = b2 + EXPANSION_CONSTANTS.holdDuration; // 17.0 s
+    const b4 = b3 + EXPANSION_CONSTANTS.coolingDuration; // 25.0 s
+    const total = EXPANSION_CONSTANTS.totalCycleDuration; // 27.0 s
+
+    // Sample across each transition
+    const sampleBeforeB1 = sampleThermalCycle(b1 - eps);
+    const sampleAtB1 = sampleThermalCycle(b1);
+    const sampleAfterB1 = sampleThermalCycle(b1 + eps);
+
+    const sampleBeforeB2 = sampleThermalCycle(b2 - eps);
+    const sampleAtB2 = sampleThermalCycle(b2);
+    const sampleAfterB2 = sampleThermalCycle(b2 + eps);
+
+    const sampleBeforeB3 = sampleThermalCycle(b3 - eps);
+    const sampleAtB3 = sampleThermalCycle(b3);
+    const sampleAfterB3 = sampleThermalCycle(b3 + eps);
+
+    const sampleBeforeB4 = sampleThermalCycle(b4 - eps);
+    const sampleAtB4 = sampleThermalCycle(b4);
+    const sampleAfterB4 = sampleThermalCycle(b4 + eps);
+
+    const sampleBeforeRestart = sampleThermalCycle(total - eps);
+    const sampleAtRestart = sampleThermalCycle(total);
+    const sampleAfterRestart = sampleThermalCycle(eps);
+
+    // Sample intermediate heating and cooling (at midpoint: 60°C)
+    const heatMid = sampleThermalCycle(b1 + EXPANSION_CONSTANTS.heatingDuration * 0.5); // t = 7.5 s
+    const coolMid = sampleThermalCycle(b3 + EXPANSION_CONSTANTS.coolingDuration * 0.5); // t = 21.0 s
+
+    // Check heating monotonicity: sample 10 points along heating phase
+    const heatingTemps = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = b1 + (EXPANSION_CONSTANTS.heatingDuration * i) / 10;
+      heatingTemps.push(sampleThermalCycle(t).temperatureC);
+    }
+
+    // Check cooling monotonicity: sample 10 points along cooling phase
+    const coolingTemps = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = b3 + (EXPANSION_CONSTANTS.coolingDuration * i) / 10;
+      coolingTemps.push(sampleThermalCycle(t).temperatureC);
+    }
+
+    return {
+      sampleBeforeB1,
+      sampleAtB1,
+      sampleAfterB1,
+      sampleBeforeB2,
+      sampleAtB2,
+      sampleAfterB2,
+      sampleBeforeB3,
+      sampleAtB3,
+      sampleAfterB3,
+      sampleBeforeB4,
+      sampleAtB4,
+      sampleAfterB4,
+      sampleBeforeRestart,
+      sampleAtRestart,
+      sampleAfterRestart,
+      heatMid,
+      coolMid,
+      heatingTemps,
+      coolingTemps,
+    };
+  });
+
+  // 1. Boundary 1 (baseline -> heating): temperature and angle are continuous with zero jump
+  expect(Math.abs(results.sampleAfterB1.temperatureC - results.sampleBeforeB1.temperatureC)).toBeLessThan(0.001);
+  expect(Math.abs(results.sampleAfterB1.dialAngleDeg - results.sampleBeforeB1.dialAngleDeg)).toBeLessThan(0.01);
+
+  // 2. Boundary 2 (heating -> equilibrium hold): zero jump arriving at exactly 95°C
+  expect(Math.abs(results.sampleAfterB2.temperatureC - results.sampleBeforeB2.temperatureC)).toBeLessThan(0.001);
+  expect(results.sampleAtB2.temperatureC).toBeCloseTo(95.0, 3);
+  expect(results.sampleAtB2.dialAngleDeg).toBeCloseTo(252.504, 2);
+
+  // 3. Boundary 3 (equilibrium hold -> cooling): zero jump departing 95°C
+  expect(Math.abs(results.sampleAfterB3.temperatureC - results.sampleBeforeB3.temperatureC)).toBeLessThan(0.001);
+  expect(results.sampleAtB3.temperatureC).toBeCloseTo(95.0, 3);
+
+  // 4. Boundary 4 (cooling -> rest): zero jump arriving at 25°C
+  expect(Math.abs(results.sampleAfterB4.temperatureC - results.sampleBeforeB4.temperatureC)).toBeLessThan(0.001);
+  expect(results.sampleAtB4.temperatureC).toBeCloseTo(25.0, 3);
+  expect(results.sampleAtB4.dialAngleDeg).toBeCloseTo(0.0, 2);
+
+  // 5. Cycle restart (t = 27.0s -> 0.0s): zero jump at loop wrap
+  expect(Math.abs(results.sampleAtRestart.temperatureC - results.sampleBeforeRestart.temperatureC)).toBeLessThan(0.001);
+  expect(results.sampleAtRestart.temperatureC).toBeCloseTo(25.0, 3);
+
+  // 6. Midpoint symmetry: at 60°C during heating and cooling, dial angles match exactly
+  expect(results.heatMid.temperatureC).toBeCloseTo(60.0, 2);
+  expect(results.coolMid.temperatureC).toBeCloseTo(60.0, 2);
+  expect(results.heatMid.dialAngleDeg).toBeCloseTo(126.252, 2);
+  expect(results.coolMid.dialAngleDeg).toBeCloseTo(126.252, 2);
+  expect(results.heatMid.deltaLMm).toBeCloseTo(0.3507, 3);
+  expect(results.coolMid.deltaLMm).toBeCloseTo(0.3507, 3);
+
+  // 7. Monotonicity checks
+  for (let i = 1; i < results.heatingTemps.length; i++) {
+    expect(results.heatingTemps[i]).toBeGreaterThanOrEqual(results.heatingTemps[i - 1] - 1e-9);
+  }
+  for (let i = 1; i < results.coolingTemps.length; i++) {
+    expect(results.coolingTemps[i]).toBeLessThanOrEqual(results.coolingTemps[i - 1] + 1e-9);
+  }
+});
+
+test("dial indicator assembly projected bounds: crown and bezel are 100% within visible frame across mobile viewports (320px to 430px) with >= 5% margin", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-3");
+
+  const stage = page.locator(".course-hero-stage");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
+
+  const boundsResults = await page.evaluate(async () => {
+    const { ThermalExpansionSimulation } = await import(
+      "/src/courseVisuals/physics3Expansion.ts"
+    );
+
+    const testWidths = [320, 346, 360, 375, 390, 412, 430];
+    const testHeight = 310;
+    const results = [];
+
+    for (const w of testWidths) {
+      const container = document.createElement("div");
+      container.style.width = `${w}px`;
+      container.style.height = `${testHeight}px`;
+      document.body.appendChild(container);
+
+      const sim = new ThermalExpansionSimulation(container);
+      const bounds = sim.getProjectedDialBounds();
+
+      sim.dispose();
+      container.remove();
+
+      results.push({ width: w, height: testHeight, ...bounds });
+    }
+
+    return results;
+  });
+
+  // Safe margin assertion: In NDC [-1, 1], dial bounds must stay within [-0.95, +0.90]
+  // which guarantees >= 5% margin from screen edges and zero clipping of crown, casing, or needle.
+  for (const r of boundsResults) {
+    expect(r.maxX, `Max X bounds exceeded at width ${r.width}`).toBeLessThanOrEqual(0.90);
+    expect(r.minX, `Min X bounds exceeded at width ${r.width}`).toBeGreaterThanOrEqual(-0.95);
+    expect(r.maxY, `Max Y (crown cap) bounds exceeded at width ${r.width}`).toBeLessThanOrEqual(0.90);
+    expect(r.minY, `Min Y bounds exceeded at width ${r.width}`).toBeGreaterThanOrEqual(-0.90);
+  }
 });
 
 // ============================================================================

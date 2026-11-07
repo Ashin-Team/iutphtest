@@ -39,13 +39,20 @@ export const EXPANSION_CONSTANTS = {
   deltaTKelvin: 70.0,           // deltaT in K
   finalDeltaLMeters: 0.0007014, // deltaL in meters
   finalDeltaLMm: 0.7014,        // deltaL in mm
+  rodRestLengthScene: 3.6,      // 3.6 scene units corresponding to 0.600m specimen
+  sceneUnitsPerMeter: 6.0,      // 3.6 / 0.600 = 6.0 scene units per meter
+  finalDeltaLScene: 0.0042084,  // 0.0007014 * 6.0 = 0.0042084 scene units (exact 1:1 physical displacement)
   dialMmPerRevolution: 1.0,     // 1.00 mm per 360° turn on primary dial
   dialGraduations: 100,         // 100 divisions (0.01 mm each)
   subDialMaxMm: 5.0,            // 5 mm full scale on revolution sub-dial
-  timeConstantTau: 3.2,         // seconds (illustrative heating time constant)
-  heatingDuration: 7.5,         // seconds of active heating
-  holdDuration: 4.5,            // seconds of settled equilibrium hold
-  coolingDuration: 2.5,         // seconds of smooth return
+  // Pedagogical continuous thermal cycle profile (27.0 seconds total)
+  baselineDuration: 3.0,        // seconds at cold ambient 25°C
+  heatingDuration: 9.0,         // seconds of smooth monotonic heating 25°C -> 95°C
+  holdDuration: 5.0,            // seconds of steady equilibrium at 95°C
+  coolingDuration: 8.0,         // seconds of smooth monotonic cooling 95°C -> 25°C
+  restDuration: 2.0,            // seconds of baseline rest before next cycle
+  totalCycleDuration: 27.0,     // 3.0 + 9.0 + 5.0 + 8.0 + 2.0 = 27.0 s
+  timeConstantTau: 3.2,         // analytical reference time constant
   isDemonstrationModel: true,   // explicitly identified as educational demonstration
 };
 
@@ -78,6 +85,111 @@ export function metersToMm(meters: number): number {
 export function mmToMeters(mm: number): number {
   if (!Number.isFinite(mm)) return 0;
   return mm / 1000.0;
+}
+
+/**
+ * C^2 continuous smootherstep polynomial: S(u) = 6u^5 - 15u^4 + 10u^3.
+ * Has exactly zero first and second derivatives at endpoints u=0 and u=1.
+ */
+export function smootherstep(u: number): number {
+  const clamped = Math.max(0, Math.min(1, u));
+  return clamped * clamped * clamped * (clamped * (clamped * 6 - 15) + 10);
+}
+
+export interface ThermalCycleSample {
+  phase: "baseline" | "heating" | "equilibrium" | "cooling" | "rest";
+  temperatureC: number;
+  deltaTKelvin: number;
+  deltaLMeters: number;
+  deltaLMm: number;
+  deltaLScene: number;
+  dialAngleRad: number;
+  dialAngleDeg: number;
+  subDialAngleRad: number;
+  steamIntensity: number;
+  thermometerHeight: number;
+  heatGlowFraction: number;
+}
+
+/**
+ * Pure, continuous pedagogical thermal cycle sampler.
+ * Guarantees C^1 continuity across all phase boundaries and cycle restarts with zero jumps.
+ */
+export function sampleThermalCycle(tSeconds: number): ThermalCycleSample {
+  const {
+    baselineDuration,
+    heatingDuration,
+    holdDuration,
+    coolingDuration,
+    totalCycleDuration,
+    initialTempC,
+    targetTempC,
+    deltaTKelvin,
+    alpha,
+    initialLengthMeters,
+    dialMmPerRevolution,
+    subDialMaxMm,
+    sceneUnitsPerMeter,
+  } = EXPANSION_CONSTANTS;
+
+  const phaseTime = ((tSeconds % totalCycleDuration) + totalCycleDuration) % totalCycleDuration;
+
+  let phase: ThermalCycleSample["phase"] = "baseline";
+  let tempC = initialTempC;
+  let steamIntensity = 0.0;
+
+  if (phaseTime < baselineDuration) {
+    phase = "baseline";
+    tempC = initialTempC;
+    steamIntensity = 0.0;
+  } else if (phaseTime < baselineDuration + heatingDuration) {
+    phase = "heating";
+    const u = (phaseTime - baselineDuration) / heatingDuration;
+    const s = smootherstep(u);
+    tempC = initialTempC + deltaTKelvin * s;
+    steamIntensity = Math.min(1.0, u * 2.0);
+  } else if (phaseTime < baselineDuration + heatingDuration + holdDuration) {
+    phase = "equilibrium";
+    tempC = targetTempC;
+    steamIntensity = 1.0;
+  } else if (phaseTime < baselineDuration + heatingDuration + holdDuration + coolingDuration) {
+    phase = "cooling";
+    const w = (phaseTime - (baselineDuration + heatingDuration + holdDuration)) / coolingDuration;
+    const s = smootherstep(w);
+    tempC = targetTempC - deltaTKelvin * s;
+    steamIntensity = Math.max(0.0, 1.0 - w * 2.0);
+  } else {
+    phase = "rest";
+    tempC = initialTempC;
+    steamIntensity = 0.0;
+  }
+
+  const deltaT = tempC - initialTempC;
+  const deltaLMeters = calculateLinearExpansionMeters(alpha, initialLengthMeters, deltaT);
+  const deltaLMm = metersToMm(deltaLMeters);
+  const deltaLScene = deltaLMeters * sceneUnitsPerMeter;
+
+  const dialAngleRad = calculateDialAngleRadians(deltaLMm, dialMmPerRevolution);
+  const dialAngleDeg = (dialAngleRad * 180.0) / Math.PI;
+  const subDialAngleRad = (deltaLMm / subDialMaxMm) * 2.0 * Math.PI;
+
+  const tempFrac = Math.max(0, Math.min(1, (tempC - 20) / 80));
+  const heatGlowFraction = Math.max(0, Math.min(1, deltaT / deltaTKelvin));
+
+  return {
+    phase,
+    temperatureC: tempC,
+    deltaTKelvin: deltaT,
+    deltaLMeters,
+    deltaLMm,
+    deltaLScene,
+    dialAngleRad,
+    dialAngleDeg,
+    subDialAngleRad,
+    steamIntensity,
+    thermometerHeight: tempFrac,
+    heatGlowFraction,
+  };
 }
 
 /**
@@ -148,6 +260,8 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
   private copperRodMesh!: THREE.Mesh;
   private copperMaterial!: THREE.MeshStandardMaterial;
   private plungerMesh!: THREE.Mesh;
+  public dialGroup!: THREE.Group;
+  public dialBoundsBox = new THREE.Box3();
   private dialNeedleGroup!: THREE.Group;
   private subDialNeedleGroup!: THREE.Group;
   private dialFaceMesh!: THREE.Mesh;
@@ -169,12 +283,10 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
 
   // Physical Dimensions in dimensionless scene space
   // Fixed clamp anchored at x = -2.25, resting free end at x = +1.35 (L_rest = 3.6 units)
+  // Specimen reference length L0 = 0.600m => scale = 3.6 / 0.600 = 6.0 scene units per meter
   private readonly fixedX = -2.25;
   private readonly restingFreeX = 1.35;
-  private readonly rodRestLength = 3.6;
-  // Visual tip amplification factor for micro-elongation clarity
-  // (Dial indicator remains mathematically exact 1:1 with deltaL)
-  private readonly visualDisplacementGain = 0.22;
+  private readonly rodRestLength = EXPANSION_CONSTANTS.rodRestLengthScene; // 3.6
 
   // GPU Resource Tracking for safe leak-free disposal
   private disposables: (THREE.BufferGeometry | THREE.Material | THREE.Texture)[] = [];
@@ -196,6 +308,7 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
   // Current physics state (for inspection and tests)
   public currentTemperatureC = EXPANSION_CONSTANTS.initialTempC;
   public currentDeltaLMm = 0;
+  public currentDeltaLScene = 0;
   public currentDialAngleDeg = 0;
   public currentThermometerHeight = 0;
 
@@ -770,17 +883,23 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     // 4. Heroic Metrology Dial Housing: enlarged radius = 0.88 units for monumental clarity
     const dialRadius = 0.88;
     const dialDepth = 0.22;
-    const dialGroup = new THREE.Group();
+    this.dialGroup = new THREE.Group();
     // Offset above spindle and angled toward camera for optimal visibility
-    dialGroup.position.set(1.92, 0.64, 0.12);
-    dialGroup.rotation.y = -0.22; // ~13° face angle toward viewer
-    dialGroup.rotation.x = 0.07;  // gentle upward tilt
+    this.dialGroup.position.set(1.92, 0.64, 0.12);
+    this.dialGroup.rotation.y = -0.22; // ~13° face angle toward viewer
+    this.dialGroup.rotation.x = 0.07;  // gentle upward tilt
+
+    // Set conservative bounding box for the complete dial assembly (including casing and crown cap)
+    this.dialBoundsBox.set(
+      new THREE.Vector3(1.92 - dialRadius, 0.64 - dialRadius, 0.12 - 0.18),
+      new THREE.Vector3(1.92 + dialRadius, 0.64 + dialRadius + 0.18, 0.12 + 0.18),
+    );
 
     // Heavy cylindrical casing with milled knurling
     const casingGeo = this.track(new THREE.CylinderGeometry(dialRadius, dialRadius, dialDepth, 48));
     const casing = new THREE.Mesh(casingGeo, steelMat);
     casing.rotation.x = Math.PI / 2;
-    dialGroup.add(casing);
+    this.dialGroup.add(casing);
 
     // Top zero-reset bezel locking crown
     const crownStemGeo = this.track(new THREE.CylinderGeometry(0.04, 0.04, 0.16, 16));
@@ -790,13 +909,13 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     const crownCapGeo = this.track(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 24));
     const crownCap = new THREE.Mesh(crownCapGeo, brassMat);
     crownCap.position.set(0, dialRadius + 0.14, 0);
-    dialGroup.add(crownStem, crownCap);
+    this.dialGroup.add(crownStem, crownCap);
 
     // Dual-tier stainless steel and cyan bezel ring
     const bezelGeo = this.track(new THREE.TorusGeometry(dialRadius, 0.042, 16, 48));
     const bezel = new THREE.Mesh(bezelGeo, polishedSteelMat);
     bezel.position.set(0, 0, dialDepth / 2 + 0.012);
-    dialGroup.add(bezel);
+    this.dialGroup.add(bezel);
 
     const innerBezelRingGeo = this.track(new THREE.TorusGeometry(dialRadius - 0.03, 0.014, 12, 48));
     const cyanRingMat = this.track(
@@ -809,7 +928,7 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     );
     const innerBezelRing = new THREE.Mesh(innerBezelRingGeo, cyanRingMat);
     innerBezelRing.position.set(0, 0, dialDepth / 2 + 0.018);
-    dialGroup.add(innerBezelRing);
+    this.dialGroup.add(innerBezelRing);
 
     // 5. Dial Face (1024x1024 Canvas Texture with primary dial & revolution sub-dial)
     const dialTexture = this.createHighResDialTexture();
@@ -823,7 +942,7 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     );
     this.dialFaceMesh = new THREE.Mesh(faceGeo, faceMat);
     this.dialFaceMesh.position.set(0, 0, dialDepth / 2 + 0.020);
-    dialGroup.add(this.dialFaceMesh);
+    this.dialGroup.add(this.dialFaceMesh);
 
     // 6. Sub-Dial Needle (Revolution counter: 0 to 5 mm)
     this.subDialNeedleGroup = new THREE.Group();
@@ -847,7 +966,7 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     const subHub = new THREE.Mesh(subHubGeo, brassMat);
     subHub.rotation.x = Math.PI / 2;
     this.subDialNeedleGroup.add(subHub);
-    dialGroup.add(this.subDialNeedleGroup);
+    this.dialGroup.add(this.subDialNeedleGroup);
 
     // 7. Primary Precision Indicator Needle
     this.dialNeedleGroup = new THREE.Group();
@@ -878,7 +997,7 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     const counterWeight = new THREE.Mesh(counterWeightGeo, steelMat);
 
     this.dialNeedleGroup.add(hub, counterWeight);
-    dialGroup.add(this.dialNeedleGroup);
+    this.dialGroup.add(this.dialNeedleGroup);
 
     // 8. Protective Anti-Reflective Mineral Glass Lens
     const lensGeo = this.track(new THREE.CircleGeometry(dialRadius - 0.02, 36));
@@ -889,14 +1008,55 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
         opacity: 0.14,
         transmission: 0.9,
         roughness: 0.04,
+        depthWrite: false,
         ior: 1.5,
       }),
     );
     const lens = new THREE.Mesh(lensGeo, lensMat);
     lens.position.set(0, 0, dialDepth / 2 + 0.036);
-    dialGroup.add(lens);
+    this.dialGroup.add(lens);
 
-    this.apparatusGroup.add(dialGroup);
+    this.apparatusGroup.add(this.dialGroup);
+  }
+
+  /**
+   * Projects the complete dial bounding volume (including casing, bezel, and upper reset crown)
+   * into camera Normalized Device Coordinates (NDC) in [-1, 1].
+   */
+  public getProjectedDialBounds(targetCamera?: THREE.Camera): {
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+  } {
+    const cam = targetCamera || this.camera;
+    cam.updateMatrixWorld();
+
+    const corners = [
+      new THREE.Vector3(this.dialBoundsBox.min.x, this.dialBoundsBox.min.y, this.dialBoundsBox.min.z),
+      new THREE.Vector3(this.dialBoundsBox.min.x, this.dialBoundsBox.min.y, this.dialBoundsBox.max.z),
+      new THREE.Vector3(this.dialBoundsBox.min.x, this.dialBoundsBox.max.y, this.dialBoundsBox.min.z),
+      new THREE.Vector3(this.dialBoundsBox.min.x, this.dialBoundsBox.max.y, this.dialBoundsBox.max.z),
+      new THREE.Vector3(this.dialBoundsBox.max.x, this.dialBoundsBox.min.y, this.dialBoundsBox.min.z),
+      new THREE.Vector3(this.dialBoundsBox.max.x, this.dialBoundsBox.min.y, this.dialBoundsBox.max.z),
+      new THREE.Vector3(this.dialBoundsBox.max.x, this.dialBoundsBox.max.y, this.dialBoundsBox.min.z),
+      new THREE.Vector3(this.dialBoundsBox.max.x, this.dialBoundsBox.max.y, this.dialBoundsBox.max.z),
+    ];
+
+    let minX = 1;
+    let maxX = -1;
+    let minY = 1;
+    let maxY = -1;
+
+    for (const c of corners) {
+      const proj = c.clone().project(cam);
+      minX = Math.min(minX, proj.x);
+      maxX = Math.max(maxX, proj.x);
+      minY = Math.min(minY, proj.y);
+      maxY = Math.max(maxY, proj.y);
+    }
+
+    return { minX, maxX, minY, maxY };
   }
 
   private createHighResDialTexture(): THREE.CanvasTexture {
@@ -1170,26 +1330,27 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
 
     const isMobile = width < 700;
     if (isMobile) {
-      // Mobile framing (Samsung A54, 360-390px):
-      // Confident oblique perspective, elevated and shifted down so dial, thermometer and plumes
-      // are situated cleanly with ample breathing room
-      const fit = Math.max(1.0, Math.min(1.45, 1.25 / Math.max(0.65, aspect)));
-      this.camera.position.set(0.30, 1.85 * fit, 5.0 * fit);
-      this.camera.lookAt(new THREE.Vector3(0.12, -0.15, 0));
+      // Mobile framing (Samsung A54, 320px - 430px):
+      // Positions and targets camera so dial indicator is completely inside frame
+      // with >= 15% safe margin from right/top screen edges, while keeping the
+      // glowing copper rod tip, contact anvil, and thermometer visible.
+      const fit = Math.max(1.0, 1.25 / aspect);
+      this.camera.position.set(1.10 * fit, 1.45 * fit, 6.5 * fit);
+      this.camera.lookAt(new THREE.Vector3(0.95, 0.15, 0));
     } else if (width < 900) {
       // Tablet column (700-899px)
-      const dist = Math.max(1.0, 1.25 / aspect);
-      this.camera.position.set(0.40 * dist, 1.45 * dist, 4.6 * dist);
-      this.camera.lookAt(new THREE.Vector3(0.15, 0.08, 0));
+      const dist = Math.max(1.0, 1.20 / aspect);
+      this.camera.position.set(0.65 * dist, 1.55 * dist, 5.8 * dist);
+      this.camera.lookAt(new THREE.Vector3(0.45, 0.25, 0));
     } else if (width < 1200) {
       // Compact desktop (900-1199px)
-      const dist = Math.max(1.0, 1.15 / aspect);
-      this.camera.position.set(0.45 * dist, 1.40, 4.4 * dist);
-      this.camera.lookAt(new THREE.Vector3(0.15, 0.08, 0));
+      const dist = Math.max(1.0, 1.10 / aspect);
+      this.camera.position.set(0.45 * dist, 1.60, 5.4 * dist);
+      this.camera.lookAt(new THREE.Vector3(0.25, 0.30, 0));
     } else {
-      // Full desktop (>= 1200px): Monumental, authoritative presence filling the hero stage
-      this.camera.position.set(0.50, 1.40, 4.3);
-      this.camera.lookAt(new THREE.Vector3(0.15, 0.08, 0));
+      // Full desktop (>= 1200px): Monumental, authoritative presence with clear crown clearance
+      this.camera.position.set(0.40, 1.60, 5.2);
+      this.camera.lookAt(new THREE.Vector3(0.20, 0.30, 0));
     }
     this.camera.updateProjectionMatrix();
   }
@@ -1334,44 +1495,12 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
 
   private updatePhysics(deltaSec: number): void {
     this.cycleTime += deltaSec;
-    const totalCycle =
-      EXPANSION_CONSTANTS.heatingDuration +
-      EXPANSION_CONSTANTS.holdDuration +
-      EXPANSION_CONSTANTS.coolingDuration; // 7.5 + 4.5 + 2.5 = 14.5 s
+    const state = sampleThermalCycle(this.cycleTime);
 
-    const phaseTime = this.cycleTime % totalCycle;
-
-    let effectiveHeatingTime = 0;
-    if (phaseTime < EXPANSION_CONSTANTS.heatingDuration) {
-      // Phase 1: Active thermal warm-up
-      effectiveHeatingTime = phaseTime;
-    } else if (
-      phaseTime <
-      EXPANSION_CONSTANTS.heatingDuration + EXPANSION_CONSTANTS.holdDuration
-    ) {
-      // Phase 2: Settled thermodynamic equilibrium at 95°C
-      effectiveHeatingTime = 999.0;
-    } else {
-      // Phase 3: Smooth return cycle
-      const coolProgress =
-        (phaseTime - (EXPANSION_CONSTANTS.heatingDuration + EXPANSION_CONSTANTS.holdDuration)) /
-        EXPANSION_CONSTANTS.coolingDuration;
-      const coolFactor = Math.exp(-coolProgress * 4.0);
-      effectiveHeatingTime = EXPANSION_CONSTANTS.timeConstantTau * Math.log(1.0 / Math.max(0.001, 1.0 - coolFactor));
-    }
-
-    // Synchronously compute specimen temperature
-    const tempC = calculateTemperatureC(
-      EXPANSION_CONSTANTS.initialTempC,
-      EXPANSION_CONSTANTS.targetTempC,
-      effectiveHeatingTime,
-      EXPANSION_CONSTANTS.timeConstantTau,
-    );
-    this.applyPhysicalState(tempC);
+    this.applyPhysicalCycleState(state);
 
     // Update Volumetric Atmospheric Steam Plumes
-    const steamActive = phaseTime < EXPANSION_CONSTANTS.heatingDuration + EXPANSION_CONSTANTS.holdDuration;
-    this.updateSteam(steamActive, deltaSec);
+    this.updateSteam(state.steamIntensity, deltaSec);
 
     // Damped desktop pointer parallax
     this.currentPointer.lerp(this.targetPointer, 0.05);
@@ -1379,100 +1508,128 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     this.apparatusGroup.rotation.x = -this.currentPointer.y;
   }
 
-  private updateSteam(steamActive: boolean, deltaSec: number): void {
+  private updateSteam(steamIntensity: number, deltaSec: number): void {
     for (const p of this.steamParticles) {
-      if (steamActive) {
-        p.age = (p.age + deltaSec) % p.lifespan;
-        const progress = p.age / p.lifespan;
-
-        // Rise with sinusoidal drift
-        p.mesh.position.x = p.basePos.x + p.velocity.x * p.age + Math.sin(p.age * 3.0) * 0.04;
-        p.mesh.position.y = p.basePos.y + p.velocity.y * p.age;
-        p.mesh.position.z = p.basePos.z + p.velocity.z * p.age + Math.cos(p.age * 2.5) * 0.03;
-
-        // Scale expansion
-        const scale = p.initialScale + (p.maxScale - p.initialScale) * Math.pow(progress, 0.7);
-        p.mesh.scale.set(scale, scale, 1);
-
-        // Smooth bell-curve opacity
-        const alphaEnvelope = Math.sin(progress * Math.PI);
-        (p.mesh.material as THREE.MeshBasicMaterial).opacity = alphaEnvelope * p.maxOpacity;
-      } else {
-        (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0;
+      p.age += deltaSec;
+      if (p.age >= p.lifespan) {
+        if (steamIntensity > 0.05) {
+          // Recycle particle at source
+          p.age = p.age % p.lifespan;
+        } else {
+          // Do not recycle when steam is shut off; let it fade
+          (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0;
+          continue;
+        }
       }
+
+      const progress = p.age / p.lifespan;
+
+      // Rise with sinusoidal drift
+      p.mesh.position.x = p.basePos.x + p.velocity.x * p.age + Math.sin(p.age * 3.0) * 0.04;
+      p.mesh.position.y = p.basePos.y + p.velocity.y * p.age;
+      p.mesh.position.z = p.basePos.z + p.velocity.z * p.age + Math.cos(p.age * 2.5) * 0.03;
+
+      // Scale expansion
+      const scale = p.initialScale + (p.maxScale - p.initialScale) * Math.pow(progress, 0.7);
+      p.mesh.scale.set(scale, scale, 1);
+
+      // Smooth bell-curve opacity modulated by steam intensity
+      const alphaEnvelope = Math.sin(progress * Math.PI);
+      (p.mesh.material as THREE.MeshBasicMaterial).opacity =
+        alphaEnvelope * p.maxOpacity * Math.max(0.15, Math.min(1.0, steamIntensity));
     }
   }
 
   /**
-   * Applies a given temperature state deterministically to all apparatus meshes.
-   * Needle rotation, displacement, thermometer column, and material color track the exact same state.
+   * Applies a given sampled thermal state to all apparatus meshes.
+   * Completely continuous: needle rotation, plunger displacement, fluid height, and metal color.
+   */
+  public applyPhysicalCycleState(state: ThermalCycleSample): void {
+    this.currentTemperatureC = state.temperatureC;
+    this.currentDeltaLMm = state.deltaLMm;
+    this.currentDeltaLScene = state.deltaLScene;
+    this.currentDialAngleDeg = state.dialAngleDeg;
+
+    // 1. Rotate Primary Dial Needle: clockwise with elongation
+    if (this.dialNeedleGroup) {
+      this.dialNeedleGroup.rotation.z = -state.dialAngleRad;
+    }
+
+    // 2. Rotate Sub-Dial Revolution Needle (0 to 5 mm)
+    if (this.subDialNeedleGroup) {
+      this.subDialNeedleGroup.rotation.z = -state.subDialAngleRad;
+    }
+
+    // 3. Displace Copper Rod Free End & Plunger Contact
+    // Rigorously derived from SI expansion: deltaL_scene = deltaL_meters * sceneUnitsPerMeter
+    const currentFreeX = this.restingFreeX + state.deltaLScene;
+
+    if (this.copperRodMesh) {
+      // Mesh expands axially from rigid fixed clamp at x = -2.25
+      const currentLength = this.rodRestLength + state.deltaLScene;
+      this.copperRodMesh.scale.x = currentLength / this.rodRestLength;
+    }
+
+    if (this.plungerMesh) {
+      // Measuring spindle plunger tip stays in continuous, exact mechanical contact with expanding copper rod
+      this.plungerMesh.position.x = currentFreeX;
+    }
+
+    // 4. Update Thermometer Mercury / Alcohol Height
+    this.currentThermometerHeight = state.thermometerHeight;
+    if (this.thermometerFluidMesh) {
+      this.thermometerFluidMesh.scale.y = 0.12 + state.thermometerHeight * 0.72;
+    }
+
+    // 5. Thermal Warmth Tone & Subtle Chamber Glow
+    if (this.copperMaterial) {
+      // Authentic copper color with subtle thermal warm luster (never white-hot or incandescent)
+      this.copperMaterial.color.setRGB(
+        0.87 + state.heatGlowFraction * 0.04,
+        0.46 + state.heatGlowFraction * 0.05,
+        0.26 + state.heatGlowFraction * 0.06,
+      );
+    }
+
+    if (this.chamberInternalGlowLight) {
+      this.chamberInternalGlowLight.intensity = state.heatGlowFraction * 0.35;
+    }
+  }
+
+  /**
+   * Backward-compatible helper: applies a given temperature state deterministically.
    */
   public applyPhysicalState(tempC: number): void {
-    this.currentTemperatureC = tempC;
     const deltaT = tempC - EXPANSION_CONSTANTS.initialTempC;
-
-    // Pure physics expansion in meters and mm
     const deltaLMeters = calculateLinearExpansionMeters(
       EXPANSION_CONSTANTS.alpha,
       EXPANSION_CONSTANTS.initialLengthMeters,
       deltaT,
     );
-    this.currentDeltaLMm = metersToMm(deltaLMeters);
-
-    // Exact needle angle from elementary dial ratio (1.00 mm = 360°)
+    const deltaLMm = metersToMm(deltaLMeters);
+    const deltaLScene = deltaLMeters * EXPANSION_CONSTANTS.sceneUnitsPerMeter;
     const dialAngleRad = calculateDialAngleRadians(
-      this.currentDeltaLMm,
+      deltaLMm,
       EXPANSION_CONSTANTS.dialMmPerRevolution,
     );
-    this.currentDialAngleDeg = (dialAngleRad * 180.0) / Math.PI;
-
-    // 1. Rotate Primary Dial Needle: clockwise with elongation
-    if (this.dialNeedleGroup) {
-      this.dialNeedleGroup.rotation.z = -dialAngleRad;
-    }
-
-    // 2. Rotate Sub-Dial Revolution Needle (0 to 5 mm)
-    if (this.subDialNeedleGroup) {
-      const subRevolutions = this.currentDeltaLMm / EXPANSION_CONSTANTS.subDialMaxMm;
-      this.subDialNeedleGroup.rotation.z = -subRevolutions * 2.0 * Math.PI;
-    }
-
-    // 3. Displace Copper Rod Free End & Plunger Contact
-    const visualTipDelta = (this.currentDeltaLMm / EXPANSION_CONSTANTS.finalDeltaLMm) * this.visualDisplacementGain;
-    const currentFreeX = this.restingFreeX + visualTipDelta;
-
-    if (this.copperRodMesh) {
-      // Mesh expands axially from fixed base at x = -2.25
-      const currentLength = this.rodRestLength + visualTipDelta;
-      this.copperRodMesh.scale.x = currentLength / this.rodRestLength;
-    }
-
-    if (this.plungerMesh) {
-      // Plunger tip stays in continuous, exact mechanical contact with the expanding copper rod
-      this.plungerMesh.position.x = currentFreeX;
-    }
-
-    // 4. Update Thermometer Mercury / Alcohol Height
+    const subDialAngleRad = (deltaLMm / EXPANSION_CONSTANTS.subDialMaxMm) * 2.0 * Math.PI;
     const tempFrac = Math.max(0, Math.min(1, (tempC - 20) / 80));
-    this.currentThermometerHeight = tempFrac;
-    if (this.thermometerFluidMesh) {
-      this.thermometerFluidMesh.scale.y = 0.12 + tempFrac * 0.72;
-    }
-
-    // 5. Thermal Warmth Tone & Subtle Chamber Glow
     const heatFrac = Math.max(0, Math.min(1, deltaT / EXPANSION_CONSTANTS.deltaTKelvin));
-    if (this.copperMaterial) {
-      // Tone shifts smoothly from cool raw copper (0xdf7644) to radiant heated copper (0xf48852)
-      this.copperMaterial.color.setRGB(
-        0.87 + heatFrac * 0.08,
-        0.46 + heatFrac * 0.08,
-        0.26 + heatFrac * 0.06,
-      );
-    }
 
-    if (this.chamberInternalGlowLight) {
-      this.chamberInternalGlowLight.intensity = heatFrac * 0.85;
-    }
+    this.applyPhysicalCycleState({
+      phase: tempC >= 94.9 ? "equilibrium" : tempC <= 25.1 ? "baseline" : "heating",
+      temperatureC: tempC,
+      deltaTKelvin: deltaT,
+      deltaLMeters,
+      deltaLMm,
+      deltaLScene,
+      dialAngleRad,
+      dialAngleDeg: (dialAngleRad * 180.0) / Math.PI,
+      subDialAngleRad,
+      steamIntensity: tempC >= 90 ? 1.0 : 0.0,
+      thermometerHeight: tempFrac,
+      heatGlowFraction: heatFrac,
+    });
   }
 
   public renderStaticFrame(): void {
@@ -1483,11 +1640,11 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
       this.animationFrameId = null;
     }
 
-    // Settled equilibrium state: T = 95°C, deltaL = 0.7014 mm, needle at 252.5°
+    // Settled equilibrium state: T = 95°C, deltaL = 0.7014 mm, needle at 252.504°
     this.applyPhysicalState(EXPANSION_CONSTANTS.targetTempC);
 
     // Billowy steam plumes active at steady equilibrium snapshot
-    this.updateSteam(true, 0.05);
+    this.updateSteam(1.0, 0.05);
 
     this.render();
   }
@@ -1555,6 +1712,8 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
     if (this.canvas.parentNode) {
       this.canvas.parentNode.removeChild(this.canvas);
     }
+
+    delete (this.container as unknown as { __thermalExpansionSim?: ThermalExpansionSimulation }).__thermalExpansionSim;
   }
 }
 
@@ -1562,7 +1721,9 @@ export class ThermalExpansionSimulation implements CourseVisualScene {
  * Factory entrypoint for dynamic import
  */
 export async function initCourseVisual(container: HTMLElement): Promise<CourseVisualScene> {
-  return new ThermalExpansionSimulation(container);
+  const sim = new ThermalExpansionSimulation(container);
+  (container as unknown as { __thermalExpansionSim?: ThermalExpansionSimulation }).__thermalExpansionSim = sim;
+  return sim;
 }
 
 export default initCourseVisual;

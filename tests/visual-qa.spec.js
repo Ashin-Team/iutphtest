@@ -19,8 +19,16 @@ test("QA 2: capture Lab 3 desktop heating equilibrium (1440x900)", async ({ page
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/library.html?course=lab-physics-3");
   await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
-  // Wait for heating animation to reach equilibrium hold
-  await page.waitForTimeout(7800);
+
+  // Set visual directly to settled equilibrium state (95°C, 0.7014mm, 252.5° needle)
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__thermalExpansionSim;
+    if (sim) {
+      sim.applyPhysicalState(95.0);
+    }
+  });
+  await page.waitForTimeout(600);
   await page.screenshot({ path: path.join(outDir, "lab3-desktop-equilibrium.png") });
 });
 
