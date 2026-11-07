@@ -61,7 +61,7 @@ The system catalogs exactly **11 courses** and **86 published resources** strict
 | 1 | `lab-optics` | آزمایشگاه اپتیک | laboratory | کارشناسی | 17 | 3D Wave Interference Pilot (`3d-scene`) |
 | 2 | `lab-physics-1` | آزمایشگاه فیزیک پایه ۱ | laboratory | کارشناسی | 11 | Restrained text-first (`text-only`) |
 | 3 | `lab-physics-2` | آزمایشگاه فیزیک پایه ۲ | laboratory | کارشناسی | 10 | Restrained text-first (`text-only`) |
-| 4 | `lab-physics-3` | آزمایشگاه فیزیک ۳ | laboratory | کارشناسی | 2 | Restrained text-first (`text-only`) |
+| 4 | `lab-physics-3` | آزمایشگاه فیزیک ۳ | laboratory | کارشناسی | 2 | 3D Linear Thermal Expansion (`3d-scene`) |
 | 5 | `lab-advanced-physics` | آزمایشگاه فیزیک پیشرفته | laboratory | کارشناسی | 7 | Restrained text-first (`text-only`) |
 | 6 | `lab-solid-state` | آزمایشگاه حالت جامد | laboratory | کارشناسی | 15 | Restrained text-first (`text-only`) |
 | 7 | `lab-modern-physics` | آزمایشگاه فیزیک جدید | laboratory | کارشناسی | 1 | Restrained text-first (`text-only`) |
@@ -90,8 +90,10 @@ export interface CoursePresentation {
 ```
 
 - Decorative course-topic chips (`.course-topics` / `.topic-pill`) are completely eliminated from all course heroes; hero descriptions are concise, source-grounded statements of the actual indexed inventory.
-- Only `lab-optics` configures `visualKind: "3d-scene"`, `visualLoader: () => import("./courseVisuals/optics.js")`, and an inline accessible `fallbackSvg`.
-- The remaining 10 courses explicitly configure `visualKind: "text-only"` with no visual loader or synthetic graphic.
+- Two laboratory courses configure `visualKind: "3d-scene"`:
+  - `lab-optics`: Young's double-slit wave interference simulation (`src/courseVisuals/optics.ts`).
+  - `lab-physics-3`: Copper-rod linear thermal expansion dilatometer simulation (`src/courseVisuals/physics3Expansion.ts`).
+- The remaining 9 courses explicitly configure `visualKind: "text-only"` with no visual loader or synthetic graphic.
 
 ### 4.2 3D Visual Scene Interface (`src/courseVisuals/types.ts`)
 

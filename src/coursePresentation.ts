@@ -4,8 +4,8 @@
  * Defines course-specific editorial copy and lazy-loaded visual configuration
  * without duplicating canonical course identity or resource catalogs.
  *
- * Optics Laboratory (lab-optics) is the sole flagship pilot with a 3D visualization.
- * All other courses use a restrained, accessible text-first header presentation.
+ * Optics Laboratory (lab-optics) and Physics Laboratory 3 (lab-physics-3) feature dedicated 3D visualizations.
+ * The other 9 courses use a restrained, accessible text-first header presentation.
  */
 
 export interface CoursePresentation {
@@ -56,6 +56,65 @@ const OPTICS_FALLBACK_SVG = `
   </div>
 `;
 
+const EXPANSION_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 540 280" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="copper-specimen" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#df7644" />
+          <stop offset="50%" stop-color="#f2925a" />
+          <stop offset="100%" stop-color="#df7644" />
+        </linearGradient>
+        <linearGradient id="steam-plume" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="#56d8f5" stop-opacity="0.45" />
+          <stop offset="100%" stop-color="#56d8f5" stop-opacity="0.0" />
+        </linearGradient>
+      </defs>
+      <!-- Base Machine Rail with Dovetail Runners -->
+      <rect x="20" y="225" width="500" height="16" rx="4" fill="#161e2a" stroke="#2e3c50" stroke-width="1.5" />
+      <line x1="25" y1="231" x2="515" y2="231" stroke="#485870" stroke-width="2" />
+      <!-- Leveling Feet -->
+      <rect x="45" y="241" width="26" height="8" rx="2" fill="#d4af37" />
+      <rect x="470" y="241" width="26" height="8" rx="2" fill="#d4af37" />
+      <!-- Fixed Clamp Assembly (Left) -->
+      <rect x="40" y="135" width="44" height="90" rx="4" fill="#222c3e" stroke="#425268" stroke-width="1.5" />
+      <circle cx="62" cy="122" r="10" fill="#d4af37" />
+      <text x="62" y="104" fill="#a8bcd4" font-size="11" text-anchor="middle" font-family="sans-serif">گیره ثابت</text>
+      <!-- Heated Copper Specimen Rod -->
+      <rect x="84" y="164" width="312" height="14" rx="3" fill="url(#copper-specimen)" />
+      <!-- Steam Sleeve / Jacket with Cutaway Viewing Window -->
+      <rect x="115" y="148" width="250" height="46" rx="6" fill="#121924" fill-opacity="0.82" stroke="#384860" stroke-width="1.5" />
+      <rect x="130" y="156" width="220" height="30" rx="3" fill="none" stroke="#56d8f5" stroke-width="1" stroke-opacity="0.4" stroke-dasharray="4 2" />
+      <text x="240" y="175" fill="#e0ecf8" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">میله مسی و غلاف بخار</text>
+      <!-- Immersion Thermometer with Red Mercury Column -->
+      <rect x="237" y="92" width="6" height="56" rx="3" fill="#ffffff" fill-opacity="0.25" stroke="#a0b8d0" stroke-width="1" />
+      <rect x="238" y="108" width="4" height="40" rx="2" fill="#ef2c42" />
+      <circle cx="240" cy="150" r="5" fill="#ef2c42" />
+      <text x="240" y="82" fill="#ef6a78" font-size="10" text-anchor="middle" font-family="sans-serif">95 °C</text>
+      <!-- Steam Circuit and Rising Vapor -->
+      <path d="M 145 148 L 145 120 C 145 105 130 95 110 95" fill="none" stroke="#2e3c50" stroke-width="4" />
+      <circle cx="145" cy="144" r="5" fill="#d4af37" />
+      <path d="M 320 148 Q 325 125 315 105 Q 330 85 320 65" fill="none" stroke="url(#steam-plume)" stroke-width="14" stroke-linecap="round" />
+      <text x="145" y="110" fill="#56d8f5" font-size="10" text-anchor="middle" font-family="sans-serif">ورودی بخار</text>
+      <!-- Dial Indicator Mount and Gauge (Right) -->
+      <rect x="425" y="128" width="38" height="97" rx="4" fill="#222c3e" stroke="#425268" stroke-width="1.5" />
+      <line x1="396" y1="171" x2="435" y2="171" stroke="#cedee8" stroke-width="5" stroke-linecap="round" />
+      <!-- Dial Gauge Circle -->
+      <circle cx="444" cy="92" r="50" fill="#101622" stroke="#cedee8" stroke-width="3" />
+      <circle cx="444" cy="92" r="46" fill="none" stroke="#56d8f5" stroke-width="1.5" />
+      <circle cx="444" cy="92" r="42" fill="none" stroke="#253448" stroke-width="1" stroke-dasharray="2 3" />
+      <!-- Sub-dial -->
+      <circle cx="444" cy="74" r="12" fill="#151e2c" stroke="#b3a9ff" stroke-width="1" />
+      <line x1="444" y1="74" x2="451" y2="69" stroke="#b3a9ff" stroke-width="1.5" />
+      <!-- Pointer Needle Rotated to ~252.5 degrees -->
+      <line x1="444" y1="92" x2="418" y2="119" stroke="#56d8f5" stroke-width="3" stroke-linecap="round" />
+      <circle cx="444" cy="92" r="5" fill="#d4af37" />
+      <text x="444" y="32" fill="#a8bcd4" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">ریزسنج ساعتی</text>
+      <text x="444" y="112" fill="#56d8f5" font-size="9" font-weight="bold" text-anchor="middle" font-family="sans-serif">0.01 mm</text>
+    </svg>
+  </div>
+`;
+
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
     slug: "lab-optics",
@@ -80,7 +139,9 @@ export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-physics-3": {
     slug: "lab-physics-3",
     lead: "دستورکارهای بخش حرارت و بخش صوت آزمایشگاه فیزیک پایه ۳، در دو فایل جداگانه.",
-    visualKind: "text-only",
+    visualKind: "3d-scene",
+    visualLoader: () => import("./courseVisuals/physics3Expansion.js"),
+    fallbackSvg: EXPANSION_FALLBACK_SVG,
   },
   "lab-advanced-physics": {
     slug: "lab-advanced-physics",
