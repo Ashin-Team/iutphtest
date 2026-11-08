@@ -223,6 +223,59 @@ test("projectile physical apparatus invariants: muzzle alignment, launch angle 3
   // Target position in scene coordinates matches range R * 2.0
   expect(invariants.targetPos.x).toBeCloseTo(invariants.expectedRangeScene, 3);
   expect(invariants.targetPos.y).toBe(0.0);
+
+  // Undercarriage support clearance invariants
+  expect(invariants.data.supportClearance.hasUndercarriageProtrusion).toBe(false);
+  expect(invariants.data.supportClearance.footPadsCoplanar).toBe(true);
+  expect(invariants.data.supportClearance.clearanceAboveSupportPlane).toBeGreaterThanOrEqual(0.10);
+});
+
+test("undercarriage clamp clearance: launcher clamp assembly is strictly above foot support plane and coplanar leveling pads", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-1");
+
+  const stage = page.locator(".course-hero-stage");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
+
+  const clearanceResults = await page.evaluate(async () => {
+    const stageEl = document.querySelector(".course-hero-stage");
+    const sim = stageEl?.__projectileSim;
+    if (!sim) return { error: "No simulation" };
+
+    const clearance = sim.getSupportClearanceInvariants();
+
+    // Verify detection of old defect recurrence (old screw bottom was -0.49 - 0.12 = -0.61)
+    const oldScrewBottomY = -0.61;
+    const oldDefectDetected = oldScrewBottomY < clearance.footSupportPlaneY;
+
+    return {
+      clearance,
+      oldDefectDetected,
+      oldScrewBottomY,
+    };
+  });
+
+  const { clearance, oldDefectDetected, oldScrewBottomY } = clearanceResults;
+
+  // 1. All four rubber leveling foot pads are coplanar at Y = -0.47
+  expect(clearance.footPadsCoplanar).toBe(true);
+  expect(clearance.footSupportPlaneY).toBeCloseTo(-0.47, 2);
+
+  // 2. Clamp assembly has zero protrusion below support plane
+  expect(clearance.hasUndercarriageProtrusion).toBe(false);
+  expect(clearance.clampAssemblyMinWorldY).toBeGreaterThanOrEqual(
+    clearance.footSupportPlaneY + 0.10,
+  );
+  expect(clearance.clearanceAboveSupportPlane).toBeGreaterThanOrEqual(0.10);
+
+  // 3. Mechanical continuity: shaft connects to base block and handle connects to shaft
+  expect(clearance.shaftIsConnectedToBlock).toBe(true);
+  expect(clearance.handleIsConnectedToShaft).toBe(true);
+
+  // 4. Old bug recurrence guard: proves the prior -0.61 dangling rod would fail this invariant
+  expect(oldDefectDetected).toBe(true);
+  expect(oldScrewBottomY).toBeLessThan(clearance.footSupportPlaneY);
 });
 
 test("seekDeterministicPose halts RAF and snaps apparatus to exact analytical positions (apex and impact)", async ({

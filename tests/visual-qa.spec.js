@@ -295,3 +295,11 @@ test("QA 21: capture Lab 1 high angle (52°) desktop pose (1440x900)", async ({ 
   await page.waitForTimeout(400);
   await captureLab1(page, "physics1-projectile-desktop-high-52.png");
 });
+
+test("QA 22: capture Lab 1 mobile 320x700 narrow-screen check", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/library.html?course=lab-physics-1");
+  await expect(page.locator(".projectile-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(800);
+  await captureLab1(page, "physics1-projectile-mobile-320.png");
+});

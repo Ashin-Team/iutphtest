@@ -661,6 +661,14 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
   private impactLight: THREE.PointLight | null = null;
   private muzzleSensorLight: THREE.PointLight | null = null;
 
+  // Clamp & foot support clearance elements
+  private clampAssemblyGroup!: THREE.Group;
+  private clampBaseMesh!: THREE.Mesh;
+  private clampLockBossMesh!: THREE.Mesh;
+  private clampLockShaftMesh!: THREE.Mesh;
+  private clampLockHandleMesh!: THREE.Mesh;
+  private levelingPads: THREE.Mesh[] = [];
+
   // Observers and event bindings (DOM side)
   private resizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
@@ -952,30 +960,72 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     );
 
     // ------------------------------------------------------------------------
-    // 1. Table-Mount C-Clamp & Fasteners (Stationary Base)
+    // 1. Stationary Launcher Support Carriage & Front-Facing Locking Adjuster
+    // Positioned strictly ABOVE the foot support plane (Y >= -0.35, floor at -0.47).
+    // The locking shaft and knurled brass handle face forward (+Z) at Y = -0.26,
+    // harmonizing with the ballistic receiver carriage clamp on the right.
     // ------------------------------------------------------------------------
+    this.clampAssemblyGroup = new THREE.Group();
+    this.baseGroup.add(this.clampAssemblyGroup);
+
     const clampBaseGeom = this.trackDisposable(
       new THREE.BoxGeometry(0.36, 0.18, 0.30),
     );
-    const clampBase = new THREE.Mesh(clampBaseGeom, darkClampMat);
-    clampBase.position.set(-0.45, -0.26, 0);
-    this.baseGroup.add(clampBase);
+    this.clampBaseMesh = new THREE.Mesh(clampBaseGeom, darkClampMat);
+    this.clampBaseMesh.name = "launcherClampBase";
+    this.clampBaseMesh.position.set(-0.45, -0.26, 0);
+    this.clampAssemblyGroup.add(this.clampBaseMesh);
 
-    // Heavy clamp screw and brass tommy-bar handle underneath
-    const screwRodGeom = this.trackDisposable(
-      new THREE.CylinderGeometry(0.028, 0.028, 0.24, 16),
+    // Machined mounting collar / boss on the front face (+Z = +0.15)
+    const bossGeom = this.trackDisposable(
+      new THREE.CylinderGeometry(0.040, 0.040, 0.035, 20),
     );
-    const screwRod = new THREE.Mesh(screwRodGeom, stainlessMat);
-    screwRod.position.set(-0.45, -0.49, 0);
-    this.baseGroup.add(screwRod);
+    bossGeom.rotateX(Math.PI / 2);
+    this.clampLockBossMesh = new THREE.Mesh(bossGeom, darkClampMat);
+    this.clampLockBossMesh.name = "launcherClampLockBoss";
+    this.clampLockBossMesh.position.set(-0.45, -0.26, 0.165);
+    this.clampAssemblyGroup.add(this.clampLockBossMesh);
 
-    const screwHandleGeom = this.trackDisposable(
-      new THREE.CylinderGeometry(0.016, 0.016, 0.22, 12),
+    // Threaded stainless steel locking shaft extending along +Z from inside the boss
+    const lockShaftGeom = this.trackDisposable(
+      new THREE.CylinderGeometry(0.024, 0.024, 0.08, 16),
     );
-    screwHandleGeom.rotateZ(Math.PI / 2);
-    const screwHandle = new THREE.Mesh(screwHandleGeom, brassMat);
-    screwHandle.position.set(-0.45, -0.59, 0);
-    this.baseGroup.add(screwHandle);
+    lockShaftGeom.rotateX(Math.PI / 2);
+    this.clampLockShaftMesh = new THREE.Mesh(lockShaftGeom, stainlessMat);
+    this.clampLockShaftMesh.name = "launcherClampLockShaft";
+    this.clampLockShaftMesh.position.set(-0.45, -0.26, 0.205);
+    this.clampAssemblyGroup.add(this.clampLockShaftMesh);
+
+    // Knurled turned brass clamp handle hub
+    const handleHubGeom = this.trackDisposable(
+      new THREE.CylinderGeometry(0.036, 0.036, 0.035, 20),
+    );
+    handleHubGeom.rotateX(Math.PI / 2);
+    const handleHub = new THREE.Mesh(handleHubGeom, brassMat);
+    handleHub.position.set(-0.45, -0.26, 0.245);
+    this.clampAssemblyGroup.add(handleHub);
+
+    // Turned brass tommy bar handle passing horizontally (along X) through the hub
+    const handleBarGeom = this.trackDisposable(
+      new THREE.CylinderGeometry(0.014, 0.014, 0.16, 16),
+    );
+    handleBarGeom.rotateZ(Math.PI / 2);
+    this.clampLockHandleMesh = new THREE.Mesh(handleBarGeom, brassMat);
+    this.clampLockHandleMesh.name = "launcherClampLockHandle";
+    this.clampLockHandleMesh.position.set(-0.45, -0.26, 0.245);
+    this.clampAssemblyGroup.add(this.clampLockHandleMesh);
+
+    // Turned brass spherical end-caps on tommy bar
+    const capBallGeom = this.trackDisposable(
+      new THREE.SphereGeometry(0.018, 16, 12),
+    );
+    const capLeft = new THREE.Mesh(capBallGeom, brassMat);
+    capLeft.position.set(-0.45 - 0.08, -0.26, 0.245);
+    this.clampAssemblyGroup.add(capLeft);
+
+    const capRight = new THREE.Mesh(capBallGeom, brassMat);
+    capRight.position.set(-0.45 + 0.08, -0.26, 0.245);
+    this.clampAssemblyGroup.add(capRight);
 
     // ------------------------------------------------------------------------
     // 2. Vertical Turned Stainless Steel Mounting Rod & Trunnion Collar
@@ -1609,6 +1659,7 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
       new THREE.CylinderGeometry(0.068, 0.068, 0.02, 20),
     );
 
+    this.levelingPads = [];
     for (const fx of footXCoords) {
       for (const fz of footZCoords) {
         const stud = new THREE.Mesh(studGeom, stainlessMat);
@@ -1620,8 +1671,10 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
         this.measurementGroup.add(foot);
 
         const pad = new THREE.Mesh(padGeom, rubberMat);
+        pad.name = `levelingFootPad_${fx < 0 ? "left" : "right"}_${fz < 0 ? "rear" : "front"}`;
         pad.position.set(fx, -0.46, fz);
         this.measurementGroup.add(pad);
+        this.levelingPads.push(pad);
       }
     }
 
@@ -2336,6 +2389,13 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     referenceArchetype: string;
     hasPlumbBob: boolean;
     configurations: ProjectileConfiguration[];
+    supportClearance: {
+      footSupportPlaneY: number;
+      footPadsCoplanar: boolean;
+      clampAssemblyMinWorldY: number;
+      clearanceAboveSupportPlane: number;
+      hasUndercarriageProtrusion: boolean;
+    };
   } {
     const ballRadius = PROJECTILE_CONSTANTS.ballRadiusScene;
     const targetPadSurfaceY =
@@ -2363,6 +2423,63 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
       referenceArchetype: PROJECTILE_CONSTANTS.referenceArchetype,
       hasPlumbBob: true,
       configurations: PROJECTILE_CONFIGURATIONS,
+      supportClearance: this.getSupportClearanceInvariants(),
+    };
+  }
+
+  public getSupportClearanceInvariants(): {
+    footSupportPlaneY: number;
+    footPadsCoplanar: boolean;
+    clampAssemblyMinWorldY: number;
+    clampAssemblyMaxWorldY: number;
+    clearanceAboveSupportPlane: number;
+    shaftIsConnectedToBlock: boolean;
+    handleIsConnectedToShaft: boolean;
+    hasUndercarriageProtrusion: boolean;
+  } {
+    // 1. Calculate actual foot support plane from rubber pads
+    const padBottoms: number[] = [];
+    for (const pad of this.levelingPads) {
+      pad.updateWorldMatrix(true, true);
+      const box = new THREE.Box3().setFromObject(pad);
+      padBottoms.push(box.min.y);
+    }
+    const footSupportPlaneY = padBottoms.length > 0 ? Math.min(...padBottoms) : -0.47;
+    const footPadsCoplanar =
+      padBottoms.length === 4 &&
+      padBottoms.every((b) => Math.abs(b - footSupportPlaneY) < 0.002);
+
+    // 2. Calculate world bounds of the clamp assembly
+    this.clampAssemblyGroup.updateWorldMatrix(true, true);
+    const clampBox = new THREE.Box3().setFromObject(this.clampAssemblyGroup);
+    const clampAssemblyMinWorldY = clampBox.min.y;
+    const clampAssemblyMaxWorldY = clampBox.max.y;
+    const clearanceAboveSupportPlane = clampAssemblyMinWorldY - footSupportPlaneY;
+    const hasUndercarriageProtrusion = clampAssemblyMinWorldY < footSupportPlaneY - 0.001;
+
+    // 3. Mechanical continuity
+    this.clampBaseMesh.updateWorldMatrix(true, true);
+    this.clampLockShaftMesh.updateWorldMatrix(true, true);
+    this.clampLockHandleMesh.updateWorldMatrix(true, true);
+    const baseBox = new THREE.Box3().setFromObject(this.clampBaseMesh);
+    const shaftBox = new THREE.Box3().setFromObject(this.clampLockShaftMesh);
+    const handleBox = new THREE.Box3().setFromObject(this.clampLockHandleMesh);
+
+    // Shaft penetrates into base block along Z: shaft min Z <= base max Z + 0.02
+    const shaftIsConnectedToBlock = shaftBox.min.z <= baseBox.max.z + 0.02;
+    // Handle is seated at the outer end of the shaft: handle center within shaft Z extent
+    const handleIsConnectedToShaft =
+      handleBox.min.z <= shaftBox.max.z && handleBox.max.z >= shaftBox.max.z - 0.05;
+
+    return {
+      footSupportPlaneY,
+      footPadsCoplanar,
+      clampAssemblyMinWorldY,
+      clampAssemblyMaxWorldY,
+      clearanceAboveSupportPlane,
+      shaftIsConnectedToBlock,
+      handleIsConnectedToShaft,
+      hasUndercarriageProtrusion,
     };
   }
 
@@ -2386,6 +2503,7 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     this.ghostMeshes = [];
     this.photogateSensors = [];
     this.trajectoryLines = [];
+    this.levelingPads = [];
 
     while (this.lightsGroup.children.length > 0) {
       const child = this.lightsGroup.children[0];
