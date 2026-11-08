@@ -139,3 +139,121 @@ test("QA 10: capture Lab 3 desktop 1920x1080", async ({ page }) => {
   await page.waitForTimeout(1000);
   await page.screenshot({ path: path.join(outDir, "lab3-desktop-1920.png") });
 });
+
+// ============================================================================
+// Physics Laboratory 1 (lab-physics-1) Projectile Visual QA Suite
+// ============================================================================
+
+const docsDir = "./docs/screenshots";
+if (!fs.existsSync(docsDir)) {
+  fs.mkdirSync(docsDir, { recursive: true });
+}
+
+async function captureLab1(page, filename) {
+  const p1 = path.join(outDir, filename);
+  const p2 = path.join(docsDir, filename);
+  await page.screenshot({ path: p1 });
+  try {
+    fs.copyFileSync(p1, p2);
+  } catch {
+    // fallback if copy fails
+  }
+}
+
+test("QA 11: capture Lab 1 desktop initial frame (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-physics-1");
+  await expect(page.locator(".projectile-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(600);
+  await captureLab1(page, "physics1-projectile-desktop-1440.png");
+});
+
+test("QA 12: capture Lab 1 desktop 1366x768", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/library.html?course=lab-physics-1");
+  await expect(page.locator(".projectile-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(600);
+  await captureLab1(page, "physics1-projectile-desktop-1366.png");
+});
+
+test("QA 13: capture Lab 1 tablet framing (768x1024)", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/library.html?course=lab-physics-1");
+  await expect(page.locator(".projectile-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(800);
+  await captureLab1(page, "physics1-projectile-tablet-768.png");
+});
+
+test("QA 14: capture Lab 1 mobile 360x800 (Samsung Galaxy A54 viewport)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-physics-1");
+  await expect(page.locator(".projectile-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(800);
+  await captureLab1(page, "physics1-projectile-mobile-360.png");
+});
+
+test("QA 15: capture Lab 1 mobile 390x844", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/library.html?course=lab-physics-1");
+  await expect(page.locator(".projectile-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(800);
+  await captureLab1(page, "physics1-projectile-mobile-390.png");
+});
+
+test("QA 16: capture Lab 1 mobile apex state (360x800)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-physics-1");
+  await expect(page.locator(".projectile-hero-canvas")).toBeVisible();
+
+  await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__projectileSim;
+    if (sim) {
+      const { PROJECTILE_CONSTANTS } = await import("/src/courseVisuals/physics1Projectile.ts");
+      sim.applyPhysicalTime(PROJECTILE_CONSTANTS.tApexSeconds);
+    }
+  });
+
+  await page.waitForTimeout(400);
+  await captureLab1(page, "physics1-projectile-mobile-apex.png");
+});
+
+test("QA 17: capture Lab 1 mobile impact state (360x800)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-physics-1");
+  await expect(page.locator(".projectile-hero-canvas")).toBeVisible();
+
+  await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__projectileSim;
+    if (sim) {
+      const { PROJECTILE_CONSTANTS } = await import("/src/courseVisuals/physics1Projectile.ts");
+      sim.applyPhysicalTime(PROJECTILE_CONSTANTS.tImpactSeconds);
+    }
+  });
+
+  await page.waitForTimeout(400);
+  await captureLab1(page, "physics1-projectile-mobile-impact.png");
+});
+
+test("QA 18: capture Lab 1 reduced-motion static frame (360x800)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-physics-1");
+  await expect(page.locator(".projectile-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(600);
+  await captureLab1(page, "physics1-projectile-reduced-motion.png");
+});
+
+test("QA 19: capture Lab 1 forced WebGL-failure SVG fallback (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = function (type) {
+      if (type.includes("webgl")) return null;
+      return null;
+    };
+  });
+  await page.goto("/library.html?course=lab-physics-1");
+  await expect(page.locator(".course-static-fallback")).toBeVisible();
+  await captureLab1(page, "physics1-projectile-webgl-fallback.png");
+});

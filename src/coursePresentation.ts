@@ -4,8 +4,8 @@
  * Defines course-specific editorial copy and lazy-loaded visual configuration
  * without duplicating canonical course identity or resource catalogs.
  *
- * Optics Laboratory (lab-optics) and Physics Laboratory 3 (lab-physics-3) feature dedicated 3D visualizations.
- * The other 9 courses use a restrained, accessible text-first header presentation.
+ * Optics Laboratory (lab-optics), Physics Laboratory 1 (lab-physics-1), and Physics Laboratory 3 (lab-physics-3) feature dedicated 3D visualizations.
+ * The other 8 courses use a restrained, accessible text-first header presentation.
  */
 
 export interface CoursePresentation {
@@ -115,6 +115,53 @@ const EXPANSION_FALLBACK_SVG = `
   </div>
 `;
 
+const PROJECTILE_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 540 280" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+      <!-- Base Machine Rail with Dovetail Runners -->
+      <rect x="20" y="235" width="500" height="14" rx="4" fill="#161f2e" stroke="#2e3d52" stroke-width="1.5" />
+      <line x1="25" y1="240" x2="515" y2="240" stroke="#485870" stroke-width="2" />
+      <!-- Leveling Feet -->
+      <rect x="45" y="249" width="24" height="8" rx="2" fill="#c8bea8" />
+      <rect x="470" y="249" width="24" height="8" rx="2" fill="#c8bea8" />
+      <!-- Vertical Support Column & Launcher Mount (Left) -->
+      <rect x="65" y="130" width="16" height="105" rx="3" fill="#222c3e" stroke="#425268" stroke-width="1.5" />
+      <!-- Protractor Arc for 38 Degree Elevation -->
+      <path d="M 73 135 A 40 40 0 0 1 113 135" fill="none" stroke="#56d8f5" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.6" />
+      <circle cx="73" cy="135" r="9" fill="#c8bea8" />
+      <!-- Launcher Barrel at 38 Degrees -->
+      <line x1="55" y1="149" x2="125" y2="95" stroke="#334358" stroke-width="14" stroke-linecap="round" />
+      <line x1="55" y1="149" x2="125" y2="95" stroke="#56d8f5" stroke-width="2" opacity="0.4" />
+      <circle cx="125" cy="95" r="8" fill="#c8bea8" />
+      <!-- Photogate Timing Gate -->
+      <rect x="130" y="80" width="6" height="30" rx="2" fill="#2e3d52" />
+      <line x1="120" y1="95" x2="140" y2="95" stroke="#56d8f5" stroke-width="1.5" stroke-dasharray="2 2" />
+      <text x="80" y="70" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">پرتابگر زاویه‌دار (۳۸°)</text>
+      <!-- Parabolic Ballistic Trajectory Curve -->
+      <path d="M 125 95 Q 235 5 450 220" fill="none" stroke="#56d8f5" stroke-width="2" stroke-dasharray="6 4" opacity="0.75" />
+      <text x="235" y="32" fill="#56d8f5" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">مسیر حرکت پرتابی</text>
+      <!-- Equal-Time Stroboscopic Ghost Positions -->
+      <circle cx="175" cy="62" r="5" fill="#56d8f5" opacity="0.35" />
+      <circle cx="235" cy="52" r="7" fill="#f0f6fc" stroke="#56d8f5" stroke-width="1.5" />
+      <circle cx="300" cy="72" r="5" fill="#56d8f5" opacity="0.35" />
+      <circle cx="370" cy="128" r="5" fill="#56d8f5" opacity="0.35" />
+      <circle cx="430" cy="195" r="5" fill="#56d8f5" opacity="0.35" />
+      <!-- Target & Impact Registering Pad (Right) -->
+      <rect x="420" y="215" width="60" height="20" rx="3" fill="#222c3e" stroke="#425268" stroke-width="1.5" />
+      <ellipse cx="450" cy="216" rx="28" ry="7" fill="#171e2c" stroke="#56d8f5" stroke-width="1.5" />
+      <ellipse cx="450" cy="216" rx="18" ry="4.5" fill="none" stroke="#56d8f5" stroke-width="1" opacity="0.6" />
+      <ellipse cx="450" cy="216" rx="8" ry="2" fill="none" stroke="#56d8f5" stroke-width="1" opacity="0.8" />
+      <circle cx="450" cy="216" r="3" fill="#c8bea8" />
+      <text x="450" y="188" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">صفحه فرود و ثبت برد</text>
+      <text x="450" y="202" fill="#56d8f5" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif">R = ۱٫۵۶ m</text>
+      <!-- Range Scale Dimension Line -->
+      <line x1="125" y1="240" x2="450" y2="240" stroke="#56d8f5" stroke-width="1" opacity="0.4" />
+      <line x1="125" y1="236" x2="125" y2="244" stroke="#56d8f5" stroke-width="1.5" />
+      <line x1="450" y1="236" x2="450" y2="244" stroke="#56d8f5" stroke-width="1.5" />
+    </svg>
+  </div>
+`;
+
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
     slug: "lab-optics",
@@ -128,7 +175,9 @@ export const coursePresentations: Record<string, CoursePresentation> = {
     slug: "lab-physics-1",
     lead: "گزارشکارهای فیزیک پایه ۱ درباره سقوط آزاد، اصطکاک، آونگ‌های ساده و مرکب، حرکت پرتابی و حرکت دورانی.",
     secondary: "همراه با گزارش‌های مربوط به برآیند نیروها، فنر، گشتاور ماند و اندازه‌گیری و خطا.",
-    visualKind: "text-only",
+    visualKind: "3d-scene",
+    visualLoader: () => import("./courseVisuals/physics1Projectile.js"),
+    fallbackSvg: PROJECTILE_FALLBACK_SVG,
   },
   "lab-physics-2": {
     slug: "lab-physics-2",
