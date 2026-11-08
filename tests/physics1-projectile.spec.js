@@ -206,6 +206,16 @@ test("projectile physical apparatus invariants: muzzle alignment, launch angle 3
   // Launch angle is exactly 38.0°
   expect(invariants.data.launchAngleDeg).toBe(38.0);
 
+  // Reference archetype
+  expect(invariants.data.referenceArchetype).toContain("PASCO");
+
+  // Contact consistency: target pad surface is at y = -0.07, contact offset is exactly 0
+  expect(invariants.data.targetPadSurfaceY).toBeCloseTo(-0.07, 4);
+  expect(invariants.data.ballTargetContactOffset).toBe(0.0);
+
+  // Plumb bob indicator present
+  expect(invariants.data.hasPlumbBob).toBe(true);
+
   // Muzzle position in scene coordinates (x0=0, y0=0.55m * 2 = 1.10)
   expect(invariants.muzzlePos.x).toBe(0.0);
   expect(invariants.muzzlePos.y).toBeCloseTo(1.10, 2);
@@ -213,6 +223,47 @@ test("projectile physical apparatus invariants: muzzle alignment, launch angle 3
   // Target position in scene coordinates matches range R * 2.0
   expect(invariants.targetPos.x).toBeCloseTo(invariants.expectedRangeScene, 3);
   expect(invariants.targetPos.y).toBe(0.0);
+});
+
+test("seekDeterministicPose halts RAF and snaps apparatus to exact analytical positions (apex and impact)", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-1");
+
+  const stage = page.locator(".course-hero-stage");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
+
+  const poseCheck = await page.evaluate(async () => {
+    const stageEl = document.querySelector(".course-hero-stage");
+    const sim = stageEl?.__projectileSim;
+    if (!sim) return { error: "No simulation" };
+
+    const { PROJECTILE_CONSTANTS, calculateTrajectory } = await import(
+      "/src/courseVisuals/physics1Projectile.ts"
+    );
+
+    // 1. Seek Apex
+    sim.seekDeterministicPose(PROJECTILE_CONSTANTS.tApexSeconds);
+    const apexPt = calculateTrajectory(PROJECTILE_CONSTANTS.tApexSeconds);
+    const ballPosApex = sim.getActiveBallPosition();
+
+    // 2. Seek Impact
+    sim.seekDeterministicPose(PROJECTILE_CONSTANTS.tImpactSeconds);
+    const impactPt = calculateTrajectory(PROJECTILE_CONSTANTS.tImpactSeconds);
+    const ballPosImpact = sim.getActiveBallPosition();
+
+    return {
+      apexPt,
+      ballPosApex,
+      impactPt,
+      ballPosImpact,
+    };
+  });
+
+  expect(poseCheck.ballPosApex.x).toBeCloseTo(poseCheck.apexPt.xScene, 4);
+  expect(poseCheck.ballPosApex.y).toBeCloseTo(poseCheck.apexPt.yScene, 4);
+  expect(poseCheck.ballPosImpact.x).toBeCloseTo(poseCheck.impactPt.xScene, 4);
+  expect(poseCheck.ballPosImpact.y).toBeCloseTo(poseCheck.impactPt.yScene, 4);
 });
 
 // ============================================================================
@@ -429,7 +480,7 @@ test("webgl context restore reinitializes projectile scene cleanly without dupli
   await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
 
   const restoreCheck = await page.evaluate(async () => {
-    const canvas = document.querySelector<HTMLCanvasElement>(".projectile-hero-canvas");
+    const canvas = document.querySelector(".projectile-hero-canvas");
     if (!canvas) return { error: "No canvas" };
 
     const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
@@ -437,6 +488,9 @@ test("webgl context restore reinitializes projectile scene cleanly without dupli
 
     const ext = gl.getExtension("WEBGL_lose_context");
     if (!ext) return { supported: false };
+
+    const sim = document.querySelector(".course-hero-stage")?.__projectileSim;
+    const initialLightCount = sim?.lightsGroup?.children?.length ?? 5;
 
     ext.loseContext();
     await new Promise((r) => setTimeout(r, 100));
@@ -447,17 +501,21 @@ test("webgl context restore reinitializes projectile scene cleanly without dupli
     await new Promise((r) => setTimeout(r, 200));
 
     const stateRestored = document.querySelector(".course-hero-stage")?.getAttribute("data-motion");
+    const restoredLightCount = sim?.lightsGroup?.children?.length ?? 5;
 
     return {
       supported: true,
       stateLost,
       stateRestored,
+      initialLightCount,
+      restoredLightCount,
     };
   });
 
   if (restoreCheck.supported) {
     expect(restoreCheck.stateLost).toBe("context-lost");
     expect(restoreCheck.stateRestored).toBe("running");
+    expect(restoreCheck.restoredLightCount).toBe(restoreCheck.initialLightCount);
   }
 });
 

@@ -210,7 +210,7 @@ test("QA 16: capture Lab 1 mobile apex state (360x800)", async ({ page }) => {
     const sim = stage?.__projectileSim;
     if (sim) {
       const { PROJECTILE_CONSTANTS } = await import("/src/courseVisuals/physics1Projectile.ts");
-      sim.applyPhysicalTime(PROJECTILE_CONSTANTS.tApexSeconds);
+      sim.seekDeterministicPose(PROJECTILE_CONSTANTS.tApexSeconds);
     }
   });
 
@@ -228,7 +228,7 @@ test("QA 17: capture Lab 1 mobile impact state (360x800)", async ({ page }) => {
     const sim = stage?.__projectileSim;
     if (sim) {
       const { PROJECTILE_CONSTANTS } = await import("/src/courseVisuals/physics1Projectile.ts");
-      sim.applyPhysicalTime(PROJECTILE_CONSTANTS.tImpactSeconds);
+      sim.seekDeterministicPose(PROJECTILE_CONSTANTS.tImpactSeconds);
     }
   });
 

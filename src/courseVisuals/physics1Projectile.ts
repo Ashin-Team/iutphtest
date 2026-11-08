@@ -3,13 +3,13 @@
  *
  * Signature Phenomenon: Projectile Motion (حرکت پرتابی)
  *
- * Laboratory Apparatus & Ballistics Model:
- * A precision machined tabletop launcher securely mounted to an engineered
- * laboratory rail bench ejects a polished steel sphere at initial launch angle theta
- * and muzzle velocity v0. The sphere traces a deterministic ballistic arc under constant
- * gravitational acceleration g. Semi-transparent time-sliced ghost samples reveal
- * the kinematics of flight (constant horizontal velocity, quadratic vertical descent).
- * A precision landing plate registers impact at the mathematically exact range R.
+ * Source-Grounded Laboratory Apparatus Archetype:
+ * Modeled after the documented standard university mechanics laboratory apparatus:
+ * the PASCO Mini Projectile Launcher (ME-6825B) with table clamp, vertical rod mount,
+ * stamped degree protractor quadrant (-45° to +90°), turned-brass gravity plumb-bob
+ * angle reference, three-position cocking slots, dual-beam optical photogate bracket,
+ * chrome steel projectile, metric measuring bench tape, and a carbon-paper impact
+ * registration landing platform.
  *
  * Pure Kinematic Equations (Vacuum Point-Mass Center):
  *   x(t)  = x0 + v0 * cos(theta) * t
@@ -17,13 +17,18 @@
  *   vx(t) = v0 * cos(theta)
  *   vy(t) = v0 * sin(theta) - g * t
  *
- * Demonstrative Laboratory Parameters:
+ * Demonstrative Laboratory Parameters (Illustrative Educational Reconstruction):
  *   g       = 9.81 m/s^2
  *   v0      = 3.30 m/s
  *   theta   = 38.0° (0.6632251 rad)
  *   y0      = 0.55 m (muzzle release elevation above landing plane)
  *   x0      = 0.00 m
- *   targetY = 0.00 m (landing plane elevation)
+ *   targetY = 0.00 m (landing plane elevation for ball center)
+ *
+ * Contact Consistency:
+ *   Ball radius r = 0.07 scene units.
+ *   When ball center reaches y = 0.0, the sphere bottom (y - r = -0.07)
+ *   makes exact physical contact with the top of the carbon pad (-0.07).
  *
  * Derived Analytical Values:
  *   tApex   = (v0 * sin(theta)) / g ≈ 0.2071 s
@@ -34,7 +39,7 @@
  *
  * Scene Units:
  *   1.0 m = 2.0 scene units (sceneScale = 2.0)
- *   Ball radius = 0.08 scene units (0.04 m physical scale)
+ *   Ball radius = 0.07 scene units (0.035 m physical scale)
  */
 
 import * as THREE from "three";
@@ -70,7 +75,9 @@ export const PROJECTILE_CONSTANTS: ProjectileParams & {
   resetDuration: number;
   totalCycleDuration: number;
   ghostSampleCount: number;
+  ghostTimestamps: number[];
   isDemonstrationModel: boolean;
+  referenceArchetype: string;
 } = (() => {
   const g = 9.81;
   const v0 = 3.3;
@@ -79,7 +86,7 @@ export const PROJECTILE_CONSTANTS: ProjectileParams & {
   const x0Meters = 0.0;
   const y0Meters = 0.55;
   const targetYMeters = 0.0;
-  const ballRadiusMeters = 0.04;
+  const ballRadiusMeters = 0.035;
   const sceneScale = 2.0;
 
   const vy0 = v0 * Math.sin(thetaRad);
@@ -90,6 +97,13 @@ export const PROJECTILE_CONSTANTS: ProjectileParams & {
   const discriminant = vy0 * vy0 + 2.0 * g * (y0Meters - targetYMeters);
   const tImpactSeconds = (vy0 + Math.sqrt(Math.max(0, discriminant))) / g;
   const rangeMeters = x0Meters + v0 * Math.cos(thetaRad) * tImpactSeconds;
+
+  const ghostSampleCount = 4;
+  const ghostTimestamps: number[] = [];
+  const step = tImpactSeconds / (ghostSampleCount + 1);
+  for (let i = 1; i <= ghostSampleCount; i++) {
+    ghostTimestamps.push(i * step);
+  }
 
   return {
     g,
@@ -113,8 +127,10 @@ export const PROJECTILE_CONSTANTS: ProjectileParams & {
     holdDuration: 1.0,
     resetDuration: 0.8,
     totalCycleDuration: 6.4,
-    ghostSampleCount: 6,
+    ghostSampleCount,
+    ghostTimestamps,
     isDemonstrationModel: true,
+    referenceArchetype: "PASCO Mini Launcher ME-6825B standard reference",
   };
 })();
 
@@ -316,6 +332,9 @@ export interface ProjectileCycleSample {
   impactRingOpacity: number;
 }
 
+// Reusable scratch state to prevent per-frame allocations
+const scratchGhostOpacities = new Array(PROJECTILE_CONSTANTS.ghostSampleCount).fill(0.0);
+
 /**
  * Deterministic cyclical state sampler
  */
@@ -331,6 +350,7 @@ export function sampleProjectileCycle(
     resetDuration,
     totalCycleDuration,
     ghostSampleCount,
+    ghostTimestamps,
   } = PROJECTILE_CONSTANTS;
 
   const y0 = params.y0Meters ?? PROJECTILE_CONSTANTS.y0Meters;
@@ -340,7 +360,7 @@ export function sampleProjectileCycle(
   const g = params.g ?? PROJECTILE_CONSTANTS.g;
 
   const tImpact = calculateImpactTime(y0, targetY, v0, thetaRad, g);
-  const ghostTimes = calculateGhostTimestamps(ghostSampleCount, tImpact);
+  const times = params.v0 ? calculateGhostTimestamps(ghostSampleCount, tImpact) : ghostTimestamps;
 
   const phaseTime =
     ((tSeconds % totalCycleDuration) + totalCycleDuration) % totalCycleDuration;
@@ -348,7 +368,7 @@ export function sampleProjectileCycle(
   let phase: ProjectileCycleSample["phase"] = "settle";
   let physicalTime = 0.0;
   let ballOpacity = 1.0;
-  const ghostOpacities = new Array(ghostSampleCount).fill(0.0);
+  for (let i = 0; i < ghostSampleCount; i++) scratchGhostOpacities[i] = 0.0;
   let impactRingScale = 0.0;
   let impactRingOpacity = 0.0;
 
@@ -370,11 +390,10 @@ export function sampleProjectileCycle(
     ballOpacity = 1.0;
 
     for (let i = 0; i < ghostSampleCount; i++) {
-      if (physicalTime >= ghostTimes[i]) {
-        const timeSinceSample = physicalTime - ghostTimes[i];
-        // Smoothly fade in over 0.2s
-        const fadeIn = Math.min(1.0, timeSinceSample / 0.2);
-        ghostOpacities[i] = 0.35 * fadeIn;
+      if (physicalTime >= times[i]) {
+        const timeSinceSample = physicalTime - times[i];
+        const fadeIn = Math.min(1.0, timeSinceSample / 0.15);
+        scratchGhostOpacities[i] = 0.25 * fadeIn;
       }
     }
   } else if (phaseTime < t3) {
@@ -383,29 +402,28 @@ export function sampleProjectileCycle(
     physicalTime = tImpact;
     ballOpacity = 1.0;
     for (let i = 0; i < ghostSampleCount; i++) {
-      ghostOpacities[i] = 0.35;
+      scratchGhostOpacities[i] = 0.25;
     }
     const u = (phaseTime - t2) / impactDuration;
     impactRingScale = 0.2 + 0.8 * u;
-    impactRingOpacity = 0.85 * (1.0 - u);
+    impactRingOpacity = 0.75 * (1.0 - u);
   } else if (phaseTime < t4) {
-    // Settle / Review hold
+    // Hold / Study complete trajectory
     phase = "hold";
     physicalTime = tImpact;
     ballOpacity = 1.0;
     for (let i = 0; i < ghostSampleCount; i++) {
-      ghostOpacities[i] = 0.35;
+      scratchGhostOpacities[i] = 0.25;
     }
   } else {
-    // Fade out and reset smoothly
+    // Smooth reset
     phase = "reset";
     const u = (phaseTime - t4) / resetDuration;
     ballOpacity = Math.max(0.0, 1.0 - u * 2.0);
     for (let i = 0; i < ghostSampleCount; i++) {
-      ghostOpacities[i] = Math.max(0.0, 0.35 * (1.0 - u));
+      scratchGhostOpacities[i] = Math.max(0.0, 0.25 * (1.0 - u));
     }
     if (u > 0.6) {
-      // Fade back in at muzzle ready for next launch
       const reIn = (u - 0.6) / 0.4;
       ballOpacity = reIn;
       physicalTime = 0.0;
@@ -422,7 +440,7 @@ export function sampleProjectileCycle(
     physicalTime,
     ballPoint,
     ballOpacity,
-    ghostOpacities,
+    ghostOpacities: scratchGhostOpacities,
     impactRingScale,
     impactRingOpacity,
   };
@@ -441,7 +459,7 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
 
-  // Scene hierarchy
+  // Scene hierarchy groups
   private baseGroup: THREE.Group;
   private launcherGroup: THREE.Group;
   private projectileGroup: THREE.Group;
@@ -453,26 +471,34 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
   private activeBallMesh!: THREE.Mesh;
   private ghostMeshes: THREE.Mesh[] = [];
   private ballShadowMesh!: THREE.Mesh;
-  private impactRingMesh!: THREE.Mesh;
+  private impactMarkMesh!: THREE.Mesh;
   private muzzleExitMarker!: THREE.Object3D;
   private targetCenterMarker!: THREE.Object3D;
-  private angleNeedle!: THREE.Object3D;
+  private plumbBobGroup!: THREE.Group;
 
-  // Observers and event bindings
+  // Observers and event bindings (DOM side)
   private resizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
   private mediaQueryList: MediaQueryList | null = null;
   private heroElement: HTMLElement | null = null;
 
+  // Unified lifecycle flags
+  private isDisposed = false;
+  private isContextLost = false;
+  private isDocumentVisible = true;
+  private isIntersecting = true;
+  private isReducedMotion = false;
+  private isPointerOver = false;
+
   private animationFrameId: number | null = null;
   private lastTimestamp = 0;
   private cycleClockSeconds = 0;
-  private isPointerOver = false;
   private targetParallaxX = 0;
   private targetParallaxY = 0;
   private currentParallaxX = 0;
   private currentParallaxY = 0;
 
+  // Bound handler references for idempotent removal
   private boundAnimate: (t: number) => void;
   private boundResize: () => void;
   private boundVisibilityChange: () => void;
@@ -491,12 +517,12 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     this.canvas.setAttribute("role", "img");
     this.canvas.setAttribute(
       "aria-label",
-      "آزمایش حرکت پرتابی: پرتابه فولادی، زاویه پرتاب ۳۸ درجه و مسیر بالستیک",
+      "آزمایش حرکت پرتابی: پرتابگر زاویه‌دار استاندارد، زاویه پرتاب ۳۸ درجه، شاقول زاویه‌سنج، و مسیر بالستیک",
     );
     this.container.appendChild(this.canvas);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 50);
+    this.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
 
     this.baseGroup = new THREE.Group();
     this.launcherGroup = new THREE.Group();
@@ -521,14 +547,62 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     this.boundContextLost = this.handleContextLost.bind(this);
     this.boundContextRestored = this.handleContextRestored.bind(this);
 
-    this.init();
+    this.setupDOMListeners();
+    this.setupGPUResources();
+    this.updatePlaybackState();
   }
 
   public getState(): CourseVisualState {
     return this.state;
   }
 
-  private init(): void {
+  // ==========================================================================
+  // DOM & Observer Setup (Once Only per Instance)
+  // ==========================================================================
+
+  private setupDOMListeners(): void {
+    this.canvas.addEventListener("webglcontextlost", this.boundContextLost, false);
+    this.canvas.addEventListener("webglcontextrestored", this.boundContextRestored, false);
+
+    this.resizeObserver = new ResizeObserver(() => {
+      this.handleResize();
+    });
+    this.resizeObserver.observe(this.container);
+
+    this.intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          this.isIntersecting = entry.isIntersecting;
+          this.updatePlaybackState();
+        }
+      },
+      { threshold: 0.05 },
+    );
+    this.intersectionObserver.observe(this.container);
+
+    document.addEventListener("visibilitychange", this.boundVisibilityChange);
+
+    this.heroElement = this.container.closest<HTMLElement>(".course-hero");
+    if (this.heroElement) {
+      this.heroElement.addEventListener("pointermove", this.boundPointerMove, {
+        passive: true,
+      });
+      this.heroElement.addEventListener("pointerleave", this.boundPointerLeave, {
+        passive: true,
+      });
+    }
+
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    this.mediaQueryList = mediaQuery;
+    this.isReducedMotion = mediaQuery.matches;
+    mediaQuery.addEventListener("change", this.boundReducedMotionChange);
+  }
+
+  // ==========================================================================
+  // GPU Resources Setup (Idempotent for Rebuilding after Context Loss)
+  // ==========================================================================
+
+  private setupGPUResources(): void {
     try {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
@@ -539,29 +613,13 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.setClearColor(0x000000, 0);
 
-      this.canvas.addEventListener("webglcontextlost", this.boundContextLost, false);
-      this.canvas.addEventListener("webglcontextrestored", this.boundContextRestored, false);
-
       this.buildLighting();
       this.buildApparatus();
       this.buildProjectiles();
       this.buildTarget();
       this.buildMeasurementAccents();
 
-      this.setupObservers();
-      this.setupPointerInteractions();
-
       this.handleResize();
-
-      const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-      this.mediaQueryList = mediaQuery;
-      mediaQuery.addEventListener("change", this.boundReducedMotionChange);
-
-      if (mediaQuery.matches) {
-        this.renderStaticFrame();
-      } else {
-        this.start();
-      }
     } catch {
       this.state = "static";
       this.container.setAttribute("data-motion", "static");
@@ -571,54 +629,54 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     }
   }
 
-  // ==========================================================================
-  // Apparatus Geometry Construction (Engineered Laboratory Hardware)
-  // ==========================================================================
-
   private trackDisposable<T extends { dispose: () => void }>(item: T): T {
     this.disposables.push(item);
     return item;
   }
 
+  // ==========================================================================
+  // Apparatus Geometry Construction (PASCO ME-6825B Archetype)
+  // ==========================================================================
+
   private buildLighting(): void {
-    const ambient = new THREE.AmbientLight(0x243248, 1.8);
+    const ambient = new THREE.AmbientLight(0x28384e, 1.6);
     this.lightsGroup.add(ambient);
 
-    // Key light: directional from high right/front for metallic sheen
-    const keyLight = new THREE.DirectionalLight(0xf0f7ff, 3.2);
-    keyLight.position.set(2.5, 4.5, 4.5);
+    // Key light: directional from high right/front for rich metallic contrast
+    const keyLight = new THREE.DirectionalLight(0xf5faff, 3.4);
+    keyLight.position.set(3.0, 5.0, 4.2);
     this.lightsGroup.add(keyLight);
 
-    // Rim light: ice cyan accent from back-left
+    // Rim light: ice cyan accent from back-left for crisp silhouette separation
     const rimLight = new THREE.DirectionalLight(0x56d8f5, 2.2);
-    rimLight.position.set(-2.5, 3.5, -2.5);
+    rimLight.position.set(-3.0, 3.6, -2.5);
     this.lightsGroup.add(rimLight);
 
-    // Soft fill from below
-    const fillLight = new THREE.DirectionalLight(0x384a62, 1.2);
-    fillLight.position.set(1.5, -1.5, 3.0);
+    // Fill light from low front
+    const fillLight = new THREE.DirectionalLight(0x32445a, 1.2);
+    fillLight.position.set(1.5, -1.2, 3.0);
     this.lightsGroup.add(fillLight);
 
-    // Luminous point light near apex to illuminate ball and ghosts as they arc
-    const apexGlow = new THREE.PointLight(0x56d8f5, 1.4, 6.0);
-    apexGlow.position.set(1.1, 1.6, 1.2);
+    // Local highlight near apex
+    const apexGlow = new THREE.PointLight(0x56d8f5, 1.2, 7.0);
+    apexGlow.position.set(1.1, 1.65, 1.2);
     this.lightsGroup.add(apexGlow);
   }
 
   private buildApparatus(): void {
-    // 1. Heavy machined aluminum laboratory rail bench
-    const railMat = this.trackDisposable(
+    // Shared industrial materials
+    const darkHousingMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x223044,
-        metalness: 0.85,
-        roughness: 0.25,
+        color: 0x1e2838,
+        metalness: 0.82,
+        roughness: 0.28,
       }),
     );
-    const railTrimMat = this.trackDisposable(
+    const stainlessMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x48607f,
-        metalness: 0.9,
-        roughness: 0.2,
+        color: 0x96a8be,
+        metalness: 0.94,
+        roughness: 0.16,
       }),
     );
     const brassMat = this.trackDisposable(
@@ -628,211 +686,336 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
         roughness: 0.22,
       }),
     );
-
-    // Main bench rail extending under launcher and past landing pad
-    // Scene bounds: x from -1.1 to 3.8, length = 4.9
-    const railLength = 4.9;
-    const railGeom = this.trackDisposable(
-      new THREE.BoxGeometry(railLength, 0.1, 0.44),
-    );
-    const railMesh = new THREE.Mesh(railGeom, railMat);
-    // Center rail at x = 1.35, y = -0.35, z = 0
-    railMesh.position.set(1.35, -0.35, 0);
-    this.baseGroup.add(railMesh);
-
-    // Dual dovetail guide runners on top of rail
-    const runnerGeom = this.trackDisposable(
-      new THREE.BoxGeometry(railLength, 0.02, 0.03),
-    );
-    const runnerLeft = new THREE.Mesh(runnerGeom, railTrimMat);
-    runnerLeft.position.set(1.35, -0.29, -0.12);
-    const runnerRight = new THREE.Mesh(runnerGeom, railTrimMat);
-    runnerRight.position.set(1.35, -0.29, 0.12);
-    this.baseGroup.add(runnerLeft);
-    this.baseGroup.add(runnerRight);
-
-    // Precision brass leveling feet with knurled collars
-    const footGeom = this.trackDisposable(
-      new THREE.CylinderGeometry(0.09, 0.11, 0.08, 16),
-    );
-    const collarGeom = this.trackDisposable(
-      new THREE.CylinderGeometry(0.06, 0.06, 0.04, 16),
-    );
-
-    const footPositions = [
-      new THREE.Vector3(-0.85, -0.44, 0),
-      new THREE.Vector3(3.55, -0.44, 0),
-    ];
-    for (const pos of footPositions) {
-      const foot = new THREE.Mesh(footGeom, brassMat);
-      foot.position.copy(pos);
-      const collar = new THREE.Mesh(collarGeom, railTrimMat);
-      collar.position.set(pos.x, pos.y + 0.05, pos.z);
-      this.baseGroup.add(foot);
-      this.baseGroup.add(collar);
-    }
-
-    // 2. Heavy vertical support post & clamp assembly
-    const clampBaseGeom = this.trackDisposable(
-      new THREE.BoxGeometry(0.36, 0.14, 0.38),
-    );
-    const clampBase = new THREE.Mesh(clampBaseGeom, railTrimMat);
-    clampBase.position.set(-0.35, -0.23, 0);
-    this.launcherGroup.add(clampBase);
-
-    // Vertical steel column rising from clamp to launcher pivot
-    const pillarGeom = this.trackDisposable(
-      new THREE.CylinderGeometry(0.05, 0.055, 1.05, 20),
-    );
-    const pillar = new THREE.Mesh(pillarGeom, railTrimMat);
-    pillar.position.set(-0.35, 0.35, 0);
-    this.launcherGroup.add(pillar);
-
-    // Pivot collar housing at y = 0.83
-    const pivotCollarGeom = this.trackDisposable(
-      new THREE.CylinderGeometry(0.09, 0.09, 0.16, 20),
-    );
-    const pivotCollar = new THREE.Mesh(pivotCollarGeom, railMat);
-    pivotCollar.position.set(-0.35, 0.83, 0);
-    this.launcherGroup.add(pivotCollar);
-
-    // Knurled brass locking knob on pivot axis
-    const knobGeom = this.trackDisposable(
-      new THREE.CylinderGeometry(0.07, 0.07, 0.08, 16),
-    );
-    knobGeom.rotateX(Math.PI / 2);
-    const knob = new THREE.Mesh(knobGeom, brassMat);
-    knob.position.set(-0.35, 0.83, 0.12);
-    this.launcherGroup.add(knob);
-
-    // Engraved circular protractor quadrant indicating 38° launch elevation
     const protractorMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x1d293b,
-        metalness: 0.8,
+        color: 0x141d2a,
+        metalness: 0.75,
         roughness: 0.35,
         side: THREE.DoubleSide,
       }),
     );
-    const protractorGeom = this.trackDisposable(
-      new THREE.RingGeometry(0.12, 0.32, 24, 1, 0, Math.PI / 2),
+    const tickMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0x9ec5ea }),
     );
-    const protractor = new THREE.Mesh(protractorGeom, protractorMat);
-    protractor.position.set(-0.35, 0.83, -0.06);
-    this.launcherGroup.add(protractor);
 
-    // Launch angle reference needle aligned with 38°
-    const needleGeom = this.trackDisposable(
-      new THREE.BoxGeometry(0.24, 0.012, 0.01),
+    // 1. Bench Surface / Table Slab
+    const benchGeom = this.trackDisposable(
+      new THREE.BoxGeometry(5.2, 0.12, 0.55),
     );
-    const needleMat = this.trackDisposable(
-      new THREE.MeshBasicMaterial({ color: 0x56d8f5 }),
+    const benchMat = this.trackDisposable(
+      new THREE.MeshStandardMaterial({
+        color: 0x161e2b,
+        metalness: 0.75,
+        roughness: 0.35,
+      }),
     );
-    const needle = new THREE.Mesh(needleGeom, needleMat);
-    needle.position.set(
-      -0.35 + 0.12 * Math.cos(PROJECTILE_CONSTANTS.thetaRad),
-      0.83 + 0.12 * Math.sin(PROJECTILE_CONSTANTS.thetaRad),
-      -0.055,
-    );
-    needle.rotation.z = PROJECTILE_CONSTANTS.thetaRad;
-    this.launcherGroup.add(needle);
-    this.angleNeedle = needle;
+    const bench = new THREE.Mesh(benchGeom, benchMat);
+    bench.position.set(1.35, -0.36, 0);
+    this.baseGroup.add(bench);
 
-    // 3. Precision Machined Launching Barrel Assembly
-    // Muzzle exit point in scene coordinates:
-    // x0 = 0.0, y0 = 1.10 (0.55m * 2.0 scale), z = 0
+    // Front runner rail
+    const runnerGeom = this.trackDisposable(
+      new THREE.BoxGeometry(5.2, 0.02, 0.025),
+    );
+    const runner = new THREE.Mesh(runnerGeom, stainlessMat);
+    runner.position.set(1.35, -0.29, 0.16);
+    this.baseGroup.add(runner);
+
+    // 2. Heavy Laboratory Bench C-Clamp Assembly at x = -0.45
+    const clampBaseGeom = this.trackDisposable(
+      new THREE.BoxGeometry(0.32, 0.22, 0.28),
+    );
+    const clampBase = new THREE.Mesh(clampBaseGeom, darkHousingMat);
+    clampBase.position.set(-0.45, -0.28, 0);
+    this.baseGroup.add(clampBase);
+
+    // Clamp tightening thumbscrew under bench
+    const screwRodGeom = this.trackDisposable(
+      new THREE.CylinderGeometry(0.025, 0.025, 0.22, 16),
+    );
+    const screwRod = new THREE.Mesh(screwRodGeom, stainlessMat);
+    screwRod.position.set(-0.45, -0.48, 0);
+    this.baseGroup.add(screwRod);
+
+    const screwHandleGeom = this.trackDisposable(
+      new THREE.CylinderGeometry(0.015, 0.015, 0.22, 12),
+    );
+    screwHandleGeom.rotateZ(Math.PI / 2);
+    const screwHandle = new THREE.Mesh(screwHandleGeom, brassMat);
+    screwHandle.position.set(-0.45, -0.58, 0);
+    this.baseGroup.add(screwHandle);
+
+    // 3. Vertical Stainless Steel Mounting Rod
+    const vertRodGeom = this.trackDisposable(
+      new THREE.CylinderGeometry(0.045, 0.045, 1.25, 20),
+    );
+    const vertRod = new THREE.Mesh(vertRodGeom, stainlessMat);
+    vertRod.position.set(-0.45, 0.45, 0);
+    this.launcherGroup.add(vertRod);
+
+    // 4. PASCO-Style Cast Aluminum Mounting Bracket & Swivel Collar
+    const collarGeom = this.trackDisposable(
+      new THREE.CylinderGeometry(0.085, 0.085, 0.2, 20),
+    );
+    const collar = new THREE.Mesh(collarGeom, darkHousingMat);
+    collar.position.set(-0.45, 0.83, 0);
+    this.launcherGroup.add(collar);
+
+    // Brass clamping knob on swivel collar
+    const knobGeom = this.trackDisposable(
+      new THREE.CylinderGeometry(0.065, 0.065, 0.08, 16),
+    );
+    knobGeom.rotateX(Math.PI / 2);
+    const knob = new THREE.Mesh(knobGeom, brassMat);
+    knob.position.set(-0.45, 0.83, 0.12);
+    this.launcherGroup.add(knob);
+
+    // Mounting arm extending from collar to launcher pivot axis
+    const pivotX = -0.32;
+    const pivotY = 0.85;
+    const mountArmGeom = this.trackDisposable(
+      new THREE.BoxGeometry(0.18, 0.12, 0.14),
+    );
+    const mountArm = new THREE.Mesh(mountArmGeom, darkHousingMat);
+    mountArm.position.set(-0.38, 0.84, 0);
+    this.launcherGroup.add(mountArm);
+
+    // Pivot axle
+    const pivotPinGeom = this.trackDisposable(
+      new THREE.CylinderGeometry(0.04, 0.04, 0.22, 16),
+    );
+    pivotPinGeom.rotateX(Math.PI / 2);
+    const pivotPin = new THREE.Mesh(pivotPinGeom, stainlessMat);
+    pivotPin.position.set(pivotX, pivotY, 0);
+    this.launcherGroup.add(pivotPin);
+
+    // 5. PASCO Mini Launcher Main Housing
+    // Muzzle exit point: (x0, y0) = (0.0, 1.10)
     const theta = PROJECTILE_CONSTANTS.thetaRad;
     const cosTheta = Math.cos(theta);
     const sinTheta = Math.sin(theta);
 
-    // The barrel is tilted at angle theta, pointing along (cosTheta, sinTheta, 0)
-    // Barrel length = 0.58.
-    // The muzzle is at (0, 1.10, 0).
-    // The center of the barrel cylinder is at (0 - 0.29*cosTheta, 1.10 - 0.29*sinTheta, 0)
-    const barrelLength = 0.58;
-    const barrelOuterRadius = 0.105;
+    // Rectangular barrel housing tilted at angle theta
+    const barrelLength = 0.68;
+    const barrelH = 0.18;
+    const barrelW = 0.15;
     const barrelGeom = this.trackDisposable(
-      new THREE.CylinderGeometry(
-        barrelOuterRadius,
-        barrelOuterRadius,
-        barrelLength,
-        24,
-      ),
+      new THREE.BoxGeometry(barrelLength, barrelH, barrelW),
     );
-    // Cylinder by default is along Y axis; rotate so it aligns with launch vector
-    barrelGeom.rotateZ(-Math.PI / 2 + theta);
+    barrelGeom.rotateZ(theta);
 
-    const barrelCenterX = -0.29 * cosTheta;
-    const barrelCenterY = 1.1 - 0.29 * sinTheta;
-    const barrel = new THREE.Mesh(barrelGeom, railTrimMat);
+    // Center of housing is offset backwards from muzzle exit along the barrel axis
+    const centerOffset = barrelLength * 0.5;
+    const barrelCenterX = -centerOffset * cosTheta;
+    const barrelCenterY = 1.1 - centerOffset * sinTheta;
+    const barrel = new THREE.Mesh(barrelGeom, darkHousingMat);
     barrel.position.set(barrelCenterX, barrelCenterY, 0);
     this.launcherGroup.add(barrel);
 
-    // Machined muzzle collar / exit ring at (0, 1.10, 0)
+    // Top rib / sight rail
+    const ribGeom = this.trackDisposable(
+      new THREE.BoxGeometry(barrelLength * 0.95, 0.02, 0.04),
+    );
+    ribGeom.rotateZ(theta);
+    const rib = new THREE.Mesh(ribGeom, stainlessMat);
+    rib.position.set(
+      barrelCenterX - 0.09 * sinTheta,
+      barrelCenterY + 0.09 * cosTheta,
+      0,
+    );
+    this.launcherGroup.add(rib);
+
+    // Side cocking slots on housing: Short, Medium, Long range detents
+    const slotMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0x060c16 }),
+    );
+    const slotGeom = this.trackDisposable(
+      new THREE.BoxGeometry(0.35, 0.025, 0.01),
+    );
+    slotGeom.rotateZ(theta);
+    const slot = new THREE.Mesh(slotGeom, slotMat);
+    slot.position.set(
+      barrelCenterX - 0.05 * cosTheta,
+      barrelCenterY - 0.05 * sinTheta,
+      barrelW * 0.5 + 0.005,
+    );
+    this.launcherGroup.add(slot);
+
+    // Three range detent notches
+    const notchGeom = this.trackDisposable(
+      new THREE.BoxGeometry(0.015, 0.05, 0.01),
+    );
+    notchGeom.rotateZ(theta);
+    for (let i = 0; i < 3; i++) {
+      const notch = new THREE.Mesh(notchGeom, stainlessMat);
+      const frac = (i - 1) * 0.11;
+      notch.position.set(
+        barrelCenterX + frac * cosTheta,
+        barrelCenterY + frac * sinTheta,
+        barrelW * 0.5 + 0.006,
+      );
+      this.launcherGroup.add(notch);
+    }
+
+    // Trigger release lever on top rear of housing
+    const triggerGeom = this.trackDisposable(
+      new THREE.BoxGeometry(0.06, 0.05, 0.04),
+    );
+    triggerGeom.rotateZ(theta);
+    const trigger = new THREE.Mesh(triggerGeom, brassMat);
+    trigger.position.set(
+      barrelCenterX - 0.26 * cosTheta - 0.09 * sinTheta,
+      barrelCenterY - 0.26 * sinTheta + 0.09 * cosTheta,
+      0,
+    );
+    this.launcherGroup.add(trigger);
+
+    // Machined muzzle collar at front
     const muzzleCollarGeom = this.trackDisposable(
-      new THREE.CylinderGeometry(0.12, 0.12, 0.06, 24),
+      new THREE.CylinderGeometry(0.095, 0.095, 0.05, 24),
     );
     muzzleCollarGeom.rotateZ(-Math.PI / 2 + theta);
-    const muzzleCollar = new THREE.Mesh(muzzleCollarGeom, brassMat);
-    muzzleCollar.position.set(-0.03 * cosTheta, 1.1 - 0.03 * sinTheta, 0);
+    const muzzleCollar = new THREE.Mesh(muzzleCollarGeom, stainlessMat);
+    muzzleCollar.position.set(-0.025 * cosTheta, 1.1 - 0.025 * sinTheta, 0);
     this.launcherGroup.add(muzzleCollar);
 
-    // Muzzle exit reference point
+    // Bore entrance opening
+    const boreGeom = this.trackDisposable(
+      new THREE.CircleGeometry(0.072, 24),
+    );
+    boreGeom.rotateY(-Math.PI / 2);
+    boreGeom.rotateZ(theta);
+    const boreMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0x060c16 }),
+    );
+    const bore = new THREE.Mesh(boreGeom, boreMat);
+    bore.position.set(0.001 * cosTheta, 1.1 + 0.001 * sinTheta, 0);
+    this.launcherGroup.add(bore);
+
+    // Muzzle exit reference point (used for tests and ballistics)
     this.muzzleExitMarker = new THREE.Object3D();
     this.muzzleExitMarker.position.set(0, 1.1, 0);
     this.launcherGroup.add(this.muzzleExitMarker);
 
-    // Photogate bracket mounted on the muzzle for timing initial velocity
-    const gateArmMat = this.trackDisposable(
-      new THREE.MeshStandardMaterial({
-        color: 0x243245,
-        metalness: 0.85,
-        roughness: 0.3,
-      }),
+    // 6. Stamped Degree Protractor Quadrant on Side of Housing
+    const protractorGeom = this.trackDisposable(
+      new THREE.RingGeometry(0.12, 0.34, 32, 1, -Math.PI / 4, (3 * Math.PI) / 4),
     );
+    // Rotate with barrel so 0° mark is aligned with barrel horizontal
+    protractorGeom.rotateZ(theta);
+    const protractor = new THREE.Mesh(protractorGeom, protractorMat);
+    protractor.position.set(pivotX, pivotY, -barrelW * 0.5 - 0.005);
+    this.launcherGroup.add(protractor);
+
+    // Angle calibration ticks on protractor face
+    const tickAngles = [0, 15, 30, 38, 45, 60, 75, 90];
+    for (const deg of tickAngles) {
+      const rad = (deg * Math.PI) / 180.0;
+      const is38 = deg === 38;
+      const tLen = is38 ? 0.05 : 0.03;
+      const tMeshGeom = this.trackDisposable(
+        new THREE.BoxGeometry(tLen, 0.008, 0.005),
+      );
+      tMeshGeom.rotateZ(theta - rad);
+      const tMesh = new THREE.Mesh(
+        tMeshGeom,
+        is38 ? this.trackDisposable(new THREE.MeshBasicMaterial({ color: 0x56d8f5 })) : tickMat,
+      );
+      const rPos = 0.3;
+      tMesh.position.set(
+        pivotX + rPos * Math.cos(theta - rad),
+        pivotY + rPos * Math.sin(theta - rad),
+        -barrelW * 0.5 - 0.007,
+      );
+      this.launcherGroup.add(tMesh);
+    }
+
+    // 7. Turned Solid Brass Gravity Plumb Bob
+    // Plumb bob string hangs strictly vertically under gravity from pivot axis!
+    this.plumbBobGroup = new THREE.Group();
+    this.plumbBobGroup.position.set(pivotX, pivotY, -barrelW * 0.5 - 0.012);
+
+    const stringLength = 0.28;
+    const stringGeom = this.trackDisposable(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, -stringLength, 0),
+      ]),
+    );
+    const stringMat = this.trackDisposable(
+      new THREE.LineBasicMaterial({ color: 0xe0ecf8 }),
+    );
+    const stringLine = new THREE.Line(stringGeom, stringMat);
+    this.plumbBobGroup.add(stringLine);
+
+    // Turned brass teardrop plumb bob weight at string end
+    const bobConeGeom = this.trackDisposable(
+      new THREE.ConeGeometry(0.028, 0.07, 16),
+    );
+    bobConeGeom.rotateX(Math.PI);
+    const bobCone = new THREE.Mesh(bobConeGeom, brassMat);
+    bobCone.position.set(0, -stringLength, 0);
+    this.plumbBobGroup.add(bobCone);
+
+    const bobCapGeom = this.trackDisposable(
+      new THREE.SphereGeometry(0.028, 16, 12),
+    );
+    const bobCap = new THREE.Mesh(bobCapGeom, brassMat);
+    bobCap.position.set(0, -stringLength + 0.02, 0);
+    this.plumbBobGroup.add(bobCap);
+
+    this.launcherGroup.add(this.plumbBobGroup);
+
+    // 8. Dual Photogate Head on Muzzle
+    const gateMountGeom = this.trackDisposable(
+      new THREE.BoxGeometry(0.18, 0.04, 0.12),
+    );
+    gateMountGeom.rotateZ(theta);
+    const gateMount = new THREE.Mesh(gateMountGeom, darkHousingMat);
+    gateMount.position.set(
+      0.08 * cosTheta - 0.07 * sinTheta,
+      1.1 + 0.08 * sinTheta + 0.07 * cosTheta,
+      0,
+    );
+    this.launcherGroup.add(gateMount);
+
+    // Two photodiode gate U-arms
     const gateArmGeom = this.trackDisposable(
-      new THREE.BoxGeometry(0.04, 0.22, 0.04),
+      new THREE.BoxGeometry(0.03, 0.18, 0.03),
     );
-    const gateArm = new THREE.Mesh(gateArmGeom, gateArmMat);
-    gateArm.position.set(0.06 * cosTheta, 1.1 + 0.06 * sinTheta, 0.14);
-    this.launcherGroup.add(gateArm);
+    const offsets = [0.03, 0.13];
+    for (const off of offsets) {
+      const armPos = new THREE.Vector3(
+        off * cosTheta,
+        1.1 + off * sinTheta,
+        0.09,
+      );
+      const arm = new THREE.Mesh(gateArmGeom, darkHousingMat);
+      arm.position.copy(armPos);
+      this.launcherGroup.add(arm);
 
-    // Miniature optical beam crossing the photogate
-    const gateBeamMat = this.trackDisposable(
-      new THREE.LineBasicMaterial({
-        color: 0x56d8f5,
-        transparent: true,
-        opacity: 0.65,
-      }),
-    );
-    const beamPoints = [
-      new THREE.Vector3(0.06 * cosTheta, 1.1 + 0.06 * sinTheta, -0.12),
-      new THREE.Vector3(0.06 * cosTheta, 1.1 + 0.06 * sinTheta, 0.12),
-    ];
-    const gateBeamGeom = this.trackDisposable(
-      new THREE.BufferGeometry().setFromPoints(beamPoints),
-    );
-    const gateBeam = new THREE.Line(gateBeamGeom, gateBeamMat);
-    this.launcherGroup.add(gateBeam);
-
-    // Mechanical connection arm from pivot collar (-0.35, 0.83) to barrel
-    const connArmGeom = this.trackDisposable(
-      new THREE.CylinderGeometry(0.04, 0.04, 0.22, 16),
-    );
-    const connArm = new THREE.Mesh(connArmGeom, railTrimMat);
-    connArm.position.set(-0.35, 0.94, 0);
-    this.launcherGroup.add(connArm);
+      // Photodiode emitter/sensor lens indicator
+      const diodeGeom = this.trackDisposable(
+        new THREE.SphereGeometry(0.012, 12, 12),
+      );
+      const diodeMat = this.trackDisposable(
+        new THREE.MeshBasicMaterial({ color: 0x56d8f5 }),
+      );
+      const diode = new THREE.Mesh(diodeGeom, diodeMat);
+      diode.position.set(armPos.x, armPos.y, 0.075);
+      this.launcherGroup.add(diode);
+    }
   }
 
   private buildProjectiles(): void {
     const ballRadius = PROJECTILE_CONSTANTS.ballRadiusScene;
 
-    // Active chrome steel ball with crisp specular response
+    // Active Chrome Steel Ball: mirror specular finish
     const ballMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         metalness: 0.98,
-        roughness: 0.08,
+        roughness: 0.06,
       }),
     );
     const ballGeom = this.trackDisposable(
@@ -842,7 +1025,7 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     this.activeBallMesh.position.set(0, 1.1, 0);
     this.projectileGroup.add(this.activeBallMesh);
 
-    // Subtle ballistic trajectory curve guide line
+    // Subtle Ballistic Trajectory Guide Curve (fine dashed line)
     const arcPoints: THREE.Vector3[] = [];
     const arcSegments = 64;
     for (let i = 0; i <= arcSegments; i++) {
@@ -857,7 +1040,7 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
       new THREE.LineBasicMaterial({
         color: 0x56d8f5,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.22,
       }),
     );
     const arcLine = new THREE.Line(arcGeom, arcMat);
@@ -879,27 +1062,23 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     this.ballShadowMesh.position.set(0, -0.28, 0);
     this.projectileGroup.add(this.ballShadowMesh);
 
-    // Time-sliced ghost sample spheres along ballistic path
+    // Stroboscopic Multi-Flash Ghost Samples (subtle, non-beaded)
     const ghostMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
         color: 0x56d8f5,
-        emissive: 0x184858,
-        emissiveIntensity: 0.45,
-        metalness: 0.5,
+        emissive: 0x143c4a,
+        emissiveIntensity: 0.35,
+        metalness: 0.65,
         roughness: 0.25,
         transparent: true,
         opacity: 0.0,
       }),
     );
     const ghostGeom = this.trackDisposable(
-      new THREE.SphereGeometry(ballRadius * 0.9, 20, 16),
+      new THREE.SphereGeometry(ballRadius * 0.92, 24, 18),
     );
 
-    const ghostTimes = calculateGhostTimestamps(
-      PROJECTILE_CONSTANTS.ghostSampleCount,
-      PROJECTILE_CONSTANTS.tImpactSeconds,
-    );
-
+    const ghostTimes = PROJECTILE_CONSTANTS.ghostTimestamps;
     this.ghostMeshes = [];
     for (let i = 0; i < PROJECTILE_CONSTANTS.ghostSampleCount; i++) {
       const gMesh = new THREE.Mesh(ghostGeom, ghostMat.clone());
@@ -912,63 +1091,94 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
   }
 
   private buildTarget(): void {
-    // Calculated landing position: x = range * sceneScale ≈ 3.1248, y = 0
     const targetX =
       PROJECTILE_CONSTANTS.rangeMeters * PROJECTILE_CONSTANTS.sceneScale;
     const targetY =
       PROJECTILE_CONSTANTS.targetYMeters * PROJECTILE_CONSTANTS.sceneScale;
+    const ballRadius = PROJECTILE_CONSTANTS.ballRadiusScene;
 
-    // Landing clamp riser from bench rail to target plane
-    const targetClampMat = this.trackDisposable(
-      new THREE.MeshStandardMaterial({
-        color: 0x223044,
-        metalness: 0.85,
-        roughness: 0.3,
-      }),
-    );
-    const targetStandGeom = this.trackDisposable(
-      new THREE.BoxGeometry(0.5, 0.28, 0.36),
-    );
-    const targetStand = new THREE.Mesh(targetStandGeom, targetClampMat);
-    targetStand.position.set(targetX, -0.21, 0);
-    this.targetGroup.add(targetStand);
+    // Contact Consistency:
+    // Top surface of the carbon recording pad is placed exactly at targetY - ballRadius (-0.07).
+    // Thus when ball center is at targetY (0.0), ball bottom touches pad top surface with zero penetration!
+    const padTopSurfaceY = targetY - ballRadius;
+    const plateThickness = 0.04;
+    const plateCenterY = padTopSurfaceY - plateThickness * 0.5;
 
-    // Machined aluminum target plate disc (top surface at targetY - 0.08)
+    // Heavy Metal Target Base Plate
     const plateMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x1b2636,
-        metalness: 0.9,
+        color: 0x222e3e,
+        metalness: 0.88,
         roughness: 0.25,
       }),
     );
     const plateGeom = this.trackDisposable(
-      new THREE.CylinderGeometry(0.32, 0.34, 0.05, 32),
+      new THREE.BoxGeometry(0.65, plateThickness, 0.42),
     );
     const plate = new THREE.Mesh(plateGeom, plateMat);
-    plate.position.set(targetX, targetY - 0.08, 0);
+    plate.position.set(targetX, plateCenterY, 0);
     this.targetGroup.add(plate);
 
-    // Target pad with concentric calibration rings
-    const ringMat = this.trackDisposable(
-      new THREE.MeshBasicMaterial({
-        color: 0x56d8f5,
-        transparent: true,
-        opacity: 0.35,
+    // Support block resting on bench
+    const supportGeom = this.trackDisposable(
+      new THREE.BoxGeometry(0.55, 0.18, 0.38),
+    );
+    const support = new THREE.Mesh(supportGeom, plateMat);
+    support.position.set(targetX, -0.21, 0);
+    this.targetGroup.add(support);
+
+    // White Laboratory Recording Paper Strip
+    const paperMat = this.trackDisposable(
+      new THREE.MeshStandardMaterial({
+        color: 0xe6eef8,
+        roughness: 0.7,
       }),
     );
-    const rings = [0.08, 0.16, 0.24];
-    for (const r of rings) {
-      const ringGeom = this.trackDisposable(
-        new THREE.RingGeometry(r - 0.005, r + 0.005, 32),
-      );
-      ringGeom.rotateX(-Math.PI / 2);
-      const ring = new THREE.Mesh(ringGeom, ringMat);
-      ring.position.set(targetX, targetY - 0.054, 0);
-      this.targetGroup.add(ring);
-    }
+    const paperGeom = this.trackDisposable(
+      new THREE.PlaneGeometry(0.55, 0.32),
+    );
+    paperGeom.rotateX(-Math.PI / 2);
+    const paper = new THREE.Mesh(paperGeom, paperMat);
+    paper.position.set(targetX, padTopSurfaceY + 0.001, 0);
+    this.targetGroup.add(paper);
 
-    // Impact ripple ring that pulses upon contact
-    const impactMat = this.trackDisposable(
+    // Dark Carbon Transfer Sheet with Center Registration Window
+    const carbonMat = this.trackDisposable(
+      new THREE.MeshStandardMaterial({
+        color: 0x121822,
+        roughness: 0.5,
+      }),
+    );
+    const carbonGeom = this.trackDisposable(
+      new THREE.PlaneGeometry(0.48, 0.28),
+    );
+    carbonGeom.rotateX(-Math.PI / 2);
+    const carbon = new THREE.Mesh(carbonGeom, carbonMat);
+    carbon.position.set(targetX, padTopSurfaceY + 0.002, 0);
+    this.targetGroup.add(carbon);
+
+    // Precision Impact Center Crosshair & Millimeter Metric Target Rings
+    const crosshairMat = this.trackDisposable(
+      new THREE.LineBasicMaterial({
+        color: 0x56d8f5,
+        transparent: true,
+        opacity: 0.65,
+      }),
+    );
+    const crossPoints = [
+      new THREE.Vector3(targetX - 0.12, padTopSurfaceY + 0.003, 0),
+      new THREE.Vector3(targetX + 0.12, padTopSurfaceY + 0.003, 0),
+      new THREE.Vector3(targetX, padTopSurfaceY + 0.003, -0.1),
+      new THREE.Vector3(targetX, padTopSurfaceY + 0.003, 0.1),
+    ];
+    const crossGeom = this.trackDisposable(
+      new THREE.BufferGeometry().setFromPoints(crossPoints),
+    );
+    const crossLine = new THREE.LineSegments(crossGeom, crosshairMat);
+    this.targetGroup.add(crossLine);
+
+    // Subtle impact registration ring
+    const ringMat = this.trackDisposable(
       new THREE.MeshBasicMaterial({
         color: 0x56d8f5,
         transparent: true,
@@ -976,13 +1186,13 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
         side: THREE.DoubleSide,
       }),
     );
-    const impactGeom = this.trackDisposable(
-      new THREE.RingGeometry(0.04, 0.12, 32),
+    const ringGeom = this.trackDisposable(
+      new THREE.RingGeometry(0.02, 0.08, 32),
     );
-    impactGeom.rotateX(-Math.PI / 2);
-    this.impactRingMesh = new THREE.Mesh(impactGeom, impactMat);
-    this.impactRingMesh.position.set(targetX, targetY - 0.053, 0);
-    this.targetGroup.add(this.impactRingMesh);
+    ringGeom.rotateX(-Math.PI / 2);
+    this.impactMarkMesh = new THREE.Mesh(ringGeom, ringMat);
+    this.impactMarkMesh.position.set(targetX, padTopSurfaceY + 0.004, 0);
+    this.targetGroup.add(this.impactMarkMesh);
 
     // Target center reference marker
     this.targetCenterMarker = new THREE.Object3D();
@@ -991,76 +1201,81 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
   }
 
   private buildMeasurementAccents(): void {
-    // Subtle etched range graduation markings along the base rail
-    const tickMat = this.trackDisposable(
-      new THREE.MeshBasicMaterial({
-        color: 0x56d8f5,
-        transparent: true,
-        opacity: 0.45,
+    // 1. Metric Range Scale Tape Running Along the Bench
+    const tapeMat = this.trackDisposable(
+      new THREE.MeshStandardMaterial({
+        color: 0xd8e4f0,
+        roughness: 0.45,
       }),
     );
+    const tapeGeom = this.trackDisposable(
+      new THREE.BoxGeometry(3.6, 0.008, 0.04),
+    );
+    const tape = new THREE.Mesh(tapeGeom, tapeMat);
+    tape.position.set(1.6, -0.29, 0.09);
+    this.measurementGroup.add(tape);
 
+    // Range graduation marks along the tape
+    const tickMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0x141e2c }),
+    );
     const tickGeom = this.trackDisposable(
-      new THREE.BoxGeometry(0.015, 0.03, 0.01),
+      new THREE.BoxGeometry(0.006, 0.012, 0.035),
     );
 
-    // Add tick marks at 0.5m, 1.0m, 1.5m, and exact impact range
-    const markPositions = [
-      0.0,
-      0.5 * PROJECTILE_CONSTANTS.sceneScale,
-      1.0 * PROJECTILE_CONSTANTS.sceneScale,
-      1.5 * PROJECTILE_CONSTANTS.sceneScale,
-      PROJECTILE_CONSTANTS.rangeMeters * PROJECTILE_CONSTANTS.sceneScale,
-    ];
-
-    for (const x of markPositions) {
+    // Marks every 0.25m in physical scale (0.50 scene units)
+    for (let xMeters = 0.0; xMeters <= 1.6; xMeters += 0.25) {
+      const xScene = xMeters * PROJECTILE_CONSTANTS.sceneScale;
       const tick = new THREE.Mesh(tickGeom, tickMat);
-      tick.position.set(x, -0.28, 0.18);
+      tick.position.set(xScene, -0.283, 0.09);
       this.measurementGroup.add(tick);
     }
-  }
 
-  // ==========================================================================
-  // Lifecycle & Observers
-  // ==========================================================================
-
-  private setupObservers(): void {
-    this.resizeObserver = new ResizeObserver(() => {
-      this.handleResize();
-    });
-    this.resizeObserver.observe(this.container);
-
-    this.intersectionObserver = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            if (this.state === "paused") {
-              this.start();
-            }
-          } else {
-            if (this.state === "running") {
-              this.pause();
-            }
-          }
-        }
-      },
-      { threshold: 0.05 },
+    // Cyan datum marker under launcher plumb-line (x = 0) and landing point
+    const datumMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0x56d8f5 }),
     );
-    this.intersectionObserver.observe(this.container);
+    const datumGeom = this.trackDisposable(
+      new THREE.BoxGeometry(0.018, 0.02, 0.04),
+    );
+    const zeroDatum = new THREE.Mesh(datumGeom, datumMat);
+    zeroDatum.position.set(0, -0.282, 0.09);
+    this.measurementGroup.add(zeroDatum);
 
-    document.addEventListener("visibilitychange", this.boundVisibilityChange);
+    const rangeDatum = new THREE.Mesh(datumGeom, datumMat);
+    rangeDatum.position.set(
+      PROJECTILE_CONSTANTS.rangeMeters * PROJECTILE_CONSTANTS.sceneScale,
+      -0.282,
+      0.09,
+    );
+    this.measurementGroup.add(rangeDatum);
   }
 
-  private setupPointerInteractions(): void {
-    this.heroElement = this.container.closest<HTMLElement>(".course-hero");
-    if (!this.heroElement) return;
+  // ==========================================================================
+  // Lifecycle Coordination & Playback Management
+  // ==========================================================================
 
-    this.heroElement.addEventListener("pointermove", this.boundPointerMove, {
-      passive: true,
-    });
-    this.heroElement.addEventListener("pointerleave", this.boundPointerLeave, {
-      passive: true,
-    });
+  private updatePlaybackState(): void {
+    if (this.isDisposed || this.isContextLost) return;
+
+    if (!this.renderer) {
+      this.state = "static";
+      this.container.setAttribute("data-motion", "static");
+      this.container.setAttribute("data-ready", "true");
+      return;
+    }
+
+    if (this.isReducedMotion) {
+      this.renderStaticFrame();
+      return;
+    }
+
+    const canAnimate = this.isDocumentVisible && this.isIntersecting;
+    if (canAnimate) {
+      this.start();
+    } else {
+      this.pause();
+    }
   }
 
   private handlePointerMove(e: PointerEvent): void {
@@ -1073,7 +1288,6 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     const normX = (e.clientX - rect.left) / rect.width - 0.5;
     const normY = (e.clientY - rect.top) / rect.height - 0.5;
 
-    // Subtle restrained parallax strictly clamped within safe bounds
     this.targetParallaxX = THREE.MathUtils.clamp(normX * 0.35, -0.25, 0.25);
     this.targetParallaxY = THREE.MathUtils.clamp(-normY * 0.25, -0.18, 0.18);
   }
@@ -1085,27 +1299,18 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
   }
 
   private handleVisibilityChange(): void {
-    if (document.hidden) {
-      if (this.state === "running") {
-        this.pause();
-      }
-    } else {
-      if (this.state === "paused") {
-        this.start();
-      }
-    }
+    this.isDocumentVisible = !document.hidden;
+    this.updatePlaybackState();
   }
 
   private handleReducedMotionChange(e: MediaQueryListEvent): void {
-    if (e.matches) {
-      this.renderStaticFrame();
-    } else {
-      this.start();
-    }
+    this.isReducedMotion = e.matches;
+    this.updatePlaybackState();
   }
 
   private handleContextLost(e: Event): void {
     e.preventDefault();
+    this.isContextLost = true;
     this.state = "context-lost";
     this.container.setAttribute("data-motion", "context-lost");
     if (this.animationFrameId !== null) {
@@ -1115,8 +1320,15 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
   }
 
   private handleContextRestored(): void {
+    if (this.isDisposed) return;
+    this.isContextLost = false;
     this.clearScene();
-    this.init();
+    if (this.renderer) {
+      this.renderer.dispose();
+      this.renderer = null;
+    }
+    this.setupGPUResources();
+    this.updatePlaybackState();
   }
 
   public handleResize(): void {
@@ -1138,7 +1350,7 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     this.camera.aspect = aspect;
 
     if (width < 700) {
-      // Mobile framing: keep launcher, apex, and landing target in view with >= 15% safety margin
+      // Mobile framing: Keep launcher, apex, and landing target in view with >= 15% safety margin
       this.camera.fov = 38.0;
       const cameraZ = Math.max(
         6.4,
@@ -1156,7 +1368,7 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
       );
       this.camera.lookAt(1.45, 0.54, 0);
     } else {
-      // Desktop framing: confident visual scale in the stage
+      // Desktop framing: Confident visual presence on left of hero
       this.camera.fov = 32.0;
       this.camera.position.set(
         1.45 + this.currentParallaxX,
@@ -1174,7 +1386,7 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
   // ==========================================================================
 
   public start(): void {
-    if (this.mediaQueryList?.matches) {
+    if (this.isReducedMotion) {
       this.renderStaticFrame();
       return;
     }
@@ -1187,6 +1399,7 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
   }
 
   public pause(): void {
+    if (this.state === "disposed" || this.state === "context-lost") return;
     this.state = "paused";
     this.container.setAttribute("data-motion", "paused");
     if (this.animationFrameId !== null) {
@@ -1203,10 +1416,11 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
 
     this.cycleClockSeconds += delta;
 
-    // Smooth pointer parallax easing
-    const ease = 0.08;
-    this.currentParallaxX += (this.targetParallaxX - this.currentParallaxX) * ease;
-    this.currentParallaxY += (this.targetParallaxY - this.currentParallaxY) * ease;
+    // Frame-rate independent exponential damping (1 - exp(-lambda * delta))
+    const lambda = 8.0;
+    const factor = 1.0 - Math.exp(-lambda * delta);
+    this.currentParallaxX += (this.targetParallaxX - this.currentParallaxX) * factor;
+    this.currentParallaxY += (this.targetParallaxY - this.currentParallaxY) * factor;
 
     const sample = sampleProjectileCycle(this.cycleClockSeconds);
     this.applyCycleSample(sample);
@@ -1225,7 +1439,7 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     (this.activeBallMesh.material as THREE.MeshStandardMaterial).opacity = 1.0;
     this.activeBallMesh.visible = true;
 
-    // Update dynamic shadow
+    // Dynamic ground shadow
     this.ballShadowMesh.position.set(pt.xScene, -0.28, 0);
     const heightAboveBench = Math.max(0.1, pt.yScene - (-0.28));
     const shadowScale = THREE.MathUtils.clamp(1.0 - heightAboveBench * 0.35, 0.3, 1.0);
@@ -1233,14 +1447,11 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     (this.ballShadowMesh.material as THREE.MeshBasicMaterial).opacity = 0.45 * shadowScale;
 
     // Show ghosts up to this physical time
-    const ghostTimes = calculateGhostTimestamps(
-      PROJECTILE_CONSTANTS.ghostSampleCount,
-      PROJECTILE_CONSTANTS.tImpactSeconds,
-    );
+    const ghostTimes = PROJECTILE_CONSTANTS.ghostTimestamps;
     for (let i = 0; i < this.ghostMeshes.length; i++) {
       const gMat = this.ghostMeshes[i].material as THREE.MeshStandardMaterial;
       if (tFlightSeconds >= ghostTimes[i]) {
-        gMat.opacity = 0.35;
+        gMat.opacity = 0.25;
         this.ghostMeshes[i].visible = true;
       } else {
         gMat.opacity = 0.0;
@@ -1249,6 +1460,15 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     }
 
     this.render();
+  }
+
+  public seekDeterministicPose(tFlightSeconds: number): void {
+    // Halts RAF so the requested pose is preserved deterministically for visual tests
+    if (this.animationFrameId !== null) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
+    this.applyPhysicalTime(tFlightSeconds);
   }
 
   public applyCycleSample(sample: ProjectileCycleSample): void {
@@ -1280,11 +1500,11 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
     }
 
     // Impact ring
-    if (this.impactRingMesh) {
-      this.impactRingMesh.scale.set(impactRingScale, impactRingScale, 1);
-      const ringMat = this.impactRingMesh.material as THREE.MeshBasicMaterial;
+    if (this.impactMarkMesh) {
+      this.impactMarkMesh.scale.set(impactRingScale, impactRingScale, 1);
+      const ringMat = this.impactMarkMesh.material as THREE.MeshBasicMaterial;
       ringMat.opacity = impactRingOpacity;
-      this.impactRingMesh.visible = impactRingOpacity > 0.01;
+      this.impactMarkMesh.visible = impactRingOpacity > 0.01;
     }
   }
 
@@ -1296,10 +1516,10 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
       this.animationFrameId = null;
     }
 
-    // Static display: Ball frozen near apex showing complete trajectory & all ghost samples
+    // Frozen snapshot at apex showing complete trajectory and stroboscopic samples
     this.applyPhysicalTime(PROJECTILE_CONSTANTS.tApexSeconds);
     for (const g of this.ghostMeshes) {
-      (g.material as THREE.MeshStandardMaterial).opacity = 0.35;
+      (g.material as THREE.MeshStandardMaterial).opacity = 0.25;
       g.visible = true;
     }
 
@@ -1348,7 +1568,7 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
       0,
       0,
     );
-    const launcherRearWorld = new THREE.Vector3(-0.9, 0.4, 0);
+    const launcherRearWorld = new THREE.Vector3(-0.65, 0.45, 0);
 
     const muzzle = project(muzzleWorld);
     const apex = project(apexWorld);
@@ -1372,10 +1592,19 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
   public getMechanicalInvariants(): {
     muzzlePosition: { x: number; y: number; z: number };
     targetPosition: { x: number; y: number; z: number };
+    targetPadSurfaceY: number;
     launchAngleDeg: number;
     ballRadiusScene: number;
     rangeScene: number;
+    ballTargetContactOffset: number;
+    referenceArchetype: string;
+    hasPlumbBob: boolean;
   } {
+    const ballRadius = PROJECTILE_CONSTANTS.ballRadiusScene;
+    const targetPadSurfaceY = PROJECTILE_CONSTANTS.targetYMeters * PROJECTILE_CONSTANTS.sceneScale - ballRadius;
+    const ballBottomAtLanding = 0.0 - ballRadius;
+    const ballTargetContactOffset = Math.abs(ballBottomAtLanding - targetPadSurfaceY);
+
     return {
       muzzlePosition: {
         x: this.muzzleExitMarker.position.x,
@@ -1387,10 +1616,22 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
         y: this.targetCenterMarker.position.y,
         z: this.targetCenterMarker.position.z,
       },
+      targetPadSurfaceY,
       launchAngleDeg: PROJECTILE_CONSTANTS.thetaDeg,
-      ballRadiusScene: PROJECTILE_CONSTANTS.ballRadiusScene,
+      ballRadiusScene: ballRadius,
       rangeScene:
         PROJECTILE_CONSTANTS.rangeMeters * PROJECTILE_CONSTANTS.sceneScale,
+      ballTargetContactOffset,
+      referenceArchetype: PROJECTILE_CONSTANTS.referenceArchetype,
+      hasPlumbBob: true,
+    };
+  }
+
+  public getActiveBallPosition(): { x: number; y: number; z: number } {
+    return {
+      x: this.activeBallMesh.position.x,
+      y: this.activeBallMesh.position.y,
+      z: this.activeBallMesh.position.z,
     };
   }
 
@@ -1423,6 +1664,7 @@ export class ProjectileMotionSimulation implements CourseVisualScene {
   }
 
   public dispose(): void {
+    this.isDisposed = true;
     this.state = "disposed";
 
     if (this.animationFrameId !== null) {

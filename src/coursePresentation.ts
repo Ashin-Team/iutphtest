@@ -118,46 +118,108 @@ const EXPANSION_FALLBACK_SVG = `
 const PROJECTILE_FALLBACK_SVG = `
   <div class="course-static-fallback" hidden aria-hidden="true">
     <svg viewBox="0 0 540 280" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
-      <!-- Base Machine Rail with Dovetail Runners -->
-      <rect x="20" y="235" width="500" height="14" rx="4" fill="#161f2e" stroke="#2e3d52" stroke-width="1.5" />
-      <line x1="25" y1="240" x2="515" y2="240" stroke="#485870" stroke-width="2" />
-      <!-- Leveling Feet -->
-      <rect x="45" y="249" width="24" height="8" rx="2" fill="#c8bea8" />
-      <rect x="470" y="249" width="24" height="8" rx="2" fill="#c8bea8" />
-      <!-- Vertical Support Column & Launcher Mount (Left) -->
-      <rect x="65" y="130" width="16" height="105" rx="3" fill="#222c3e" stroke="#425268" stroke-width="1.5" />
-      <!-- Protractor Arc for 38 Degree Elevation -->
-      <path d="M 73 135 A 40 40 0 0 1 113 135" fill="none" stroke="#56d8f5" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.6" />
-      <circle cx="73" cy="135" r="9" fill="#c8bea8" />
-      <!-- Launcher Barrel at 38 Degrees -->
-      <line x1="55" y1="149" x2="125" y2="95" stroke="#334358" stroke-width="14" stroke-linecap="round" />
-      <line x1="55" y1="149" x2="125" y2="95" stroke="#56d8f5" stroke-width="2" opacity="0.4" />
-      <circle cx="125" cy="95" r="8" fill="#c8bea8" />
-      <!-- Photogate Timing Gate -->
-      <rect x="130" y="80" width="6" height="30" rx="2" fill="#2e3d52" />
-      <line x1="120" y1="95" x2="140" y2="95" stroke="#56d8f5" stroke-width="1.5" stroke-dasharray="2 2" />
-      <text x="80" y="70" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">پرتابگر زاویه‌دار (۳۸°)</text>
-      <!-- Parabolic Ballistic Trajectory Curve -->
-      <path d="M 125 95 Q 235 5 450 220" fill="none" stroke="#56d8f5" stroke-width="2" stroke-dasharray="6 4" opacity="0.75" />
-      <text x="235" y="32" fill="#56d8f5" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">مسیر حرکت پرتابی</text>
-      <!-- Equal-Time Stroboscopic Ghost Positions -->
-      <circle cx="175" cy="62" r="5" fill="#56d8f5" opacity="0.35" />
-      <circle cx="235" cy="52" r="7" fill="#f0f6fc" stroke="#56d8f5" stroke-width="1.5" />
-      <circle cx="300" cy="72" r="5" fill="#56d8f5" opacity="0.35" />
-      <circle cx="370" cy="128" r="5" fill="#56d8f5" opacity="0.35" />
-      <circle cx="430" cy="195" r="5" fill="#56d8f5" opacity="0.35" />
-      <!-- Target & Impact Registering Pad (Right) -->
-      <rect x="420" y="215" width="60" height="20" rx="3" fill="#222c3e" stroke="#425268" stroke-width="1.5" />
-      <ellipse cx="450" cy="216" rx="28" ry="7" fill="#171e2c" stroke="#56d8f5" stroke-width="1.5" />
-      <ellipse cx="450" cy="216" rx="18" ry="4.5" fill="none" stroke="#56d8f5" stroke-width="1" opacity="0.6" />
-      <ellipse cx="450" cy="216" rx="8" ry="2" fill="none" stroke="#56d8f5" stroke-width="1" opacity="0.8" />
-      <circle cx="450" cy="216" r="3" fill="#c8bea8" />
-      <text x="450" y="188" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">صفحه فرود و ثبت برد</text>
-      <text x="450" y="202" fill="#56d8f5" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif">R = ۱٫۵۶ m</text>
-      <!-- Range Scale Dimension Line -->
-      <line x1="125" y1="240" x2="450" y2="240" stroke="#56d8f5" stroke-width="1" opacity="0.4" />
-      <line x1="125" y1="236" x2="125" y2="244" stroke="#56d8f5" stroke-width="1.5" />
-      <line x1="450" y1="236" x2="450" y2="244" stroke="#56d8f5" stroke-width="1.5" />
+      <defs>
+        <linearGradient id="pasco-housing" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#3e4f66" />
+          <stop offset="50%" stop-color="#2a3749" />
+          <stop offset="100%" stop-color="#1b2533" />
+        </linearGradient>
+        <linearGradient id="brass-bob" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fae188" />
+          <stop offset="100%" stop-color="#b89326" />
+        </linearGradient>
+      </defs>
+      <!-- Lab Bench Surface -->
+      <rect x="20" y="240" width="500" height="12" rx="3" fill="#141c27" stroke="#2a374a" stroke-width="1.5" />
+      <line x1="25" y1="244" x2="515" y2="244" stroke="#3d4e68" stroke-width="1.5" />
+
+      <!-- Table C-Clamp & Mounting Screw (Left) -->
+      <path d="M 42 215 L 68 215 L 68 256 L 42 256 L 42 248 L 56 248 L 56 223 L 42 223 Z" fill="#222d3e" stroke="#485c78" stroke-width="1.2" />
+      <circle cx="55" cy="262" r="5" fill="#889ab2" />
+      <line x1="55" y1="256" x2="55" y2="262" stroke="#889ab2" stroke-width="3" />
+
+      <!-- Vertical Steel Stand Rod -->
+      <rect x="52" y="105" width="8" height="110" rx="2" fill="#8ca0b8" stroke="#4a5c72" stroke-width="1" />
+      <circle cx="56" cy="105" r="4" fill="#a4b8d0" />
+
+      <!-- Swivel Clamp / Mounting Collar -->
+      <rect x="47" y="148" width="18" height="16" rx="3" fill="#2d3c50" stroke="#5a708e" stroke-width="1.2" />
+      <circle cx="68" cy="156" r="3.5" fill="#d4af37" />
+
+      <!-- Launcher Housing at 38° Elevation (Center around (56, 156), pointing to (135, 95)) -->
+      <g transform="translate(56, 156) rotate(-38)">
+        <!-- Main extruded aluminum rectangular body -->
+        <rect x="0" y="-12" width="85" height="24" rx="3" fill="url(#pasco-housing)" stroke="#506580" stroke-width="1.5" />
+        <!-- Cocking slots (S, M, L) -->
+        <rect x="18" y="-4" width="8" height="8" rx="1.5" fill="#101721" stroke="#334458" stroke-width="1" />
+        <rect x="36" y="-4" width="8" height="8" rx="1.5" fill="#101721" stroke="#334458" stroke-width="1" />
+        <rect x="54" y="-4" width="8" height="8" rx="1.5" fill="#101721" stroke="#334458" stroke-width="1" />
+        <!-- Top Trigger Release Lever -->
+        <rect x="68" y="-16" width="6" height="5" rx="1" fill="#c0392b" />
+        <line x1="71" y1="-11" x2="71" y2="-12" stroke="#e74c3c" stroke-width="2" />
+        <!-- Dual Photogate Bracket mounted on barrel rail -->
+        <rect x="85" y="-14" width="28" height="28" rx="2" fill="none" stroke="#3f536c" stroke-width="1.5" />
+        <rect x="91" y="-13" width="5" height="26" rx="1" fill="#1b2535" />
+        <rect x="104" y="-13" width="5" height="26" rx="1" fill="#1b2535" />
+        <!-- Photogate IR Beam Lines -->
+        <line x1="93" y1="-10" x2="93" y2="10" stroke="#56d8f5" stroke-width="1" stroke-dasharray="2 2" opacity="0.8" />
+        <line x1="106" y1="-10" x2="106" y2="10" stroke="#56d8f5" stroke-width="1" stroke-dasharray="2 2" opacity="0.8" />
+      </g>
+
+      <!-- Semi-circular Protractor Quadrant (fixed to launcher pivot at (56, 156)) -->
+      <path d="M 56 156 L 92 156 A 36 36 0 0 1 56 192 Z" fill="#1b2536" fill-opacity="0.7" stroke="#485c76" stroke-width="1.2" />
+      <path d="M 84 156 A 28 28 0 0 1 56 184" fill="none" stroke="#56d8f5" stroke-width="1" stroke-dasharray="2 3" opacity="0.6" />
+      <!-- Protractor Angle Tick Marks -->
+      <line x1="84" y1="156" x2="90" y2="156" stroke="#8fa4be" stroke-width="1" />
+      <line x1="78" y1="176" x2="83" y2="180" stroke="#8fa4be" stroke-width="1" />
+      <line x1="56" y1="184" x2="56" y2="190" stroke="#8fa4be" stroke-width="1" />
+
+      <!-- Gravity Plumb Bob String & Brass Bob (Hanging straight down at 90° from pivot) -->
+      <line x1="56" y1="156" x2="56" y2="204" stroke="#c0d4ec" stroke-width="1.2" />
+      <circle cx="56" cy="156" r="2.5" fill="#d4af37" />
+      <path d="M 54 204 L 58 204 L 56 213 Z" fill="url(#brass-bob)" stroke="#8e7018" stroke-width="0.8" />
+      <circle cx="56" cy="204" r="2.5" fill="url(#brass-bob)" />
+
+      <!-- Launcher Label -->
+      <text x="82" y="76" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">پرتابگر گلوله (PASCO ME-6825B)</text>
+      <text x="82" y="90" fill="#56d8f5" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif">زاویه ۳۸° • شاقول شاخص</text>
+
+      <!-- Photogate Label -->
+      <text x="145" y="112" fill="#88a8cc" font-size="9" text-anchor="middle" font-family="sans-serif">فتوسل دوگانه</text>
+
+      <!-- Ballistic Trajectory Curve: Muzzle is at ~ (145, 87) -->
+      <path d="M 145 87 Q 275 -15 450 236" fill="none" stroke="#56d8f5" stroke-width="2" stroke-dasharray="5 4" opacity="0.75" />
+      <text x="275" y="32" fill="#56d8f5" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">مسیر حرکت پرتابی (سهمی)</text>
+
+      <!-- 4 Stroboscopic Ghost Positions -->
+      <circle cx="192" cy="56" r="5" fill="#56d8f5" opacity="0.3" />
+      <circle cx="245" cy="40" r="5" fill="#56d8f5" opacity="0.3" />
+      <circle cx="342" cy="74" r="5" fill="#56d8f5" opacity="0.3" />
+      <circle cx="405" cy="148" r="5" fill="#56d8f5" opacity="0.3" />
+
+      <!-- Active Apex Sphere -->
+      <circle cx="280" cy="38" r="7" fill="#f0f6fc" stroke="#56d8f5" stroke-width="1.8" />
+
+      <!-- Target Pad Assembly (Right) -->
+      <!-- Steel Base Plate -->
+      <rect x="415" y="235" width="70" height="6" rx="1.5" fill="#202b3a" stroke="#3d4f68" stroke-width="1" />
+      <!-- White Recording Paper Sheet -->
+      <rect x="420" y="234" width="60" height="2" fill="#e8eef6" />
+      <!-- Dark Carbon Transfer Paper with corner tabs -->
+      <rect x="422" y="232" width="56" height="2" fill="#18202c" stroke="#485c78" stroke-width="0.8" />
+      <!-- Impact point and metric crosshair -->
+      <ellipse cx="450" cy="233" rx="20" ry="4" fill="none" stroke="#56d8f5" stroke-width="1.2" opacity="0.7" />
+      <line x1="450" y1="228" x2="450" y2="238" stroke="#56d8f5" stroke-width="1.2" />
+      <line x1="438" y1="233" x2="462" y2="233" stroke="#56d8f5" stroke-width="1.2" />
+      <circle cx="450" cy="233" r="2.5" fill="#ff4d4d" />
+
+      <!-- Landing Pad Label -->
+      <text x="450" y="206" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">صفحه فرود و کاغذ کاربن</text>
+      <text x="450" y="220" fill="#56d8f5" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif">ثبت ضربه • R = ۱٫۵۶ m</text>
+
+      <!-- Metric Bench Measuring Tape -->
+      <rect x="56" y="247" width="394" height="4" fill="#a68422" opacity="0.85" />
+      <line x1="56" y1="247" x2="450" y2="247" stroke="#ffd966" stroke-width="1" stroke-dasharray="6 3" />
     </svg>
   </div>
 `;
