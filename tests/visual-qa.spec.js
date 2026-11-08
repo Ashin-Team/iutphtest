@@ -257,3 +257,41 @@ test("QA 19: capture Lab 1 forced WebGL-failure SVG fallback (1440x900)", async 
   await expect(page.locator(".course-static-fallback")).toBeVisible();
   await captureLab1(page, "physics1-projectile-webgl-fallback.png");
 });
+
+test("QA 20: capture Lab 1 low angle (28°) desktop pose (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-physics-1");
+  await expect(page.locator(".projectile-hero-canvas")).toBeVisible();
+
+  await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__projectileSim;
+    if (sim) {
+      const { PROJECTILE_CONFIGURATIONS } = await import("/src/courseVisuals/physics1Projectile.ts");
+      const lowCfg = PROJECTILE_CONFIGURATIONS[0];
+      sim.seekDeterministicPose(lowCfg.tApexSeconds, 0);
+    }
+  });
+
+  await page.waitForTimeout(400);
+  await captureLab1(page, "physics1-projectile-desktop-low-28.png");
+});
+
+test("QA 21: capture Lab 1 high angle (52°) desktop pose (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-physics-1");
+  await expect(page.locator(".projectile-hero-canvas")).toBeVisible();
+
+  await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__projectileSim;
+    if (sim) {
+      const { PROJECTILE_CONFIGURATIONS } = await import("/src/courseVisuals/physics1Projectile.ts");
+      const highCfg = PROJECTILE_CONFIGURATIONS[2];
+      sim.seekDeterministicPose(highCfg.tApexSeconds, 2);
+    }
+  });
+
+  await page.waitForTimeout(400);
+  await captureLab1(page, "physics1-projectile-desktop-high-52.png");
+});

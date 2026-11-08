@@ -541,3 +541,159 @@ test("text-only course page (lab-physics-2) never loads 3D visual or mounts stag
   await expect(page.locator(".course-hero-stage")).toHaveCount(0);
   await expect(page.locator("canvas")).toHaveCount(0);
 });
+
+// ============================================================================
+// 6. Three-Angle Same-Target Multi-Configuration Tests (Section 23)
+// ============================================================================
+
+test("three discrete launch configurations (28°, 38°, 52°) all converge on the exact same fixed target destination", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-1");
+
+  const multiAngleResults = await page.evaluate(async () => {
+    const {
+      PROJECTILE_CONFIGURATIONS,
+      PROJECTILE_CONSTANTS,
+      solveLaunchSpeed,
+      calculateTrajectory,
+      sampleProjectileCycle,
+    } = await import("/src/courseVisuals/physics1Projectile.ts");
+
+    const targetXExpected = PROJECTILE_CONSTANTS.rangeMeters; // 1.5624 m
+    const targetYExpected = PROJECTILE_CONSTANTS.targetYMeters; // 0.00 m
+    const targetSceneX = targetXExpected * PROJECTILE_CONSTANTS.sceneScale; // 3.1248
+
+    const configsData = PROJECTILE_CONFIGURATIONS.map((cfg) => {
+      // 1. Solve speed with analytical solver
+      const solvedV0 = solveLaunchSpeed(
+        PROJECTILE_CONSTANTS.x0Meters,
+        PROJECTILE_CONSTANTS.y0Meters,
+        targetXExpected,
+        targetYExpected,
+        cfg.thetaRad,
+        PROJECTILE_CONSTANTS.g,
+      );
+
+      // 2. Trajectory at impact
+      const pImpact = calculateTrajectory(cfg.tImpactSeconds, {
+        v0: cfg.v0,
+        thetaRad: cfg.thetaRad,
+      });
+
+      // 3. Trajectory at launch
+      const pLaunch = calculateTrajectory(0, {
+        v0: cfg.v0,
+        thetaRad: cfg.thetaRad,
+      });
+
+      // 4. Trajectory at apex
+      const pApex = calculateTrajectory(cfg.tApexSeconds, {
+        v0: cfg.v0,
+        thetaRad: cfg.thetaRad,
+      });
+
+      return {
+        id: cfg.id,
+        name: cfg.name,
+        thetaDeg: cfg.thetaDeg,
+        v0: cfg.v0,
+        solvedV0,
+        tImpactSeconds: cfg.tImpactSeconds,
+        tApexSeconds: cfg.tApexSeconds,
+        pLaunch,
+        pApex,
+        pImpact,
+        xImpactError: Math.abs(pImpact.xMeters - targetXExpected),
+        yImpactError: Math.abs(pImpact.yMeters - targetYExpected),
+      };
+    });
+
+    // 5. Test multi-angle cycle progression
+    // Each config duration is 5.4s. Check at t = 1.0s (config 0 flight), t = 6.4s (config 1 flight), t = 11.8s (config 2 flight)
+    const sample0 = sampleProjectileCycle(1.0);
+    const sample1 = sampleProjectileCycle(6.4);
+    const sample2 = sampleProjectileCycle(11.8);
+
+    // Retargeting sample at t = 4.8s (transition from config 0 to config 1)
+    const sampleRetarget = sampleProjectileCycle(4.8);
+
+    return {
+      configsData,
+      targetXExpected,
+      targetYExpected,
+      targetSceneX,
+      sample0Index: sample0.configIndex,
+      sample0Angle: sample0.activeAngleDeg,
+      sample0Weights: sample0.trajectoryWeights,
+      sample1Index: sample1.configIndex,
+      sample1Angle: sample1.activeAngleDeg,
+      sample1Weights: sample1.trajectoryWeights,
+      sample2Index: sample2.configIndex,
+      sample2Angle: sample2.activeAngleDeg,
+      sample2Weights: sample2.trajectoryWeights,
+      sampleRetargetPhase: sampleRetarget.phase,
+      sampleRetargetAngle: sampleRetarget.activeAngleDeg,
+    };
+  });
+
+  // Exactly 3 configurations
+  expect(multiAngleResults.configsData).toHaveLength(3);
+
+  // Configuration angles
+  expect(multiAngleResults.configsData[0].thetaDeg).toBe(28.0);
+  expect(multiAngleResults.configsData[1].thetaDeg).toBe(38.0);
+  expect(multiAngleResults.configsData[2].thetaDeg).toBe(52.0);
+
+  // All 3 launch from exact same launch origin (0.00, 0.55 m)
+  for (const c of multiAngleResults.configsData) {
+    expect(c.pLaunch.xMeters).toBeCloseTo(0.0, 5);
+    expect(c.pLaunch.yMeters).toBeCloseTo(0.55, 5);
+  }
+
+  // All 3 land on EXACT SAME destination (1.5624 m, 0.00 m) with sub-millimeter precision (< 1mm)
+  for (const c of multiAngleResults.configsData) {
+    expect(c.xImpactError).toBeLessThan(1e-3);
+    expect(c.yImpactError).toBeLessThan(1e-3);
+    expect(c.pImpact.xMeters).toBeCloseTo(1.5624, 3);
+    expect(c.pImpact.yMeters).toBeCloseTo(0.0, 3);
+    expect(c.v0).toBeCloseTo(c.solvedV0, 3);
+  }
+
+  // Speed and apex height change physically with angle
+  expect(multiAngleResults.configsData[0].v0).toBeCloseTo(3.3352, 3);
+  expect(multiAngleResults.configsData[1].v0).toBeCloseTo(3.3000, 3);
+  expect(multiAngleResults.configsData[2].v0).toBeCloseTo(3.5198, 3);
+
+  // Higher angle reaches higher apex
+  expect(multiAngleResults.configsData[2].pApex.yMeters).toBeGreaterThan(
+    multiAngleResults.configsData[1].pApex.yMeters,
+  );
+  expect(multiAngleResults.configsData[1].pApex.yMeters).toBeGreaterThan(
+    multiAngleResults.configsData[0].pApex.yMeters,
+  );
+
+  // Cycle progression through configurations 0, 1, 2
+  expect(multiAngleResults.sample0Index).toBe(0);
+  expect(multiAngleResults.sample0Angle).toBeCloseTo(28.0, 1);
+  expect(multiAngleResults.sample0Weights[0]).toBeGreaterThan(
+    multiAngleResults.sample0Weights[1],
+  );
+
+  expect(multiAngleResults.sample1Index).toBe(1);
+  expect(multiAngleResults.sample1Angle).toBeCloseTo(38.0, 1);
+  expect(multiAngleResults.sample1Weights[1]).toBeGreaterThan(
+    multiAngleResults.sample1Weights[0],
+  );
+
+  expect(multiAngleResults.sample2Index).toBe(2);
+  expect(multiAngleResults.sample2Angle).toBeCloseTo(52.0, 1);
+  expect(multiAngleResults.sample2Weights[2]).toBeGreaterThan(
+    multiAngleResults.sample2Weights[0],
+  );
+
+  // Retargeting phase smoothly interpolates angle between 28° and 38°
+  expect(multiAngleResults.sampleRetargetPhase).toBe("retarget");
+  expect(multiAngleResults.sampleRetargetAngle).toBeGreaterThan(28.0);
+  expect(multiAngleResults.sampleRetargetAngle).toBeLessThan(38.0);
+});
