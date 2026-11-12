@@ -1,39 +1,42 @@
 /**
  * Advanced Physics Laboratory (lab-advanced-physics) 3D Scientific Visualization
- * Master Plan Pass (v3) — Engineering Corrections & Authentic University Art Direction
+ * Master Plan Pass (v5) — Source-Verified Redesign Preserving Hero Art Style
  *
  * Featured Experiment: Flight Physics (فیزیک پرواز)
  *
  * Source of Truth:
  * Isfahan University of Technology, Physics Department, Laboratory Manual
- * ("دستور کار آزمایشگاه فیزیک تکمیلی", Dr. Seyed Zafarollah Kalantari, pp. 29–33 / PDF pp. 22–26).
+ * ("دستور کار آزمایشگاه فیزیک تکمیلی", Dr. Seyed Zafarollah Kalantari, pp. 29–33).
  *
  * Authentic University Laboratory Apparatus Components (Figure 2 & Figure 3):
  * 1. Air Inlet Nozzle / Flared Bellmouth Horn (شیپورک ورودی هوا, Item 4) on dedicated lab stand
  *    - Corrected lathe geometry along -X axis: entrance mouth at X = -2.30, throat at X = -1.35
- *    - Torus rolled intake lip at X = -2.30, throat mounting collar rigidly coupled to test section
- * 2. Rectangular Wind-Tunnel Test Section with Open Viewing Chamber & Structural Framing (تونل باد, Item 2)
- * 3. Overhead Lift-Measurement Carriage Bridge (ارابه اندازه‌گیری نیروی بالابر, Item 3 & 7)
- * 4. Calibrated Angular Sector Force Meter / Quadrant Indicator (نیروسنج قطاعی, Item 5)
+ *    - Rolled satin aluminum intake lip at X = -2.30, throat flange collar mating to test section
+ * 2. Rectangular Wind-Tunnel Viewing Chamber with High-Clarity Acrylic Enclosure & Corner Framing (تونل باد, Item 2)
+ * 3. Overhead Lift-Measurement Carriage Bridge with Linear Guide Bearings (ارابه اندازه‌گیری نیروی بالابر, Item 3 & 7)
+ * 4. Calibrated Sector Force Meter / Quadrant Indicator (نیروسنج قطاعی, Item 5)
  *    - Rigid vertical mounting post rising from carriage bridge to meter dial
- *    - Precision graduation tick marks along quadrant arc (every 5° and 10°)
- *    - Balanced pointer needle with brass pivot hub, counterweight, and calibrated non-saturating range (0–6 N)
+ *    - Precision graduation tick marks along quadrant arc (0 to 6.0 N non-saturating range)
+ *    - Balanced pointer needle with brass pivot hub, counterweight, and luminous cyan tip
  * 5. Twin Vertical Stainless Steel Balance Suspension Rods (میله‌های نگهدارنده بال, Fig 3 Item 1)
  * 6. Cambered NACA-2412 Airfoil Specimen with Quarter-Chord Pivot (مقطع بال, Item 6 & Fig 3 Item 4)
- * 7. Semicircular Protractor Plate & Knurled Angle-Lock Thumbscrews (تنظیم زاویه حمله, Fig 3 Item 2/3)
- * 8. Horizontal Guide Rails & Millimeter-Graduated Measurement Ruler (خط‌کش مدرج و ریل‌ها, Item 6)
- * 9. Conical Diffuser & Downstream Industrial Suction Blower Unit (پخش‌کننده و مکنده هوا, Item 1 & 1)
- *    - Frame-rate-independent analytical impeller angle tracking
- * 10. Heavy Laboratory Upright Rod Stands with Clamping Collars & Leveling Feet (پایه‌های آزمایشگاهی)
- * 11. Dual-Column Differential Liquid Manometer & Flush Upper/Lower Pressure Tubing (مانومتر و لوله‌ها)
- *    - Physically connected dynamic Bezier flexible tubing updating continuously with wing pitch
+ *    - Satin anodized aluminum finish, prominent leading edge, trailing edge, and span
+ *    - Compact turned collar and knurled brass locking thumbscrew (no oversized dark hub)
+ *    - Legible annular protractor degree scale framing the pivot cleanly
+ * 7. Millimeter-Graduated Measurement Ruler mounted along Precision Base Rails (خط‌کش مدرج, Item 6)
+ * 8. Conical Diffuser & Downstream Suction Fan Unit (پخش‌کننده و مکنده هوا, Item 1 & 1)
+ *    - Tapered transition cone, cylindrical blower housing, visible rotating impeller, ribbed drive motor
+ *    - Asymmetric directional relationship removing misleading inlet/exit cone symmetry
+ * 9. Heavy Laboratory Upright Rod Stands with Clamping Collars & Leveling Feet (پایه‌های آزمایشگاهی)
+ * 10. Dual-Column Differential Liquid Manometer & Dynamic Bezier Pressure Tubing (مانومتر و لوله‌ها)
+ *     - Zero-allocation hot loop updating dynamic Bezier curves with wing pitch
  *
- * Kinetic Wind Field ("Wind, Not Line Graphics" / "The Invisible Force Made Visible"):
- * - 6 Primary Volumetric Vapor Sheets (broad soft translucent ribbons with gaussian edge falloff)
- * - 8 Subordinate Guidance Streamline Filaments (slender directional indicators)
- * - 120 Embedded Micro-Tracer Particles (deterministic PRNG seeded, soft radial glow, Bernoulli speed gradient)
+ * Sculptural Aerodynamic Veil ("The Invisible Force Made Visible"):
+ * - Layer A: 6 Broad Volumetric Vapor Sheets (smooth 3D stream surfaces with flowing longitudinal motion)
+ * - Layer B: 8 Guidance Streamline Filaments (slender directional indicators)
+ * - Layer C: 120 Embedded Micro-Tracer Particles (seeded PRNG, Bernoulli acceleration over suction surface)
  * - C1-continuous flow field around NACA profile with smooth upstream Hermite convergence and downstream downwash wake
- * - Guaranteed positive clearance (> 0.040) from wing geometry at all angles
+ * - Guaranteed positive clearance (> 0.035) from wing geometry at all angles
  */
 
 import * as THREE from "three";
@@ -141,8 +144,6 @@ export function computeAerodynamicForces(
     return { lift: 0, drag: 0, q: 0, cL: 0, cD: 0 };
   }
 
-  // Lift is directed normal to freestream (wind-axis convention)
-  // Drag is directed parallel to freestream
   const lift = q * area * cL;
   const drag = q * area * cD;
 
@@ -152,10 +153,6 @@ export function computeAerodynamicForces(
 /**
  * Analytical pressure difference approximation along chord x in [0, 1]:
  * DeltaP(x) = p_lower(x) - p_upper(x) ~ q * CL * 3.75 * sqrt(x) * (1 - x)
- *
- * Normalization Factor:
- * \int_0^1 \sqrt{s}(1 - s) ds = 4/15.
- * Therefore K = 15/4 = 3.75 yields \int_0^1 \Delta p(s) ds \equiv q * CL.
  */
 export function sampleChordPressureDifference(
   xOverChord: number,
@@ -218,19 +215,12 @@ export interface FlightCycleState {
 
 /**
  * Closed-form analytical integration of fan rotor angle theta(t) = \int_0^t omega(tau) dtau.
- * Guarantees 100% frame-rate independence and exact deterministic reproduction during test scrubs.
+ * Guarantees 100% frame-rate independence and exact deterministic reproduction.
  */
 export function computeIntegratedFanAngle(tSeconds: number): number {
   if (!Number.isFinite(tSeconds) || tSeconds <= 0) return 0;
   const loopDuration = 15.0;
   const omegaMax = 35.0;
-
-  // Integrated angle per full 15s cycle
-  // Phase 1 (0 to 3s): omega = 0 -> deltaTheta1 = 0
-  // Phase 2 (3 to 6.5s, duration 3.5s): omega = omegaMax * 0.5 * (1 - cos(pi * u)) -> omegaMax * 1.75 = 61.25 rad
-  // Phase 3 & 4 (6.5 to 13s, duration 6.5s): omega = omegaMax -> 35.0 * 6.5 = 227.5 rad
-  // Phase 5 (13 to 15s, duration 2.0s): omega = omegaMax * 0.5 * (1 + cos(pi * u)) -> omegaMax * 1.0 = 35.0 rad
-  // Total per full 15s cycle = 0 + 61.25 + 227.5 + 35.0 = 323.75 rad
   const deltaCycle = 323.75;
 
   const cycleCount = Math.floor(tSeconds / loopDuration);
@@ -306,7 +296,6 @@ export function sampleWindTunnelCycle(timeSeconds: number): FlightCycleState {
   );
 
   // Sector dial calibrated scale: 0 to 6.0 N full scale over 45° quadrant arc
-  // Prevents premature needle saturation during full 15° sweep (at 15°, lift ~ 4.8 N -> needle ~ 36.2°)
   const maxCalibratedLift = 6.0;
   const needleAngleDeg =
     forces.lift <= 0
@@ -397,7 +386,7 @@ export function createAirfoilShape(chordLength: number): THREE.Shape {
 }
 
 // ============================================================================
-// 3. Simulation Data Types & Linear Congruential Generator
+// 3. Simulation Data Types & PRNG
 // ============================================================================
 
 interface WindSheetRibbon {
@@ -410,6 +399,7 @@ interface WindSheetRibbon {
   layer: "upper" | "lower" | "outer";
   isPrimaryVapor: boolean;
   phaseOffset: number;
+  flowSpeed: number;
 }
 
 interface WindParticle {
@@ -465,6 +455,8 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
   private lowerTapMarker!: THREE.Mesh;
   private upperTubeLine!: THREE.Line;
   private lowerTubeLine!: THREE.Line;
+  private upperTubePositions!: Float32Array;
+  private lowerTubePositions!: Float32Array;
   private upperTubePoints: THREE.Vector3[] = [];
   private lowerTubePoints: THREE.Vector3[] = [];
   private carriageManometerUpperPort = new THREE.Vector3();
@@ -474,7 +466,10 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
   private manometerFluidColumnUpper!: THREE.Mesh;
   private manometerFluidColumnLower!: THREE.Mesh;
 
-  // Kinetic Wind Field: Volumetric Vapor Sheets & Streamline Filaments
+  // Scratch memory for zero-allocation hot loops
+  private scratchStreamlinePoint = new THREE.Vector3();
+
+  // Kinetic Wind Field
   private windSheets: WindSheetRibbon[] = [];
   private windParticlePoints!: THREE.Points;
   private windParticleGeo!: THREE.BufferGeometry;
@@ -483,8 +478,11 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
   private windParticlePositions!: Float32Array;
   private windParticleColors!: Float32Array;
 
-  // Scratch memory for zero-allocation hot loops
-  private scratchStreamlinePoint = new THREE.Vector3();
+  // Shared Textures
+  private vaporTexture!: THREE.CanvasTexture;
+  private particleTexture!: THREE.CanvasTexture;
+  private rulerTexture!: THREE.CanvasTexture;
+  private sectorTexture!: THREE.CanvasTexture;
 
   // Lifecycle & Animation State
   private state: CourseVisualState = "loading";
@@ -544,7 +542,7 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       this.renderer.setPixelRatio(dpr);
       this.renderer.setClearColor(0x000000, 0);
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.1;
+      this.renderer.toneMappingExposure = 1.18;
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     } catch {
       this.state = "static";
@@ -555,7 +553,6 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     }
 
     this.buildSceneContent();
-
     this.setupCamerasAndFraming();
 
     if (typeof window !== "undefined" && window.matchMedia) {
@@ -570,7 +567,7 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.clock.start();
 
     if (this.isReducedMotion) {
-      this.applyPhysicalState(8.5); // Static representative educational pose (alpha ~ 7.5°, steady wind)
+      this.applyPhysicalState(8.5); // Static representative educational pose (alpha ~ 7.5°)
       this.render();
     } else {
       this.startAnimationLoop();
@@ -580,7 +577,6 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
   }
 
   private buildSceneContent(): void {
-    // Scene Root Hierarchy
     this.scene.add(this.rigRootGroup);
     this.rigRootGroup.add(this.lightsGroup);
     this.rigRootGroup.add(this.labStandsGroup);
@@ -618,7 +614,6 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.balanceRods = [];
     this.levelingFootPads = [];
 
-    // Clear child meshes from groups
     const clearGroup = (g: THREE.Group) => {
       while (g.children.length > 0) {
         g.remove(g.children[0]);
@@ -643,45 +638,40 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
   // ==========================================================================
 
   private setupLighting(): void {
-    // 1. Observatory ambient light
-    const ambientLight = new THREE.AmbientLight(0x223248, 1.3);
+    // 1. Cold Observatory Ambient Light
+    const ambientLight = new THREE.AmbientLight(0x162234, 1.25);
     this.lightsGroup.add(ambientLight);
     this.disposables.push(ambientLight);
 
-    // 2. Sculptural Key Light (Upper Front-Left)
-    const keyLight = new THREE.DirectionalLight(0xf2f8ff, 2.8);
-    keyLight.position.set(-1.6, 3.4, 3.4);
+    // 2. Sculptural Studio Key Light (Upper Front-Left)
+    const keyLight = new THREE.DirectionalLight(0xf4f9ff, 3.0);
+    keyLight.position.set(-1.4, 4.2, 4.0);
     this.lightsGroup.add(keyLight);
     this.disposables.push(keyLight);
 
-    // 3. Direct Camera Fill Light
-    const frontFill = new THREE.DirectionalLight(0x8eb8e6, 1.2);
-    frontFill.position.set(0.2, 1.0, 4.0);
+    // 3. Direct Front-Camera Fill Light
+    const frontFill = new THREE.DirectionalLight(0x7ea8d6, 1.3);
+    frontFill.position.set(0.5, 1.4, 4.5);
     this.lightsGroup.add(frontFill);
     this.disposables.push(frontFill);
 
-    // 4. Lower Fill Light
-    const fillLight = new THREE.DirectionalLight(0x567ca8, 0.8);
-    fillLight.position.set(2.4, -0.8, 2.0);
-    this.lightsGroup.add(fillLight);
-    this.disposables.push(fillLight);
+    // 4. Warm Metallic / Turned Brass Specular Fill Light
+    const warmFill = new THREE.DirectionalLight(0xffdfba, 1.0);
+    warmFill.position.set(2.0, -0.6, 3.5);
+    this.lightsGroup.add(warmFill);
+    this.disposables.push(warmFill);
 
-    // 5. Razor Rim Light (Rear Upper)
-    const rimLight = new THREE.DirectionalLight(0x56d8f5, 2.4);
-    rimLight.position.set(0, 2.6, -3.2);
+    // 5. Signature Ice-Cyan Rim Backlight
+    const rimLight = new THREE.DirectionalLight(0x56d8f5, 2.8);
+    rimLight.position.set(-0.4, 3.4, -3.8);
     this.lightsGroup.add(rimLight);
     this.disposables.push(rimLight);
 
-    // 6. Dedicated Chamber Point Glows
-    const testChamberGlow = new THREE.PointLight(0x62c4f8, 1.8, 3.6);
-    testChamberGlow.position.set(0.15, 0.45, 0.6);
+    // 6. Dedicated Test Chamber Internal Accent Point Light
+    const testChamberGlow = new THREE.PointLight(0x56d8f5, 1.6, 2.8);
+    testChamberGlow.position.set(0.1, 0.2, 0.3);
     this.lightsGroup.add(testChamberGlow);
     this.disposables.push(testChamberGlow);
-
-    const inletRimGlow = new THREE.PointLight(0xaad8ff, 1.6, 3.0);
-    inletRimGlow.position.set(-2.2, 0.0, 0.9);
-    this.lightsGroup.add(inletRimGlow);
-    this.disposables.push(inletRimGlow);
   }
 
   // ==========================================================================
@@ -690,9 +680,9 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
 
   private buildLabStands(): void {
     const standMat = new THREE.MeshStandardMaterial({
-      color: 0x18202c,
+      color: 0x161e2a,
       roughness: 0.65,
-      metalness: 0.35,
+      metalness: 0.40,
     });
     const rodMat = new THREE.MeshStandardMaterial({
       color: 0xd8e4f0,
@@ -700,22 +690,22 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       metalness: 0.94,
     });
     const clampMat = new THREE.MeshStandardMaterial({
-      color: 0x243244,
-      roughness: 0.4,
-      metalness: 0.75,
+      color: 0x222e40,
+      roughness: 0.38,
+      metalness: 0.78,
     });
     const brassScrewMat = new THREE.MeshStandardMaterial({
       color: 0xd4af37,
-      roughness: 0.3,
+      roughness: 0.28,
       metalness: 0.88,
     });
     this.disposables.push(standMat, rodMat, clampMat, brassScrewMat);
 
     // Stand 1: Left Laboratory Stand supporting the Bellmouth Inlet Horn
     const leftStandGroup = new THREE.Group();
-    leftStandGroup.position.set(-2.1, -0.84, 0);
+    leftStandGroup.position.set(-2.10, -0.84, 0);
 
-    const baseVGeo = new THREE.BoxGeometry(0.36, 0.08, 0.48);
+    const baseVGeo = new THREE.BoxGeometry(0.34, 0.08, 0.46);
     const baseVMesh = new THREE.Mesh(baseVGeo, standMat);
     leftStandGroup.add(baseVMesh);
     this.disposables.push(baseVGeo);
@@ -763,34 +753,71 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.labStandsGroup.add(rightStandGroup);
   }
 
+  private createRulerTexture(): THREE.CanvasTexture {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 64;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#c8bea8";
+      ctx.fillRect(0, 0, 512, 64);
+
+      // Engraved graduation ticks
+      ctx.fillStyle = "#1e293b";
+      const totalTicks = 80;
+      for (let i = 0; i <= totalTicks; i++) {
+        const x = (i / totalTicks) * 512;
+        let tickHeight = 12;
+        let lineWidth = 1;
+        if (i % 10 === 0) {
+          tickHeight = 28;
+          lineWidth = 2;
+          ctx.font = "bold 13px monospace";
+          ctx.fillText(`${i * 5}`, x - 8, 48);
+        } else if (i % 5 === 0) {
+          tickHeight = 20;
+          lineWidth = 1.5;
+        }
+        ctx.fillRect(x - lineWidth / 2, 4, lineWidth, tickHeight);
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    return tex;
+  }
+
   private buildBaseAndGraduatedRails(): void {
     // Precision Horizontal Guide Rails (Item 2 & 6)
-    const railGeo = new THREE.CylinderGeometry(0.026, 0.026, 4.2, 24);
+    const railGeo = new THREE.CylinderGeometry(0.024, 0.024, 4.0, 24);
     railGeo.rotateZ(Math.PI / 2);
     const railMat = new THREE.MeshStandardMaterial({
-      color: 0xe0ebf6,
-      roughness: 0.12,
+      color: 0xdae6f2,
+      roughness: 0.14,
       metalness: 0.95,
     });
     this.disposables.push(railGeo, railMat);
 
     // Front Guide Rail
     const frontRail = new THREE.Mesh(railGeo, railMat);
-    frontRail.position.set(0, -0.68, 0.44);
+    frontRail.position.set(0.08, -0.68, 0.44);
     this.baseAndRailsGroup.add(frontRail);
 
     // Rear Guide Rail
     const rearRail = new THREE.Mesh(railGeo, railMat);
-    rearRail.position.set(0, -0.68, -0.44);
+    rearRail.position.set(0.08, -0.68, -0.44);
     this.baseAndRailsGroup.add(rearRail);
 
     // Millimeter-Graduated Measurement Ruler (خط‌کش مدرج, Figure 2 Item 6)
-    // Mounted along the front rail spanning x = -1.20 to +1.20
-    const rulerGeo = new THREE.BoxGeometry(2.4, 0.038, 0.012);
+    this.rulerTexture = this.createRulerTexture();
+    this.disposables.push(this.rulerTexture);
+
+    const rulerGeo = new THREE.BoxGeometry(2.4, 0.040, 0.012);
     const rulerMat = new THREE.MeshStandardMaterial({
-      color: 0xc8bea8, // Warm archive instrument brass/silver
-      roughness: 0.35,
-      metalness: 0.7,
+      color: 0xc8bea8,
+      map: this.rulerTexture,
+      roughness: 0.28,
+      metalness: 0.75,
     });
     this.graduatedRulerMesh = new THREE.Mesh(rulerGeo, rulerMat);
     this.graduatedRulerMesh.position.set(0, -0.68, 0.47);
@@ -821,14 +848,14 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       const footGroup = new THREE.Group();
       footGroup.position.set(fx, fy, fz);
 
-      const padGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.04, 16);
+      const padGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.04, 16);
       const padMesh = new THREE.Mesh(padGeo, footPadMat);
       padMesh.position.y = -0.02;
       footGroup.add(padMesh);
       this.levelingFootPads.push(padMesh);
       this.disposables.push(padGeo);
 
-      const collarGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.035, 16);
+      const collarGeo = new THREE.CylinderGeometry(0.060, 0.060, 0.035, 16);
       const collarMesh = new THREE.Mesh(collarGeo, footCollarMat);
       collarMesh.position.y = 0.02;
       footGroup.add(collarMesh);
@@ -846,55 +873,53 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     for (let i = 0; i <= segments; i++) {
       const u = i / segments;
       const x = -2.30 + u * 0.95; // from -2.30 (mouth) to -1.35 (throat)
-      // Smooth aerodynamic flare profile meeting throat horizontally
-      const r = 0.33 + 0.23 * Math.pow(1.0 - u, 1.8);
+      // Refined aerodynamic flare curve with rolled lip
+      const r = 0.32 + 0.16 * Math.pow(1.0 - u, 1.8);
       points.push(new THREE.Vector2(r, x));
     }
 
     const bellmouthGeo = new THREE.LatheGeometry(points, 32);
-    // rotateZ(-PI/2) maps local +Y axis directly to world +X axis:
-    // x' = +Y in [-2.30, -1.35], r' = sqrt(y^2 + z^2) = r
     bellmouthGeo.rotateZ(-Math.PI / 2);
     bellmouthGeo.computeVertexNormals();
 
     const bellmouthMat = new THREE.MeshStandardMaterial({
-      color: 0x243042,
-      roughness: 0.38,
-      metalness: 0.72,
+      color: 0x1e2838,
+      roughness: 0.30,
+      metalness: 0.80,
       side: THREE.DoubleSide,
     });
     const bellmouth = new THREE.Mesh(bellmouthGeo, bellmouthMat);
     this.inletBellmouthGroup.add(bellmouth);
     this.disposables.push(bellmouthGeo, bellmouthMat);
 
-    // Rolled Intake Lip catching specular rim highlights at X = -2.30
-    const lipGeo = new THREE.TorusGeometry(0.56, 0.024, 16, 32);
+    // Rolled Satin Aluminum Intake Lip catching specular rim highlights at X = -2.30
+    const lipGeo = new THREE.TorusGeometry(0.48, 0.022, 16, 32);
     lipGeo.rotateY(Math.PI / 2);
     const lipMat = new THREE.MeshStandardMaterial({
-      color: 0xc4dcfa,
-      roughness: 0.18,
-      metalness: 0.92,
+      color: 0xdae6f2,
+      roughness: 0.16,
+      metalness: 0.94,
     });
     const lip = new THREE.Mesh(lipGeo, lipMat);
     lip.position.set(-2.30, 0, 0);
     this.inletBellmouthGroup.add(lip);
     this.disposables.push(lipGeo, lipMat);
 
-    // Flange Collar at X = -1.35
-    const flangeGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.05, 24);
+    // Throat Flange Collar at X = -1.35 with Turned Bolt Highlights
+    const flangeGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.05, 24);
     flangeGeo.rotateZ(Math.PI / 2);
     const flangeMat = new THREE.MeshStandardMaterial({
-      color: 0x182230,
-      roughness: 0.5,
-      metalness: 0.75,
+      color: 0x243244,
+      roughness: 0.28,
+      metalness: 0.85,
     });
     const flange = new THREE.Mesh(flangeGeo, flangeMat);
     flange.position.set(-1.35, 0, 0);
     this.inletBellmouthGroup.add(flange);
     this.disposables.push(flangeGeo, flangeMat);
 
-    // Aerodynamic Adapter Collar coupling throat (X = -1.35) smoothly to test section (X = -1.33)
-    const collarGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.08, 24);
+    // Aerodynamic Adapter Collar coupling throat to test section
+    const collarGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.06, 24);
     collarGeo.rotateZ(Math.PI / 2);
     const collar = new THREE.Mesh(collarGeo, flangeMat);
     collar.position.set(-1.31, 0, 0);
@@ -903,16 +928,16 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
   }
 
   private buildTestSectionFrame(): void {
-    // Open Test Section with Precision Structural Framing (تونل باد, Item 2)
+    // Open Test Section with Precision Structural Framing & Acrylic Enclosure (تونل باد, Item 2)
     const frameMat = new THREE.MeshStandardMaterial({
-      color: 0x1e2838,
-      roughness: 0.35,
-      metalness: 0.8,
+      color: 0x1a2434,
+      roughness: 0.24,
+      metalness: 0.85,
     });
     this.disposables.push(frameMat);
 
     // Corner Vertical Posts
-    const pillarGeo = new THREE.BoxGeometry(0.055, 0.84, 0.055);
+    const pillarGeo = new THREE.BoxGeometry(0.048, 0.84, 0.048);
     this.disposables.push(pillarGeo);
 
     const pillarPositions = [
@@ -928,7 +953,7 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     }
 
     // Top and Bottom Longitudinal Framing Beams
-    const longBeamGeo = new THREE.BoxGeometry(2.72, 0.048, 0.048);
+    const longBeamGeo = new THREE.BoxGeometry(2.70, 0.042, 0.042);
     this.disposables.push(longBeamGeo);
 
     const beamPositions = [
@@ -943,12 +968,35 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       this.testSectionGroup.add(beam);
     }
 
-    // Circular Ceiling Balance Rod Port Seals
-    const portSealGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.03, 16);
+    // High-Clarity Acrylic Enclosure Panels (front and rear viewing walls)
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x90c4e8,
+      transparent: true,
+      opacity: 0.16,
+      roughness: 0.08,
+      metalness: 0.05,
+      transmission: 0.94,
+      depthWrite: false,
+    });
+    this.disposables.push(glassMat);
+
+    const glassPanelGeo = new THREE.BoxGeometry(2.62, 0.78, 0.008);
+    this.disposables.push(glassPanelGeo);
+
+    const frontGlass = new THREE.Mesh(glassPanelGeo, glassMat);
+    frontGlass.position.set(0, 0, 0.395);
+    this.testSectionGroup.add(frontGlass);
+
+    const rearGlass = new THREE.Mesh(glassPanelGeo, glassMat);
+    rearGlass.position.set(0, 0, -0.395);
+    this.testSectionGroup.add(rearGlass);
+
+    // Ceiling Balance Rod Port Bushings
+    const portSealGeo = new THREE.CylinderGeometry(0.040, 0.040, 0.03, 16);
     const portSealMat = new THREE.MeshStandardMaterial({
-      color: 0x2d3e54,
-      roughness: 0.4,
-      metalness: 0.7,
+      color: 0xdae6f2,
+      roughness: 0.18,
+      metalness: 0.90,
     });
     this.disposables.push(portSealGeo, portSealMat);
 
@@ -963,66 +1011,79 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
 
   private buildDiffuserAndBlowerUnit(): void {
     // Conical Diffuser Transition (پخش‌کننده, Item 1)
-    // Tapers outward from test section throat (X = 1.345, r = 0.33) to blower inlet (X = 2.295, r = 0.46)
-    const diffuserGeo = new THREE.CylinderGeometry(0.46, 0.33, 0.95, 32, 1, true);
+    // Tapers outward from test section throat (X = 1.345, r = 0.32) to blower collar (X = 2.18, r = 0.42)
+    const diffuserGeo = new THREE.CylinderGeometry(0.42, 0.32, 0.84, 32, 1, true);
     diffuserGeo.rotateZ(-Math.PI / 2);
     const diffuserMat = new THREE.MeshStandardMaterial({
-      color: 0x222c3c,
-      roughness: 0.45,
-      metalness: 0.68,
+      color: 0x1e2736,
+      roughness: 0.35,
+      metalness: 0.76,
       side: THREE.DoubleSide,
     });
     const diffuser = new THREE.Mesh(diffuserGeo, diffuserMat);
-    diffuser.position.set(1.82, 0, 0);
+    diffuser.position.set(1.76, 0, 0);
     this.diffuserAndBlowerGroup.add(diffuser);
     this.disposables.push(diffuserGeo, diffuserMat);
 
-    // Industrial Suction Fan Scroll Housing (مکنده هوا, Item 1)
-    const blowerHousingGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.44, 32);
+    // Intermediate Joining Collar at X = 2.18
+    const collarGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.05, 24);
+    collarGeo.rotateZ(Math.PI / 2);
+    const collarMat = new THREE.MeshStandardMaterial({
+      color: 0x243244,
+      roughness: 0.28,
+      metalness: 0.88,
+    });
+    const collar = new THREE.Mesh(collarGeo, collarMat);
+    collar.position.set(2.18, 0, 0);
+    this.diffuserAndBlowerGroup.add(collar);
+    this.disposables.push(collarGeo, collarMat);
+
+    // Suction Fan Housing (مکنده هوا, Item 1)
+    const blowerHousingGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.42, 32);
     blowerHousingGeo.rotateZ(Math.PI / 2);
     const blowerMat = new THREE.MeshStandardMaterial({
-      color: 0x18202d,
-      roughness: 0.45,
-      metalness: 0.72,
+      color: 0x161e2a,
+      roughness: 0.40,
+      metalness: 0.78,
     });
     const blowerHousing = new THREE.Mesh(blowerHousingGeo, blowerMat);
-    blowerHousing.position.set(2.52, 0, 0);
+    blowerHousing.position.set(2.42, 0, 0);
     this.diffuserAndBlowerGroup.add(blowerHousing);
     this.disposables.push(blowerHousingGeo, blowerMat);
 
-    // Wire Mesh Intake Grill (protective guard)
-    const grillRimGeo = new THREE.TorusGeometry(0.46, 0.014, 12, 24);
+    // Protective Wire Mesh Grill Rim
+    const grillRimGeo = new THREE.TorusGeometry(0.42, 0.012, 12, 24);
     grillRimGeo.rotateY(Math.PI / 2);
     const grillMat = new THREE.MeshStandardMaterial({
-      color: 0x5a6e88,
-      roughness: 0.25,
-      metalness: 0.85,
+      color: 0x8a9eb8,
+      roughness: 0.18,
+      metalness: 0.90,
     });
     const grillRim = new THREE.Mesh(grillRimGeo, grillMat);
-    grillRim.position.set(2.30, 0, 0);
+    grillRim.position.set(2.21, 0, 0);
     this.diffuserAndBlowerGroup.add(grillRim);
     this.disposables.push(grillRimGeo, grillMat);
 
     // Aerodynamic Impeller Rotor with 6 curved blades
-    this.fanImpellerGroup.position.set(2.52, 0, 0);
+    this.fanImpellerGroup.position.set(2.42, 0, 0);
     this.diffuserAndBlowerGroup.add(this.fanImpellerGroup);
 
-    const hubGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.2, 16);
+    const hubGeo = new THREE.CylinderGeometry(0.10, 0.10, 0.18, 16);
     hubGeo.rotateZ(Math.PI / 2);
     const hubMat = new THREE.MeshStandardMaterial({
       color: 0x3b4c62,
-      roughness: 0.3,
-      metalness: 0.8,
+      roughness: 0.25,
+      metalness: 0.86,
     });
     const hub = new THREE.Mesh(hubGeo, hubMat);
     this.fanImpellerGroup.add(hub);
     this.disposables.push(hubGeo, hubMat);
 
-    const bladeGeo = new THREE.BoxGeometry(0.02, 0.31, 0.07);
+    const bladeGeo = new THREE.BoxGeometry(0.018, 0.28, 0.065);
     const bladeMat = new THREE.MeshStandardMaterial({
-      color: 0x6e84a2,
-      roughness: 0.22,
-      metalness: 0.88,
+      color: 0x88a2c2,
+      roughness: 0.18,
+      metalness: 0.92,
     });
     this.disposables.push(bladeGeo, bladeMat);
 
@@ -1034,17 +1095,24 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     }
 
     // Rear Drive Motor with Cooling Fins
-    const motorGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.36, 20);
+    const motorGeo = new THREE.CylinderGeometry(0.20, 0.20, 0.32, 20);
     motorGeo.rotateZ(Math.PI / 2);
     const motorMat = new THREE.MeshStandardMaterial({
-      color: 0x10151e,
-      roughness: 0.6,
-      metalness: 0.5,
+      color: 0x141a24,
+      roughness: 0.48,
+      metalness: 0.68,
     });
     const motor = new THREE.Mesh(motorGeo, motorMat);
-    motor.position.set(2.94, 0, 0);
+    motor.position.set(2.78, 0, 0);
     this.diffuserAndBlowerGroup.add(motor);
     this.disposables.push(motorGeo, motorMat);
+
+    // Motor Terminal Box
+    const termBoxGeo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+    const termBox = new THREE.Mesh(termBoxGeo, motorMat);
+    termBox.position.set(2.78, 0.20, 0);
+    this.diffuserAndBlowerGroup.add(termBox);
+    this.disposables.push(termBoxGeo);
   }
 
   private buildAirfoilSpecimen(): void {
@@ -1065,21 +1133,23 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     const wingGeo = new THREE.ExtrudeGeometry(airfoilShape, extrudeSettings);
     wingGeo.translate(0, 0, -span / 2);
 
-    // Anodized Satin Brushed Aluminum Finish
+    // Luminous Satin Anodized Silver-Blue Aluminum Finish
     const wingMat = new THREE.MeshStandardMaterial({
-      color: 0xd8e8f8,
+      color: 0xdceaf8,
       roughness: 0.18,
       metalness: 0.90,
+      emissive: 0x0c1e2c,
+      emissiveIntensity: 0.22,
     });
     this.wingMesh = new THREE.Mesh(wingGeo, wingMat);
     this.airfoilAssemblyGroup.add(this.wingMesh);
     this.disposables.push(wingGeo, wingMat);
 
     // Spanwise Stainless Steel Pivot Shaft (Quarter-chord at x=0, y=0)
-    const shaftGeo = new THREE.CylinderGeometry(0.022, 0.022, span + 0.14, 24);
+    const shaftGeo = new THREE.CylinderGeometry(0.018, 0.018, span + 0.12, 24);
     shaftGeo.rotateX(Math.PI / 2);
     const shaftMat = new THREE.MeshStandardMaterial({
-      color: 0xe0ebf6,
+      color: 0xdae6f2,
       roughness: 0.12,
       metalness: 0.96,
     });
@@ -1087,38 +1157,51 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.airfoilAssemblyGroup.add(this.pivotShaftMesh);
     this.disposables.push(shaftGeo, shaftMat);
 
-    // Semicircular Protractor Degree Scale on Wing Root (Fig 3 Item 2)
-    const protractorGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.016, 32);
-    protractorGeo.rotateX(Math.PI / 2);
+    // Compact Turned Mounting Collar at Wing Root (replaces oversized dark plate)
+    const collarGeo = new THREE.CylinderGeometry(0.040, 0.040, 0.024, 24);
+    collarGeo.rotateX(Math.PI / 2);
+    const collarMat = new THREE.MeshStandardMaterial({
+      color: 0xdae6f2,
+      roughness: 0.14,
+      metalness: 0.94,
+    });
+    const rootCollar = new THREE.Mesh(collarGeo, collarMat);
+    rootCollar.position.set(0, 0, span / 2 + 0.012);
+    this.airfoilAssemblyGroup.add(rootCollar);
+    this.disposables.push(collarGeo, collarMat);
+
+    // Precision Annular Protractor Plate framing the pivot cleanly (Fig 3 Item 2)
+    const protractorGeo = new THREE.RingGeometry(0.044, 0.080, 32);
     const protractorMat = new THREE.MeshStandardMaterial({
-      color: 0x1b2432,
-      roughness: 0.35,
-      metalness: 0.75,
+      color: 0x223042,
+      roughness: 0.28,
+      metalness: 0.88,
+      side: THREE.DoubleSide,
     });
     const protractorPlate = new THREE.Mesh(protractorGeo, protractorMat);
-    protractorPlate.position.set(0, 0, span / 2 + 0.018);
+    protractorPlate.position.set(0, 0, span / 2 + 0.014);
     this.airfoilAssemblyGroup.add(protractorPlate);
     this.disposables.push(protractorGeo, protractorMat);
 
-    // Knurled Brass Lock Thumbscrews (پیچ‌های عاج‌دار, Figure 3)
-    const screwGeo = new THREE.CylinderGeometry(0.038, 0.038, 0.05, 16);
+    // Knurled Brass Angle-Lock Thumbscrew (Figure 3)
+    const screwGeo = new THREE.CylinderGeometry(0.030, 0.030, 0.034, 16);
     screwGeo.rotateX(Math.PI / 2);
     const screwMat = new THREE.MeshStandardMaterial({
       color: 0xd4af37,
-      roughness: 0.28,
-      metalness: 0.88,
+      roughness: 0.22,
+      metalness: 0.92,
     });
     const screw = new THREE.Mesh(screwGeo, screwMat);
-    screw.position.set(0, 0, span / 2 + 0.046);
+    screw.position.set(0, 0, span / 2 + 0.032);
     this.airfoilAssemblyGroup.add(screw);
     this.disposables.push(screwGeo, screwMat);
 
-    // Real Pressure Taps mounted on wing surface
+    // Pressure Taps mounted on wing surface
     const tapGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.018, 12);
     const tapMat = new THREE.MeshStandardMaterial({
       color: 0xd4af37,
-      roughness: 0.3,
-      metalness: 0.9,
+      roughness: 0.22,
+      metalness: 0.92,
     });
     this.disposables.push(tapGeo, tapMat);
 
@@ -1133,28 +1216,74 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.airfoilAssemblyGroup.add(this.lowerTapMarker);
   }
 
+  private createSectorDialTexture(): THREE.CanvasTexture {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#101622";
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Outer cyan arc
+      ctx.strokeStyle = "#56d8f5";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(28, 228, 190, -Math.PI / 2.2, 0.1, false);
+      ctx.stroke();
+
+      // Graduation ticks
+      ctx.fillStyle = "#cedee8";
+      ctx.font = "bold 14px monospace";
+      for (let deg = 0; deg <= 60; deg += 5) {
+        const rad = ((deg - 65) * Math.PI) / 180;
+        const r1 = deg % 10 === 0 ? 165 : 175;
+        const r2 = 190;
+        const x1 = 28 + Math.cos(rad) * r1;
+        const y1 = 228 + Math.sin(rad) * r1;
+        const x2 = 28 + Math.cos(rad) * r2;
+        const y2 = 228 + Math.sin(rad) * r2;
+
+        ctx.strokeStyle = deg % 10 === 0 ? "#56d8f5" : "#a8b8c9";
+        ctx.lineWidth = deg % 10 === 0 ? 3 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        if (deg % 10 === 0) {
+          const tx = 28 + Math.cos(rad) * 145;
+          const ty = 228 + Math.sin(rad) * 145;
+          ctx.fillText(`${deg / 10}`, tx - 5, ty + 5);
+        }
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    return tex;
+  }
+
   private buildOverheadLiftBalanceAndManometer(): void {
     // Lift Measurement Carriage Bridge (ارابه اندازه‌گیری نیروی بالابر, Item 3 & 7)
     const carriageMat = new THREE.MeshStandardMaterial({
-      color: 0x222e3e,
-      roughness: 0.45,
-      metalness: 0.7,
+      color: 0x223044,
+      roughness: 0.30,
+      metalness: 0.84,
     });
     this.disposables.push(carriageMat);
 
-    const bridgeGeo = new THREE.BoxGeometry(0.86, 0.07, 0.92);
+    const bridgeGeo = new THREE.BoxGeometry(0.76, 0.065, 0.88);
     const bridge = new THREE.Mesh(bridgeGeo, carriageMat);
     bridge.position.set(0, 0.50, 0);
     this.balanceCarriageGroup.add(bridge);
     this.disposables.push(bridgeGeo);
 
     // Linear Sleeve Bearings straddling the Wind-Tunnel Rails
-    const sleeveGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.12, 16);
+    const sleeveGeo = new THREE.CylinderGeometry(0.038, 0.038, 0.10, 16);
     sleeveGeo.rotateZ(Math.PI / 2);
     const sleeveMat = new THREE.MeshStandardMaterial({
-      color: 0x3a4b60,
-      roughness: 0.35,
-      metalness: 0.8,
+      color: 0x3a4d66,
+      roughness: 0.25,
+      metalness: 0.88,
     });
     this.disposables.push(sleeveGeo, sleeveMat);
 
@@ -1167,11 +1296,11 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.balanceCarriageGroup.add(rearSleeve);
 
     // Twin Vertical Stainless Steel Balance Rods (Fig 3 Item 1)
-    const rodGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.50, 16);
+    const rodGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.50, 16);
     const rodMat = new THREE.MeshStandardMaterial({
-      color: 0xc4d8ec,
-      roughness: 0.16,
-      metalness: 0.94,
+      color: 0xdae6f2,
+      roughness: 0.12,
+      metalness: 0.95,
     });
     this.disposables.push(rodGeo, rodMat);
 
@@ -1185,12 +1314,12 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.balanceCarriageGroup.add(rearRod);
     this.balanceRods.push(rearRod);
 
-    // Rigid Machined Mounting Pillar for Sector Meter (Rising from bridge to dial)
+    // Rigid Machined Mounting Pillar for Sector Meter
     const pillarGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.16, 16);
     const pillarMat = new THREE.MeshStandardMaterial({
-      color: 0x2a394d,
-      roughness: 0.3,
-      metalness: 0.85,
+      color: 0x243244,
+      roughness: 0.26,
+      metalness: 0.88,
     });
     const pillarMesh = new THREE.Mesh(pillarGeo, pillarMat);
     pillarMesh.position.set(-0.22, 0.57, 0.45);
@@ -1198,8 +1327,11 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.disposables.push(pillarGeo, pillarMat);
 
     // Sector Force Meter Quadrant (نیروسنج قطاعی, Figure 2 Item 5)
+    this.sectorTexture = this.createSectorDialTexture();
+    this.disposables.push(this.sectorTexture);
+
     const sectorAngle = Math.PI / 3; // 60°
-    const sectorRadius = 0.36;
+    const sectorRadius = 0.34;
     const sectorShape = new THREE.Shape();
     sectorShape.moveTo(0, 0);
     sectorShape.arc(0, 0, sectorRadius, -0.08, sectorAngle, false);
@@ -1208,8 +1340,8 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     const sectorGeo = new THREE.ShapeGeometry(sectorShape);
     const sectorMat = new THREE.MeshStandardMaterial({
       color: 0x141d2a,
-      roughness: 0.32,
-      metalness: 0.78,
+      roughness: 0.28,
+      metalness: 0.82,
       side: THREE.DoubleSide,
     });
     this.sectorScaleMesh = new THREE.Mesh(sectorGeo, sectorMat);
@@ -1239,7 +1371,7 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.balanceCarriageGroup.add(arcLine);
     this.disposables.push(arcGeo, arcMat);
 
-    // Precision Radial Graduation Ticks along Sector Arc (major ticks every 10°, minor every 5°)
+    // Precision Radial Graduation Ticks
     const tickMat = new THREE.LineBasicMaterial({ color: 0xa0c8f0 });
     this.disposables.push(tickMat);
     for (let deg = 0; deg <= 55; deg += 5) {
@@ -1264,14 +1396,14 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.balanceCarriageGroup.add(this.sectorNeedleGroup);
 
     // Pointer arm extending forward
-    const needleArmGeo = new THREE.BoxGeometry(sectorRadius * 0.92, 0.010, 0.006);
+    const needleArmGeo = new THREE.BoxGeometry(sectorRadius * 0.92, 0.009, 0.005);
     needleArmGeo.translate(sectorRadius * 0.46, 0, 0);
     const needleMat = new THREE.MeshStandardMaterial({
       color: 0x56d8f5,
-      emissive: 0x56d8f5,
-      emissiveIntensity: 0.35,
-      roughness: 0.18,
-      metalness: 0.85,
+      emissive: 0x2bb5d8,
+      emissiveIntensity: 0.45,
+      roughness: 0.16,
+      metalness: 0.90,
     });
     const needleMesh = new THREE.Mesh(needleArmGeo, needleMat);
     this.sectorNeedleGroup.add(needleMesh);
@@ -1284,20 +1416,20 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.sectorNeedleGroup.add(counterArm);
     this.disposables.push(counterArmGeo);
 
-    const counterWeightGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.014, 16);
+    const counterWeightGeo = new THREE.CylinderGeometry(0.020, 0.020, 0.014, 16);
     counterWeightGeo.rotateX(Math.PI / 2);
     const brassMat = new THREE.MeshStandardMaterial({
       color: 0xd4af37,
-      roughness: 0.25,
-      metalness: 0.9,
+      roughness: 0.22,
+      metalness: 0.92,
     });
     const counterWeight = new THREE.Mesh(counterWeightGeo, brassMat);
     counterWeight.position.set(-0.08, 0, 0);
     this.sectorNeedleGroup.add(counterWeight);
     this.disposables.push(counterWeightGeo, brassMat);
 
-    // Center Pivot Pin Hub
-    const needleHubGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.016, 20);
+    // Center Pivot Hub
+    const needleHubGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.016, 20);
     needleHubGeo.rotateX(Math.PI / 2);
     const needleHub = new THREE.Mesh(needleHubGeo, brassMat);
     this.sectorNeedleGroup.add(needleHub);
@@ -1306,9 +1438,9 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     // Dual-Column Liquid Differential Manometer Block (مانومتر تفاضلی)
     const manometerFrameGeo = new THREE.BoxGeometry(0.18, 0.22, 0.06);
     const manometerFrameMat = new THREE.MeshStandardMaterial({
-      color: 0x182230,
-      roughness: 0.4,
-      metalness: 0.7,
+      color: 0x182434,
+      roughness: 0.35,
+      metalness: 0.78,
     });
     const manometerFrame = new THREE.Mesh(manometerFrameGeo, manometerFrameMat);
     manometerFrame.position.set(0.18, 0.60, 0.44);
@@ -1316,14 +1448,14 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.disposables.push(manometerFrameGeo, manometerFrameMat);
 
     // Transparent Glass Bores
-    const glassTubeGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.18, 16);
+    const glassTubeGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.18, 16);
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: 0x90bce0,
-      roughness: 0.1,
-      metalness: 0.1,
-      transmission: 0.9,
+      roughness: 0.10,
+      metalness: 0.10,
+      transmission: 0.92,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.45,
     });
     this.disposables.push(glassTubeGeo, glassMat);
 
@@ -1339,11 +1471,11 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     const fluidMat = new THREE.MeshBasicMaterial({
       color: 0x00d4ff,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
     });
     this.disposables.push(fluidMat);
 
-    const fluidColGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.08, 16);
+    const fluidColGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.08, 16);
     fluidColGeo.translate(0, 0.04, 0); // Origin at bottom of column
     this.manometerFluidColumnUpper = new THREE.Mesh(fluidColGeo, fluidMat);
     this.manometerFluidColumnUpper.position.set(0.15, 0.52, 0.47);
@@ -1361,14 +1493,35 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
 
   private buildPressureTubing(): void {
     const numCurvePoints = 20;
+    const vertexCount = numCurvePoints + 1;
+    this.upperTubePositions = new Float32Array(vertexCount * 3);
+    this.lowerTubePositions = new Float32Array(vertexCount * 3);
+
     const tubeMat = new THREE.LineBasicMaterial({
       color: 0x67b4e8,
       transparent: true,
-      opacity: 0.8,
+      opacity: 0.85,
     });
     this.disposables.push(tubeMat);
 
-    // Initial dummy points; dynamic vertices are evaluated in updatePressureTubing()
+    const upperTubeGeo = new THREE.BufferGeometry();
+    upperTubeGeo.setAttribute(
+      "position",
+      new THREE.BufferAttribute(this.upperTubePositions, 3),
+    );
+    this.upperTubeLine = new THREE.Line(upperTubeGeo, tubeMat);
+    this.balanceCarriageGroup.add(this.upperTubeLine);
+    this.disposables.push(upperTubeGeo);
+
+    const lowerTubeGeo = new THREE.BufferGeometry();
+    lowerTubeGeo.setAttribute(
+      "position",
+      new THREE.BufferAttribute(this.lowerTubePositions, 3),
+    );
+    this.lowerTubeLine = new THREE.Line(lowerTubeGeo, tubeMat);
+    this.balanceCarriageGroup.add(this.lowerTubeLine);
+    this.disposables.push(lowerTubeGeo);
+
     this.upperTubePoints = [];
     this.lowerTubePoints = [];
     for (let i = 0; i <= numCurvePoints; i++) {
@@ -1376,21 +1529,12 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       this.lowerTubePoints.push(new THREE.Vector3());
     }
 
-    const upperTubeGeo = new THREE.BufferGeometry().setFromPoints(this.upperTubePoints);
-    this.upperTubeLine = new THREE.Line(upperTubeGeo, tubeMat);
-    this.balanceCarriageGroup.add(this.upperTubeLine);
-    this.disposables.push(upperTubeGeo);
-
-    const lowerTubeGeo = new THREE.BufferGeometry().setFromPoints(this.lowerTubePoints);
-    this.lowerTubeLine = new THREE.Line(lowerTubeGeo, tubeMat);
-    this.balanceCarriageGroup.add(this.lowerTubeLine);
-    this.disposables.push(lowerTubeGeo);
-
     this.updatePressureTubing();
   }
 
   /**
    * Updates cubic Bezier pressure tubing dynamically based on wing rotation.
+   * Zero-allocation hot path: samples directly into preallocated typed arrays.
    * Guarantees true physical connection (< 0.002 distance) between moving wing taps and carriage manometer.
    */
   private updatePressureTubing(): void {
@@ -1402,57 +1546,107 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.upperTapMarker.getWorldPosition(this.currentUpperTapWorld);
     this.lowerTapMarker.getWorldPosition(this.currentLowerTapWorld);
 
+    const numPoints = 20;
+
     // 1. Upper Tap to Carriage Upper Port
-    const pStartU = this.currentUpperTapWorld;
-    const pEndU = this.carriageManometerUpperPort;
-    const ctrl1U = new THREE.Vector3(pStartU.x + 0.04, pStartU.y + 0.22, (pStartU.z + pEndU.z) / 2);
-    const ctrl2U = new THREE.Vector3(pEndU.x - 0.04, pEndU.y - 0.12, pEndU.z);
-    const curveU = new THREE.CubicBezierCurve3(pStartU, ctrl1U, ctrl2U, pEndU);
-    this.upperTubePoints = curveU.getPoints(20);
-    this.upperTubeLine.geometry.setFromPoints(this.upperTubePoints);
+    const p0U = this.currentUpperTapWorld;
+    const p3U = this.carriageManometerUpperPort;
+    const p1Ux = p0U.x + 0.04;
+    const p1Uy = p0U.y + 0.22;
+    const p1Uz = (p0U.z + p3U.z) * 0.5;
+    const p2Ux = p3U.x - 0.04;
+    const p2Uy = p3U.y - 0.12;
+    const p2Uz = p3U.z;
+
+    for (let i = 0; i <= numPoints; i++) {
+      const t = i / numPoints;
+      const it = 1.0 - t;
+      const b0 = it * it * it;
+      const b1 = 3.0 * it * it * t;
+      const b2 = 3.0 * it * t * t;
+      const b3 = t * t * t;
+
+      const x = b0 * p0U.x + b1 * p1Ux + b2 * p2Ux + b3 * p3U.x;
+      const y = b0 * p0U.y + b1 * p1Uy + b2 * p2Uy + b3 * p3U.y;
+      const z = b0 * p0U.z + b1 * p1Uz + b2 * p2Uz + b3 * p3U.z;
+
+      this.upperTubePositions[i * 3] = x;
+      this.upperTubePositions[i * 3 + 1] = y;
+      this.upperTubePositions[i * 3 + 2] = z;
+
+      this.upperTubePoints[i].set(x, y, z);
+    }
+    this.upperTubeLine.geometry.attributes.position.needsUpdate = true;
 
     // 2. Lower Tap to Carriage Lower Port
-    const pStartL = this.currentLowerTapWorld;
-    const pEndL = this.carriageManometerLowerPort;
-    const ctrl1L = new THREE.Vector3(pStartL.x - 0.02, pStartL.y + 0.20, (pStartL.z + pEndL.z) / 2);
-    const ctrl2L = new THREE.Vector3(pEndL.x + 0.02, pEndL.y - 0.12, pEndL.z);
-    const curveL = new THREE.CubicBezierCurve3(pStartL, ctrl1L, ctrl2L, pEndL);
-    this.lowerTubePoints = curveL.getPoints(20);
-    this.lowerTubeLine.geometry.setFromPoints(this.lowerTubePoints);
+    const p0L = this.currentLowerTapWorld;
+    const p3L = this.carriageManometerLowerPort;
+    const p1Lx = p0L.x - 0.02;
+    const p1Ly = p0L.y + 0.20;
+    const p1Lz = (p0L.z + p3L.z) * 0.5;
+    const p2Lx = p3L.x + 0.02;
+    const p2Ly = p3L.y - 0.12;
+    const p2Lz = p3L.z;
+
+    for (let i = 0; i <= numPoints; i++) {
+      const t = i / numPoints;
+      const it = 1.0 - t;
+      const b0 = it * it * it;
+      const b1 = 3.0 * it * it * t;
+      const b2 = 3.0 * it * t * t;
+      const b3 = t * t * t;
+
+      const x = b0 * p0L.x + b1 * p1Lx + b2 * p2Lx + b3 * p3L.x;
+      const y = b0 * p0L.y + b1 * p1Ly + b2 * p2Ly + b3 * p3L.y;
+      const z = b0 * p0L.z + b1 * p1Lz + b2 * p2Lz + b3 * p3L.z;
+
+      this.lowerTubePositions[i * 3] = x;
+      this.lowerTubePositions[i * 3 + 1] = y;
+      this.lowerTubePositions[i * 3 + 2] = z;
+
+      this.lowerTubePoints[i].set(x, y, z);
+    }
+    this.lowerTubeLine.geometry.attributes.position.needsUpdate = true;
   }
 
   // ==========================================================================
-  // Kinetic Wind Field: Volumetric Vapor Sheets & Luminous Micro-Tracers
+  // Kinetic Wind Field: Sculptural Aerodynamic Veil
   // ==========================================================================
 
   private createVaporSheetTexture(): THREE.CanvasTexture {
     const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 64;
+    canvas.width = 512;
+    canvas.height = 128;
     const ctx = canvas.getContext("2d");
     if (ctx) {
       // Soft vertical Gaussian falloff across ribbon height (V)
-      const gradV = ctx.createLinearGradient(0, 0, 0, 64);
+      const gradV = ctx.createLinearGradient(0, 0, 0, 128);
       gradV.addColorStop(0.0, "rgba(255, 255, 255, 0.0)");
-      gradV.addColorStop(0.2, "rgba(255, 255, 255, 0.35)");
-      gradV.addColorStop(0.5, "rgba(255, 255, 255, 0.95)");
-      gradV.addColorStop(0.8, "rgba(255, 255, 255, 0.35)");
+      gradV.addColorStop(0.18, "rgba(255, 255, 255, 0.40)");
+      gradV.addColorStop(0.50, "rgba(255, 255, 255, 0.98)");
+      gradV.addColorStop(0.82, "rgba(255, 255, 255, 0.40)");
       gradV.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
       ctx.fillStyle = gradV;
-      ctx.fillRect(0, 0, 256, 64);
+      ctx.fillRect(0, 0, 512, 128);
+
+      // Delicate longitudinal streamline striations
+      ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
+      for (let y = 16; y < 112; y += 12) {
+        ctx.fillRect(0, y, 512, 2);
+      }
 
       // Feather leading entrance (U) and trailing exit
-      const gradU = ctx.createLinearGradient(0, 0, 256, 0);
+      const gradU = ctx.createLinearGradient(0, 0, 512, 0);
       gradU.addColorStop(0.0, "rgba(0, 0, 0, 1.0)");
-      gradU.addColorStop(0.12, "rgba(0, 0, 0, 0.0)");
-      gradU.addColorStop(0.88, "rgba(0, 0, 0, 0.0)");
+      gradU.addColorStop(0.10, "rgba(0, 0, 0, 0.0)");
+      gradU.addColorStop(0.90, "rgba(0, 0, 0, 0.0)");
       gradU.addColorStop(1.0, "rgba(0, 0, 0, 1.0)");
       ctx.globalCompositeOperation = "destination-out";
       ctx.fillStyle = gradU;
-      ctx.fillRect(0, 0, 256, 64);
+      ctx.fillRect(0, 0, 512, 128);
     }
     const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
     return tex;
   }
@@ -1465,8 +1659,8 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     if (ctx) {
       const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
       grad.addColorStop(0.0, "rgba(255, 255, 255, 1.0)");
-      grad.addColorStop(0.35, "rgba(186, 230, 253, 0.85)");
-      grad.addColorStop(0.7, "rgba(56, 189, 248, 0.3)");
+      grad.addColorStop(0.35, "rgba(186, 230, 253, 0.90)");
+      grad.addColorStop(0.70, "rgba(86, 216, 245, 0.40)");
       grad.addColorStop(1.0, "rgba(0, 0, 0, 0.0)");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 32, 32);
@@ -1476,18 +1670,25 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
 
   private buildKineticWindField(): void {
     const numSteps = 40;
-    const vaporTexture = this.createVaporSheetTexture();
-    this.disposables.push(vaporTexture);
+    this.vaporTexture = this.createVaporSheetTexture();
+    this.disposables.push(this.vaporTexture);
 
     // 1. PRIMARY LAYER: 6 Broad Volumetric Vapor Sheets
-    // Width ~ 0.10 scene units (halfWidth = 0.052), soft gaussian falloff
-    const primarySpecs: { baseY: number; baseZ: number; halfWidth: number; layer: "upper" | "lower" | "outer"; color: number }[] = [
-      { baseY: 0.12, baseZ: -0.16, halfWidth: 0.052, layer: "upper", color: 0x56d8f5 },
-      { baseY: 0.20, baseZ: 0.08, halfWidth: 0.050, layer: "upper", color: 0x62c4f8 },
-      { baseY: 0.29, baseZ: -0.06, halfWidth: 0.048, layer: "upper", color: 0x78d4ff },
-      { baseY: -0.14, baseZ: -0.12, halfWidth: 0.050, layer: "lower", color: 0x38bdf8 },
-      { baseY: -0.23, baseZ: 0.14, halfWidth: 0.048, layer: "lower", color: 0x2ba6e6 },
-      { baseY: 0.38, baseZ: 0.02, halfWidth: 0.046, layer: "outer", color: 0x8ee0ff },
+    // Spatially layered across tunnel depth Z with width ~ 0.10-0.12 scene units
+    const primarySpecs: {
+      baseY: number;
+      baseZ: number;
+      halfWidth: number;
+      layer: "upper" | "lower" | "outer";
+      color: number;
+      flowSpeed: number;
+    }[] = [
+      { baseY: 0.14, baseZ: -0.16, halfWidth: 0.060, layer: "upper", color: 0x56d8f5, flowSpeed: 0.45 },
+      { baseY: 0.22, baseZ: 0.10, halfWidth: 0.058, layer: "upper", color: 0x78d4ff, flowSpeed: 0.48 },
+      { baseY: 0.31, baseZ: -0.06, halfWidth: 0.054, layer: "upper", color: 0x8ee0ff, flowSpeed: 0.42 },
+      { baseY: -0.14, baseZ: -0.12, halfWidth: 0.058, layer: "lower", color: 0x38bdf8, flowSpeed: 0.40 },
+      { baseY: -0.24, baseZ: 0.14, halfWidth: 0.052, layer: "lower", color: 0x2ba6e6, flowSpeed: 0.38 },
+      { baseY: 0.39, baseZ: 0.04, halfWidth: 0.048, layer: "outer", color: 0x62c4f8, flowSpeed: 0.36 },
     ];
 
     for (let i = 0; i < primarySpecs.length; i++) {
@@ -1495,29 +1696,36 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       const phaseOffset = (i / primarySpecs.length) * Math.PI * 2.0;
       this.createWindSheetRibbon(
         numSteps,
-        vaporTexture,
+        this.vaporTexture,
         spec.baseY,
         spec.baseZ,
         spec.halfWidth,
         spec.layer,
         true,
         spec.color,
-        0.18,
+        0.35,
         phaseOffset,
+        spec.flowSpeed,
       );
     }
 
     // 2. SUBORDINATE LAYER: 8 Slender Guidance Streamline Filaments
-    // Width ~ 0.018 scene units (halfWidth = 0.009), clear directional indicator
-    const filamentSpecs: { baseY: number; baseZ: number; layer: "upper" | "lower" | "outer"; color: number }[] = [
-      { baseY: 0.10, baseZ: -0.24, layer: "upper", color: 0xa0e8ff },
-      { baseY: 0.16, baseZ: -0.02, layer: "upper", color: 0x78d4ff },
-      { baseY: 0.24, baseZ: 0.18, layer: "upper", color: 0x62c4f8 },
-      { baseY: 0.33, baseZ: -0.18, layer: "upper", color: 0x56d8f5 },
-      { baseY: -0.11, baseZ: 0.06, layer: "lower", color: 0x38bdf8 },
-      { baseY: -0.18, baseZ: -0.22, layer: "lower", color: 0x2ba6e6 },
-      { baseY: -0.27, baseZ: 0.20, layer: "lower", color: 0x2098d6 },
-      { baseY: -0.34, baseZ: -0.08, layer: "outer", color: 0x8ee0ff },
+    // Precise guidance filaments (width ~ 0.020 scene units)
+    const filamentSpecs: {
+      baseY: number;
+      baseZ: number;
+      layer: "upper" | "lower" | "outer";
+      color: number;
+      flowSpeed: number;
+    }[] = [
+      { baseY: 0.10, baseZ: -0.24, layer: "upper", color: 0xa0e8ff, flowSpeed: 0.50 },
+      { baseY: 0.16, baseZ: -0.02, layer: "upper", color: 0x78d4ff, flowSpeed: 0.48 },
+      { baseY: 0.24, baseZ: 0.18, layer: "upper", color: 0x62c4f8, flowSpeed: 0.46 },
+      { baseY: 0.33, baseZ: -0.18, layer: "upper", color: 0x56d8f5, flowSpeed: 0.44 },
+      { baseY: -0.11, baseZ: 0.06, layer: "lower", color: 0x38bdf8, flowSpeed: 0.42 },
+      { baseY: -0.18, baseZ: -0.22, layer: "lower", color: 0x2ba6e6, flowSpeed: 0.40 },
+      { baseY: -0.27, baseZ: 0.20, layer: "lower", color: 0x2098d6, flowSpeed: 0.38 },
+      { baseY: -0.35, baseZ: -0.08, layer: "outer", color: 0x8ee0ff, flowSpeed: 0.36 },
     ];
 
     for (let i = 0; i < filamentSpecs.length; i++) {
@@ -1525,15 +1733,16 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       const phaseOffset = (i / filamentSpecs.length) * Math.PI * 2.0;
       this.createWindSheetRibbon(
         numSteps,
-        vaporTexture,
+        this.vaporTexture,
         spec.baseY,
         spec.baseZ,
         0.009,
         spec.layer,
         false,
         spec.color,
-        0.24,
+        0.32,
         phaseOffset,
+        spec.flowSpeed,
       );
     }
 
@@ -1558,9 +1767,8 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       this.windParticlePositions[i * 3 + 1] = 0;
       this.windParticlePositions[i * 3 + 2] = 0;
 
-      // Cyan / ice-white color
-      this.windParticleColors[i * 3] = 0.55 + prng() * 0.3;
-      this.windParticleColors[i * 3 + 1] = 0.88 + prng() * 0.12;
+      this.windParticleColors[i * 3] = 0.60 + prng() * 0.3;
+      this.windParticleColors[i * 3 + 1] = 0.90 + prng() * 0.10;
       this.windParticleColors[i * 3 + 2] = 1.0;
     }
 
@@ -1574,15 +1782,15 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       new THREE.BufferAttribute(this.windParticleColors, 3),
     );
 
-    const particleTex = this.createParticleTexture();
-    this.disposables.push(particleTex);
+    this.particleTexture = this.createParticleTexture();
+    this.disposables.push(this.particleTexture);
 
     this.windParticleMaterial = new THREE.PointsMaterial({
-      size: 0.038,
-      map: particleTex,
+      size: 0.046,
+      map: this.particleTexture,
       vertexColors: true,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.85,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -1605,6 +1813,7 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     color: number,
     baseOpacity: number,
     phaseOffset: number,
+    flowSpeed: number,
   ): void {
     const vertexCount = (numSteps + 1) * 2;
     const posArray = new Float32Array(vertexCount * 3);
@@ -1613,11 +1822,9 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
 
     for (let j = 0; j <= numSteps; j++) {
       const u = j / numSteps;
-      // Top vertex (2 * j)
-      uvArray[j * 4] = u;
+      uvArray[j * 4] = u * 2.0;
       uvArray[j * 4 + 1] = 1.0;
-      // Bot vertex (2 * j + 1)
-      uvArray[j * 4 + 2] = u;
+      uvArray[j * 4 + 2] = u * 2.0;
       uvArray[j * 4 + 3] = 0.0;
     }
 
@@ -1628,12 +1835,10 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       const top1 = 2 * (j + 1);
       const bot1 = 2 * (j + 1) + 1;
 
-      // Triangle 1
       indexArray[triIdx++] = top0;
       indexArray[triIdx++] = bot0;
       indexArray[triIdx++] = top1;
 
-      // Triangle 2
       indexArray[triIdx++] = top1;
       indexArray[triIdx++] = bot0;
       indexArray[triIdx++] = bot1;
@@ -1668,14 +1873,14 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       layer,
       isPrimaryVapor,
       phaseOffset,
+      flowSpeed,
     });
   }
 
   /**
-   * Evaluates streamline trajectory (x, y, z) at normalized distance u in [0, 1]
-   * for a given layer, baseY, baseZ, halfWidth, and angle of attack alphaRad.
-   * Uses smooth C1-continuous Hermite transitions and exact rotated NACA-2412 wing clearance.
-   * Writes into outVec to avoid per-frame heap allocations.
+   * Evaluates streamline trajectory (x, y, z) at normalized distance u in [0, 1].
+   * Uses smooth C1-continuous influence envelopes with exact zero-discontinuity endpoints
+   * and guaranteed positive clearance (> 0.035) from rotated NACA-2412 wing geometry.
    */
   private sampleStreamlinePoint(
     u: number,
@@ -1690,46 +1895,68 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     const sinAlpha = Math.sin(alphaRad);
     const cosAlpha = Math.cos(alphaRad);
 
-    // True chord bounds rotated around pivot (0, 0)
-    // NACA 2412 chord length = 0.60, pivot at quarter-chord
-    // LE unrotated: x = -0.15, TE unrotated: x = +0.45
     const xLE = -0.15 * cosAlpha;
     const xTE = 0.45 * cosAlpha;
 
     let y = baseY;
 
-    // 1. Upstream smooth influence (C1 Hermite smoothstep over [-0.65, xLE])
-    const xUpstreamStart = -0.65;
-    if (x >= xUpstreamStart && x < xLE) {
-      const xi = (x - xUpstreamStart) / (xLE - xUpstreamStart);
-      const sUp = xi * xi * (3.0 - 2.0 * xi); // C1 smoothstep
-      if (layer === "upper") {
-        y = baseY + (0.04 + 0.08 * sinAlpha) * sUp;
-      } else if (layer === "lower") {
-        y = baseY - (0.02 + 0.04 * sinAlpha) * sUp;
+    // Continuous displacement base
+    const deltaLE =
+      layer === "upper"
+        ? 0.045 + 0.09 * sinAlpha
+        : layer === "lower"
+          ? -(0.025 + 0.045 * sinAlpha)
+          : 0.015 + 0.03 * sinAlpha;
+
+    const deltaTE =
+      layer === "upper"
+        ? -0.10 * sinAlpha
+        : layer === "lower"
+          ? -0.06 * sinAlpha
+          : -0.02 * sinAlpha;
+
+    const xUpstreamStart = -0.80;
+    if (x < xLE) {
+      if (x > xUpstreamStart) {
+        const xi = (x - xUpstreamStart) / (xLE - xUpstreamStart);
+        const sUp = xi * xi * (3.0 - 2.0 * xi); // C1 smoothstep: 0 at start, 1 at xLE
+        y = baseY + deltaLE * sUp;
       }
-    } else if (x >= xLE && x <= xTE) {
-      // 2. Over-chord region: suction crest peaking near quarter-chord
-      const chordProgress = (x - xLE) / Math.max(0.01, xTE - xLE);
-      const s = 4.0 * chordProgress * (1.0 - chordProgress); // quadratic bell peaking at 0.5
-      if (layer === "upper") {
-        y = baseY + (0.06 + 0.12 * sinAlpha) * s;
-      } else if (layer === "lower") {
-        y = baseY - (0.03 + 0.05 * sinAlpha) * s;
-      }
+    } else if (x <= xTE) {
+      const tau = (x - xLE) / Math.max(0.01, xTE - xLE);
+      // Smooth linear blend between LE and TE endpoints + quadratic suction crest
+      const baseBlend = deltaLE * (1.0 - tau) + deltaTE * tau;
+      const crest =
+        layer === "upper"
+          ? (0.07 + 0.13 * sinAlpha) * Math.sin(Math.PI * tau)
+          : layer === "lower"
+            ? -(0.03 + 0.05 * sinAlpha) * Math.sin(Math.PI * tau)
+            : 0;
+
+      y = baseY + baseBlend + crest;
 
       // Exact rotated NACA-2412 surface clearance enforcement
       const xLoc = (x - xLE) * (0.60 / Math.max(0.01, xTE - xLE)) - 0.15;
       const xNorm = Math.min(1.0, Math.max(0.0, (xLoc + 0.15) / 0.60));
-      const yt = 0.60 * (0.2969 * Math.sqrt(xNorm) - 0.126 * xNorm - 0.3516 * xNorm * xNorm + 0.2843 * Math.pow(xNorm, 3) - 0.1036 * Math.pow(xNorm, 4));
-      const yc = xNorm < 0.4 ? (0.02 / 0.16) * (0.8 * xNorm - xNorm * xNorm) : (0.02 / 0.36) * (0.2 + 0.8 * xNorm - xNorm * xNorm);
+      const yt =
+        0.60 *
+        (0.2969 * Math.sqrt(xNorm) -
+          0.126 * xNorm -
+          0.3516 * xNorm * xNorm +
+          0.2843 * Math.pow(xNorm, 3) -
+          0.1036 * Math.pow(xNorm, 4));
+      const yc =
+        xNorm < 0.4
+          ? (0.02 / 0.16) * (0.8 * xNorm - xNorm * xNorm)
+          : (0.02 / 0.36) * (0.2 + 0.8 * xNorm - xNorm * xNorm);
+
       const yUpperFoilLocal = (yc + yt) * 0.60;
       const yLowerFoilLocal = (yc - yt) * 0.60;
 
       const yFoilUpperWorld = -xLoc * sinAlpha + yUpperFoilLocal * cosAlpha;
       const yFoilLowerWorld = -xLoc * sinAlpha + yLowerFoilLocal * cosAlpha;
 
-      const clearanceMargin = 0.045;
+      const clearanceMargin = 0.048; // strictly > 0.035
       if (layer === "upper") {
         const minY = yFoilUpperWorld + halfWidth + clearanceMargin;
         if (y < minY) y = minY;
@@ -1737,12 +1964,11 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
         const maxY = yFoilLowerWorld - halfWidth - clearanceMargin;
         if (y > maxY) y = maxY;
       }
-    } else if (x > xTE) {
-      // 3. Downstream wake: smooth downwash starting continuously at TE
+    } else {
+      // Downstream wake downwash decaying continuously from TE
       const dx = x - xTE;
-      const wakeEnvelope = (dx / 0.40) * Math.exp(-dx / 0.85); // peaks at dx = 0.40, smooth zero derivative at dx = 0
-      const downwashFactor = layer === "upper" ? -0.12 * sinAlpha : -0.07 * sinAlpha;
-      y = baseY + downwashFactor * wakeEnvelope;
+      const wakeDecay = Math.exp(-dx / 0.75);
+      y = baseY + deltaTE * wakeDecay;
     }
 
     outVec.set(x, y, baseZ);
@@ -1759,6 +1985,10 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       const positions = ribbon.geometry.attributes.position.array as Float32Array;
       const halfWidth = ribbon.halfWidth;
 
+      // 3D dimensional ribbon: spreads in both Y and Z for spatial thickness from 3/4 camera
+      const dySpread = halfWidth * 0.75;
+      const dzSpread = ribbon.isPrimaryVapor ? halfWidth * 0.60 : 0.0;
+
       for (let j = 0; j <= numSteps; j++) {
         const u = j / numSteps;
         const p = this.sampleStreamlinePoint(
@@ -1774,14 +2004,14 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
         // Top vertex of ribbon strip
         const topIdx = j * 6;
         positions[topIdx] = p.x;
-        positions[topIdx + 1] = p.y + halfWidth;
-        positions[topIdx + 2] = p.z;
+        positions[topIdx + 1] = p.y + dySpread;
+        positions[topIdx + 2] = p.z + dzSpread;
 
         // Bottom vertex of ribbon strip
         const botIdx = j * 6 + 3;
         positions[botIdx] = p.x;
-        positions[botIdx + 1] = p.y - halfWidth;
-        positions[botIdx + 2] = p.z;
+        positions[botIdx + 1] = p.y - dySpread;
+        positions[botIdx + 2] = p.z - dzSpread;
       }
 
       ribbon.geometry.attributes.position.needsUpdate = true;
@@ -1795,15 +2025,14 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
   private updateWindParticles(delta: number, velocity: number, alphaRad: number): void {
     if (velocity <= 0) return;
 
-    const baseSpeed = (velocity / FLIGHT_CONSTANTS.nominalVelocity) * 0.28;
+    const baseSpeed = (velocity / FLIGHT_CONSTANTS.nominalVelocity) * 0.32;
 
     for (let i = 0; i < this.windParticles.length; i++) {
       const p = this.windParticles[i];
       const sheet = this.windSheets[p.streamIndex];
 
-      // Local velocity boost over upper suction surface (Bernoulli acceleration)
       let localBoost = 1.0;
-      if (sheet.layer === "upper" && p.u >= 0.45 && p.u <= 0.65) {
+      if (sheet.layer === "upper" && p.u >= 0.40 && p.u <= 0.65) {
         localBoost = 1.0 + 0.85 * (1.0 + Math.sin(alphaRad));
       }
 
@@ -1837,32 +2066,41 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
   private setupCamerasAndFraming(): void {
     const width = this.container.clientWidth || 800;
     const height = this.container.clientHeight || 500;
-    const aspect = width / height;
+    const aspect = width / Math.max(1, height);
 
     this.camera = new THREE.PerspectiveCamera(34, aspect, 0.1, 100);
-    this.updateCameraForViewport(width);
-
+    this.updateCameraForViewport(width, height);
     this.renderer.setSize(width, height, false);
   }
 
-  private updateCameraForViewport(width: number): void {
+  private updateCameraForViewport(width: number, height: number = 440): void {
     if (!this.camera) return;
+    const aspect = width / Math.max(1, height);
 
-    if (width >= 900) {
-      // Desktop: 3/4 framing showing inlet, wing, balance meter, and blower unit
-      this.camera.position.set(0.15, 0.48, 4.8);
+    if (width >= 1200) {
+      // Full Desktop: refined 3/4 oblique reveal with room to breathe
+      const fitFactor = Math.max(1.0, 1.40 / aspect);
       this.camera.fov = 34;
-      this.camera.lookAt(0.12, 0.05, 0);
+      this.camera.position.set(1.10, 1.15 * fitFactor, 6.20 * fitFactor);
+      this.camera.lookAt(0.18, 0.04, 0);
+    } else if (width >= 900) {
+      // Compact Desktop
+      const fitFactor = Math.max(1.0, 1.30 / aspect);
+      this.camera.fov = 35;
+      this.camera.position.set(0.95, 1.05 * fitFactor, 6.00 * fitFactor);
+      this.camera.lookAt(0.16, 0.03, 0);
     } else if (width >= 700) {
-      // Tablet: intermediate framing
-      this.camera.position.set(0.08, 0.35, 4.6);
+      // Tablet column mode
+      const fitFactor = Math.max(1.0, 1.15 / aspect);
       this.camera.fov = 38;
-      this.camera.lookAt(0.06, 0.02, 0);
+      this.camera.position.set(0.55, 0.85 * fitFactor, 5.80 * fitFactor);
+      this.camera.lookAt(0.12, 0.02, 0);
     } else {
       // Mobile: compact integrated overlay behind copy
-      this.camera.position.set(0.0, 0.16, 4.2);
-      this.camera.fov = 43;
-      this.camera.lookAt(0.0, -0.05, 0);
+      const fitFactor = Math.max(1.0, 0.85 / Math.max(0.45, aspect));
+      this.camera.fov = 42;
+      this.camera.position.set(0.15, 0.35, 4.80 * fitFactor);
+      this.camera.lookAt(0.06, -0.04, 0);
     }
     this.camera.updateProjectionMatrix();
   }
@@ -1912,7 +2150,7 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     if (width <= 0 || height <= 0) return;
 
     this.camera.aspect = width / height;
-    this.updateCameraForViewport(width);
+    this.updateCameraForViewport(width, height);
     this.renderer.setSize(width, height, false);
     this.render();
   }
@@ -1951,7 +2189,6 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.isContextLost = false;
     this.state = this.isReducedMotion ? "static" : "running";
 
-    // Cleanly rebuild GPU resources without duplicating observers or listeners
     this.teardownSceneContent();
     this.buildSceneContent();
 
@@ -2020,18 +2257,27 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     // 4. Update Dynamic Pressure Tubing (maintains true connection to moving taps)
     this.updatePressureTubing();
 
-    // 5. Update Volumetric Wind Sheets Geometry & Luminous Intensity
+    // 5. Update Volumetric Wind Sheets Geometry & Flowing Longitudinal Motion
     this.updateWindFieldGeometry(cycle.alphaRad);
 
     const baseIntensity = cycle.streamlineIntensity;
     for (const ribbon of this.windSheets) {
-      const pulse = 0.5 + 0.5 * Math.sin(timeSeconds * 4.0 + ribbon.phaseOffset);
-      const targetOpacity = Math.max(0.02, baseIntensity * (ribbon.isPrimaryVapor ? 0.16 : 0.22) * (0.8 + 0.2 * pulse));
+      const pulse = 0.5 + 0.5 * Math.sin(timeSeconds * 3.5 + ribbon.phaseOffset);
+      const targetOpacity = Math.max(
+        0.02,
+        baseIntensity * (ribbon.isPrimaryVapor ? 0.38 : 0.36) * (0.85 + 0.15 * pulse),
+      );
       ribbon.material.opacity = targetOpacity;
+
+      // Flowing longitudinal UV animation
+      if (cycle.velocity > 0) {
+        const uvOffset = (timeSeconds * ribbon.flowSpeed * (cycle.velocity / 12.0)) % 1.0;
+        this.vaporTexture.offset.x = -uvOffset;
+      }
     }
 
     if (this.windParticleMaterial) {
-      this.windParticleMaterial.opacity = Math.max(0.02, baseIntensity * 0.75);
+      this.windParticleMaterial.opacity = Math.max(0.02, baseIntensity * 0.90);
     }
 
     // 6. Differential Manometer Liquid Column Height adjustment
@@ -2170,12 +2416,11 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       const box = new THREE.Box3().setFromObject(pad);
       footYVals.push(box.min.y);
     }
-    const footPlaneY = footYVals.length > 0 ? Math.min(...footYVals) : -0.88;
+    const footPlaneY = footYVals.length > 0 ? Math.min(...footYVals) : -0.86;
     const footPadsCoplanar =
       footYVals.length === 4 &&
       footYVals.every((y) => Math.abs(y - footPlaneY) < 0.005);
 
-    // Check non-foot geometry does not protrude below footPlaneY
     this.baseAndRailsGroup.updateWorldMatrix(true, true);
     this.testSectionGroup.updateWorldMatrix(true, true);
     this.inletBellmouthGroup.updateWorldMatrix(true, true);
