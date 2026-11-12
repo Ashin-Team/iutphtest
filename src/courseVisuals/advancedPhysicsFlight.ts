@@ -808,6 +808,62 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     rearRail.position.set(0.08, -0.68, -0.44);
     this.baseAndRailsGroup.add(rearRail);
 
+    // Structural Transverse Cross-Tie Mounting Plinths (خرک‌های تکیه‌گاه ریل)
+    const plinthMat = new THREE.MeshStandardMaterial({
+      color: 0x1a2434,
+      roughness: 0.32,
+      metalness: 0.82,
+    });
+    const plinthGeo = new THREE.BoxGeometry(0.22, 0.05, 1.02);
+    this.disposables.push(plinthMat, plinthGeo);
+
+    const saddleGeo = new THREE.BoxGeometry(0.12, 0.045, 0.08);
+    const brassBoltMat = new THREE.MeshStandardMaterial({
+      color: 0xd4af37,
+      roughness: 0.25,
+      metalness: 0.88,
+    });
+    const boltGeo = new THREE.CylinderGeometry(0.010, 0.010, 0.02, 12);
+    this.disposables.push(saddleGeo, brassBoltMat, boltGeo);
+
+    // Left and Right Cross-Tie Plinths under Rails
+    const plinthXPositions = [-1.60, 1.60];
+    for (const px of plinthXPositions) {
+      const plinth = new THREE.Mesh(plinthGeo, plinthMat);
+      plinth.position.set(px, -0.71, 0);
+      this.baseAndRailsGroup.add(plinth);
+
+      // Saddle clamps locking each rail to the plinth
+      for (const rz of [-0.44, 0.44]) {
+        const saddle = new THREE.Mesh(saddleGeo, plinthMat);
+        saddle.position.set(px, -0.66, rz);
+        this.baseAndRailsGroup.add(saddle);
+
+        const bolt1 = new THREE.Mesh(boltGeo, brassBoltMat);
+        bolt1.position.set(px - 0.035, -0.635, rz);
+        this.baseAndRailsGroup.add(bolt1);
+
+        const bolt2 = new THREE.Mesh(boltGeo, brassBoltMat);
+        bolt2.position.set(px + 0.035, -0.635, rz);
+        this.baseAndRailsGroup.add(bolt2);
+      }
+    }
+
+    // Structural Vertical Support Risers connecting the Rails to Test Section framing corners
+    const riserGeo = new THREE.BoxGeometry(0.046, 0.26, 0.046);
+    this.disposables.push(riserGeo);
+    const riserPositions = [
+      [-1.33, -0.55, 0.40],
+      [-1.33, -0.55, -0.40],
+      [1.33, -0.55, 0.40],
+      [1.33, -0.55, -0.40],
+    ];
+    for (const [rx, ry, rz] of riserPositions) {
+      const riser = new THREE.Mesh(riserGeo, plinthMat);
+      riser.position.set(rx, ry, rz);
+      this.baseAndRailsGroup.add(riser);
+    }
+
     // Millimeter-Graduated Measurement Ruler (خط‌کش مدرج, Figure 2 Item 6)
     this.rulerTexture = this.createRulerTexture();
     this.disposables.push(this.rulerTexture);
@@ -824,12 +880,12 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.baseAndRailsGroup.add(this.graduatedRulerMesh);
     this.disposables.push(rulerGeo, rulerMat);
 
-    // Four Leveling Feet with Knurled Brass Collars and Rubber Contact Pads
+    // Four Leveling Feet with Continuous Threaded Studs, Knurled Brass Collars and Rubber Pads
     const footPositions = [
-      [-1.8, -0.84, -0.44],
-      [1.8, -0.84, -0.44],
-      [-1.8, -0.84, 0.44],
-      [1.8, -0.84, 0.44],
+      [-1.60, -0.44],
+      [1.60, -0.44],
+      [-1.60, 0.44],
+      [1.60, 0.44],
     ];
 
     const footPadMat = new THREE.MeshStandardMaterial({
@@ -842,24 +898,38 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       roughness: 0.28,
       metalness: 0.88,
     });
-    this.disposables.push(footPadMat, footCollarMat);
+    const stemMat = new THREE.MeshStandardMaterial({
+      color: 0xdae6f2,
+      roughness: 0.16,
+      metalness: 0.94,
+    });
+    this.disposables.push(footPadMat, footCollarMat, stemMat);
 
-    for (const [fx, fy, fz] of footPositions) {
+    const padGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.04, 20);
+    const collarGeo = new THREE.CylinderGeometry(0.060, 0.060, 0.035, 20);
+    const stemGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.10, 16);
+    this.disposables.push(padGeo, collarGeo, stemGeo);
+
+    for (const [fx, fz] of footPositions) {
       const footGroup = new THREE.Group();
-      footGroup.position.set(fx, fy, fz);
+      // Set foot group position at ground contact plane: y = -0.84
+      footGroup.position.set(fx, -0.84, fz);
 
-      const padGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.04, 16);
+      // Continuous threaded stainless stem extending from plinth bottom (y = -0.735) into collar
+      const stemMesh = new THREE.Mesh(stemGeo, stemMat);
+      stemMesh.position.y = 0.06;
+      footGroup.add(stemMesh);
+
+      // Knurled Brass Leveling Collar
+      const collarMesh = new THREE.Mesh(collarGeo, footCollarMat);
+      collarMesh.position.y = 0.02;
+      footGroup.add(collarMesh);
+
+      // Elastomeric Contact Pad resting coplanar on bench
       const padMesh = new THREE.Mesh(padGeo, footPadMat);
       padMesh.position.y = -0.02;
       footGroup.add(padMesh);
       this.levelingFootPads.push(padMesh);
-      this.disposables.push(padGeo);
-
-      const collarGeo = new THREE.CylinderGeometry(0.060, 0.060, 0.035, 16);
-      const collarMesh = new THREE.Mesh(collarGeo, footCollarMat);
-      collarMesh.position.y = 0.02;
-      footGroup.add(collarMesh);
-      this.disposables.push(collarGeo);
 
       this.baseAndRailsGroup.add(footGroup);
     }
@@ -1674,21 +1744,22 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     this.disposables.push(this.vaporTexture);
 
     // 1. PRIMARY LAYER: 6 Broad Volumetric Vapor Sheets
-    // Spatially layered across tunnel depth Z with width ~ 0.10-0.12 scene units
+    // Spatially layered across tunnel depth Z with width ~ 0.08-0.09 scene units
+    // Strictly contained within duct volume (ceiling at y=0.38, floor at y=-0.38)
     const primarySpecs: {
       baseY: number;
       baseZ: number;
       halfWidth: number;
-      layer: "upper" | "lower" | "outer";
+      layer: "upper" | "lower";
       color: number;
       flowSpeed: number;
     }[] = [
-      { baseY: 0.14, baseZ: -0.16, halfWidth: 0.060, layer: "upper", color: 0x56d8f5, flowSpeed: 0.45 },
-      { baseY: 0.22, baseZ: 0.10, halfWidth: 0.058, layer: "upper", color: 0x78d4ff, flowSpeed: 0.48 },
-      { baseY: 0.31, baseZ: -0.06, halfWidth: 0.054, layer: "upper", color: 0x8ee0ff, flowSpeed: 0.42 },
-      { baseY: -0.14, baseZ: -0.12, halfWidth: 0.058, layer: "lower", color: 0x38bdf8, flowSpeed: 0.40 },
-      { baseY: -0.24, baseZ: 0.14, halfWidth: 0.052, layer: "lower", color: 0x2ba6e6, flowSpeed: 0.38 },
-      { baseY: 0.39, baseZ: 0.04, halfWidth: 0.048, layer: "outer", color: 0x62c4f8, flowSpeed: 0.36 },
+      { baseY: 0.12, baseZ: -0.16, halfWidth: 0.042, layer: "upper", color: 0x56d8f5, flowSpeed: 0.45 },
+      { baseY: 0.18, baseZ: 0.10, halfWidth: 0.045, layer: "upper", color: 0x78d4ff, flowSpeed: 0.48 },
+      { baseY: 0.25, baseZ: -0.06, halfWidth: 0.040, layer: "upper", color: 0x8ee0ff, flowSpeed: 0.42 },
+      { baseY: -0.12, baseZ: -0.12, halfWidth: 0.042, layer: "lower", color: 0x38bdf8, flowSpeed: 0.40 },
+      { baseY: -0.18, baseZ: 0.14, halfWidth: 0.045, layer: "lower", color: 0x2ba6e6, flowSpeed: 0.38 },
+      { baseY: -0.25, baseZ: 0.02, halfWidth: 0.040, layer: "lower", color: 0x2098d6, flowSpeed: 0.36 },
     ];
 
     for (let i = 0; i < primarySpecs.length; i++) {
@@ -1710,22 +1781,22 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     }
 
     // 2. SUBORDINATE LAYER: 8 Slender Guidance Streamline Filaments
-    // Precise guidance filaments (width ~ 0.020 scene units)
+    // Precise guidance filaments (width ~ 0.016 scene units) strictly bounded
     const filamentSpecs: {
       baseY: number;
       baseZ: number;
-      layer: "upper" | "lower" | "outer";
+      layer: "upper" | "lower";
       color: number;
       flowSpeed: number;
     }[] = [
-      { baseY: 0.10, baseZ: -0.24, layer: "upper", color: 0xa0e8ff, flowSpeed: 0.50 },
-      { baseY: 0.16, baseZ: -0.02, layer: "upper", color: 0x78d4ff, flowSpeed: 0.48 },
-      { baseY: 0.24, baseZ: 0.18, layer: "upper", color: 0x62c4f8, flowSpeed: 0.46 },
-      { baseY: 0.33, baseZ: -0.18, layer: "upper", color: 0x56d8f5, flowSpeed: 0.44 },
-      { baseY: -0.11, baseZ: 0.06, layer: "lower", color: 0x38bdf8, flowSpeed: 0.42 },
-      { baseY: -0.18, baseZ: -0.22, layer: "lower", color: 0x2ba6e6, flowSpeed: 0.40 },
-      { baseY: -0.27, baseZ: 0.20, layer: "lower", color: 0x2098d6, flowSpeed: 0.38 },
-      { baseY: -0.35, baseZ: -0.08, layer: "outer", color: 0x8ee0ff, flowSpeed: 0.36 },
+      { baseY: 0.090, baseZ: -0.22, layer: "upper", color: 0xa0e8ff, flowSpeed: 0.50 },
+      { baseY: 0.145, baseZ: -0.02, layer: "upper", color: 0x78d4ff, flowSpeed: 0.48 },
+      { baseY: 0.205, baseZ: 0.18, layer: "upper", color: 0x62c4f8, flowSpeed: 0.46 },
+      { baseY: 0.270, baseZ: -0.14, layer: "upper", color: 0x56d8f5, flowSpeed: 0.44 },
+      { baseY: -0.090, baseZ: 0.06, layer: "lower", color: 0x38bdf8, flowSpeed: 0.42 },
+      { baseY: -0.145, baseZ: -0.22, layer: "lower", color: 0x2ba6e6, flowSpeed: 0.40 },
+      { baseY: -0.205, baseZ: 0.20, layer: "lower", color: 0x2098d6, flowSpeed: 0.38 },
+      { baseY: -0.270, baseZ: -0.08, layer: "lower", color: 0x2098d6, flowSpeed: 0.36 },
     ];
 
     for (let i = 0; i < filamentSpecs.length; i++) {
@@ -1971,6 +2042,20 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       y = baseY + deltaTE * wakeDecay;
     }
 
+    // Strict vertical duct containment envelope enforcement (ceiling & floor boundaries)
+    let tunnelRadius = 0.355;
+    if (x < -1.35) {
+      const u = Math.max(0, Math.min(1, (-1.35 - x) / 0.95));
+      tunnelRadius = 0.31 + 0.15 * Math.pow(u, 1.8);
+    } else if (x > 1.35) {
+      const u = Math.max(0, Math.min(1, (x - 1.35) / 0.835));
+      tunnelRadius = 0.31 + 0.10 * u;
+    }
+    const maxContainmentY = tunnelRadius - halfWidth * 0.75 - 0.012;
+    const minContainmentY = -tunnelRadius + halfWidth * 0.75 + 0.012;
+    if (y > maxContainmentY) y = maxContainmentY;
+    if (y < minContainmentY) y = minContainmentY;
+
     outVec.set(x, y, baseZ);
     return outVec;
   }
@@ -2097,10 +2182,11 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       this.camera.lookAt(0.12, 0.02, 0);
     } else {
       // Mobile: compact integrated overlay behind copy
-      const fitFactor = Math.max(1.0, 0.85 / Math.max(0.45, aspect));
-      this.camera.fov = 42;
-      this.camera.position.set(0.15, 0.35, 4.80 * fitFactor);
-      this.camera.lookAt(0.06, -0.04, 0);
+      // Reframe to bring central chamber, cambered wing, and flow into prominence
+      const fitFactor = Math.max(1.0, 0.88 / Math.max(0.42, aspect));
+      this.camera.fov = 39;
+      this.camera.position.set(0.30, 0.16, 4.10 * fitFactor);
+      this.camera.lookAt(0.10, 0.04, 0);
     }
     this.camera.updateProjectionMatrix();
   }
@@ -2351,6 +2437,8 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     windRibbonCount: number;
     vaporSheetCount: number;
     streamlineFilamentCount: number;
+    streamlineEnvelopeMaxY: number;
+    streamlineEnvelopeMinY: number;
   } {
     this.airfoilAssemblyGroup.updateWorldMatrix(true, true);
     this.pivotShaftMesh.updateWorldMatrix(true, true);
@@ -2395,6 +2483,8 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
 
     // Streamline Clearance Min across all ribbon vertices from rotated airfoil
     let streamlineClearanceMin = Infinity;
+    let streamlineEnvelopeMaxY = -Infinity;
+    let streamlineEnvelopeMinY = Infinity;
     for (const ribbon of this.windSheets) {
       const positions = ribbon.geometry.attributes.position.array as Float32Array;
       for (let i = 0; i < positions.length; i += 3) {
@@ -2405,6 +2495,10 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
           if (dy < streamlineClearanceMin) {
             streamlineClearanceMin = dy;
           }
+        }
+        if (sx >= -1.2 && sx <= 1.2) {
+          if (sy > streamlineEnvelopeMaxY) streamlineEnvelopeMaxY = sy;
+          if (sy < streamlineEnvelopeMinY) streamlineEnvelopeMinY = sy;
         }
       }
     }
@@ -2474,6 +2568,8 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       windRibbonCount: this.windSheets.length,
       vaporSheetCount,
       streamlineFilamentCount,
+      streamlineEnvelopeMaxY,
+      streamlineEnvelopeMinY,
     };
   }
 

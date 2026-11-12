@@ -2366,7 +2366,7 @@ footer p {
   }
   .course-hero-lab-advanced-physics .course-hero-inner {
     position: relative;
-    min-height: 340px;
+    min-height: 350px;
     display: flex;
     flex-direction: column;
     align-items: center;

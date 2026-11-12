@@ -234,6 +234,8 @@ test("flight physics 3D apparatus invariants: corrected inlet lathe axis, diffus
       streamlineFilamentCount: inv15.streamlineFilamentCount,
       particleCount: inv15.particleCount,
       windRibbonCount: inv15.windRibbonCount,
+      streamlineEnvelopeMaxY: inv15.streamlineEnvelopeMaxY,
+      streamlineEnvelopeMinY: inv15.streamlineEnvelopeMinY,
     };
   });
 
@@ -285,6 +287,10 @@ test("flight physics 3D apparatus invariants: corrected inlet lathe axis, diffus
   expect(invariants.streamlineFilamentCount).toBe(8);
   expect(invariants.windRibbonCount).toBe(14);
   expect(invariants.particleCount).toBe(120);
+
+  // 9. Duct containment: airflow stays strictly within chamber bounds (ceiling ~ 0.38, floor ~ -0.38)
+  expect(invariants.streamlineEnvelopeMaxY).toBeLessThan(0.36);
+  expect(invariants.streamlineEnvelopeMinY).toBeGreaterThan(-0.36);
 });
 
 // ============================================================================
