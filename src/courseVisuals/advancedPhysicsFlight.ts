@@ -324,6 +324,126 @@ export function sampleWindTunnelCycle(timeSeconds: number): FlightCycleState {
 }
 
 // ============================================================================
+// 1b. Responsive Framing & Geometric Perspective Fit Engine (V7 Architecture)
+// ============================================================================
+
+export type FlightLayoutMode = "desktop" | "tablet" | "mobile";
+
+/**
+ * Resolves the layout composition mode from the window/viewport width,
+ * matching the CSS breakpoints (@media (max-width: 899px) and (max-width: 699px)).
+ * Decoupled from canvas/stage dimensions.
+ */
+export function resolveFlightLayoutMode(windowWidth?: number): FlightLayoutMode {
+  const w =
+    windowWidth !== undefined
+      ? windowWidth
+      : typeof window !== "undefined"
+        ? window.innerWidth
+        : 1200;
+  if (w >= 900) return "desktop";
+  if (w >= 700) return "tablet";
+  return "mobile";
+}
+
+/**
+ * 3D bounding landmarks of the complete apparatus envelope (X: [-2.36, 2.72], Y: [-0.88, 0.90], Z: [-0.50, 0.50]).
+ * Includes intake bellmouth mouth, test chamber, diffuser, blower motor, stands, feet, and sector force meter.
+ */
+export const FULL_APPARATUS_CORNERS: THREE.Vector3[] = [
+  new THREE.Vector3(-2.36, -0.88, -0.50),
+  new THREE.Vector3(-2.36, -0.88, 0.50),
+  new THREE.Vector3(-2.36, 0.90, -0.50),
+  new THREE.Vector3(-2.36, 0.90, 0.50),
+  new THREE.Vector3(2.72, -0.88, -0.50),
+  new THREE.Vector3(2.72, -0.88, 0.50),
+  new THREE.Vector3(2.72, 0.90, -0.50),
+  new THREE.Vector3(2.72, 0.90, 0.50),
+];
+
+/**
+ * 3D bounding landmarks for intentional mobile behind-copy focus (X: [-1.55, 1.55], Y: [-0.88, 0.90], Z: [-0.45, 0.45]).
+ * Centers on the transparent test section, cambered NACA-2412 airfoil, and kinetic flow field.
+ */
+export const MOBILE_FOCUS_CORNERS: THREE.Vector3[] = [
+  new THREE.Vector3(-1.55, -0.88, -0.45),
+  new THREE.Vector3(-1.55, -0.88, 0.45),
+  new THREE.Vector3(-1.55, 0.90, -0.45),
+  new THREE.Vector3(-1.55, 0.90, 0.45),
+  new THREE.Vector3(1.55, -0.88, -0.45),
+  new THREE.Vector3(1.55, -0.88, 0.45),
+  new THREE.Vector3(1.55, 0.90, -0.45),
+  new THREE.Vector3(1.55, 0.90, 0.45),
+];
+
+/**
+ * Solves the exact camera distance required to fit a set of 3D landmarks
+ * inside the camera frustum at arbitrary aspect ratios and three-quarter angles.
+ */
+export function computePerspectiveFitDistance(
+  corners: THREE.Vector3[],
+  target: THREE.Vector3,
+  cameraDir: THREE.Vector3,
+  stageAspect: number,
+  fovDegrees: number,
+  safeMargin = 0.92,
+): number {
+  const tanHalfV = Math.tan(((fovDegrees * Math.PI) / 180) * 0.5);
+  const tanHalfH = tanHalfV * Math.max(0.1, stageAspect);
+
+  // Camera coordinate basis vectors
+  const f = new THREE.Vector3().copy(cameraDir).negate().normalize(); // forward into scene
+  const up = new THREE.Vector3(0, 1, 0);
+  const r = new THREE.Vector3().crossVectors(f, up).normalize(); // right
+  const v = new THREE.Vector3().crossVectors(r, f).normalize(); // up
+
+  let requiredD = 0;
+
+  for (const p of corners) {
+    const deltaX = p.x - target.x;
+    const deltaY = p.y - target.y;
+    const deltaZ = p.z - target.z;
+
+    const xCam = deltaX * r.x + deltaY * r.y + deltaZ * r.z;
+    const yCam = deltaX * v.x + deltaY * v.y + deltaZ * v.z;
+    const deltaFwd = deltaX * f.x + deltaY * f.y + deltaZ * f.z;
+
+    const dForX = Math.abs(xCam) / (tanHalfH * safeMargin) - deltaFwd;
+    const dForY = Math.abs(yCam) / (tanHalfV * safeMargin) - deltaFwd;
+
+    const dPoint = Math.max(dForX, dForY);
+    if (dPoint > requiredD) {
+      requiredD = dPoint;
+    }
+  }
+
+  return Math.max(2.0, requiredD);
+}
+
+export interface FramingDiagnostics {
+  layoutMode: FlightLayoutMode;
+  windowWidth: number;
+  stageWidth: number;
+  stageHeight: number;
+  stageAspect: number;
+  cameraFov: number;
+  cameraAspect: number;
+  cameraPosition: { x: number; y: number; z: number };
+  cameraTarget: { x: number; y: number; z: number };
+  cameraDistance: number;
+  projectedBounds: { minX: number; maxX: number; minY: number; maxY: number };
+  landmarks: {
+    inletMouth: { ndcX: number; ndcY: number; inFront: boolean };
+    wingPivot: { ndcX: number; ndcY: number; inFront: boolean };
+    blowerMotor: { ndcX: number; ndcY: number; inFront: boolean };
+    sectorGauge: { ndcX: number; ndcY: number; inFront: boolean };
+    footLeft: { ndcX: number; ndcY: number; inFront: boolean };
+    footRight: { ndcX: number; ndcY: number; inFront: boolean };
+  };
+  isFullyContained: boolean;
+}
+
+// ============================================================================
 // 2. Airfoil Geometry Generation (NACA-2412 Specimen)
 // ============================================================================
 
@@ -427,6 +547,8 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
   private renderer!: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera!: THREE.PerspectiveCamera;
+  private currentLayoutMode: FlightLayoutMode = "desktop";
+  private currentTarget = new THREE.Vector3(0.18, 0.04, 0);
 
   // Scene Hierarchy Groups
   private rigRootGroup = new THREE.Group();
@@ -2145,49 +2267,95 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
   }
 
   // ==========================================================================
-  // Responsive Framing & Camera Setup
+  // Responsive Framing & Camera Setup (V7 Geometric Perspective Fit)
   // ==========================================================================
 
   private setupCamerasAndFraming(): void {
-    const width = this.container.clientWidth || 800;
-    const height = this.container.clientHeight || 500;
-    const aspect = width / Math.max(1, height);
+    const stageWidth = this.container.clientWidth || 620;
+    const stageHeight = this.container.clientHeight || 440;
+    const windowWidth = typeof window !== "undefined" ? window.innerWidth : 1200;
 
-    this.camera = new THREE.PerspectiveCamera(34, aspect, 0.1, 100);
-    this.updateCameraForViewport(width, height);
-    this.renderer.setSize(width, height, false);
+    this.camera = new THREE.PerspectiveCamera(34, stageWidth / Math.max(1, stageHeight), 0.1, 100);
+    this.updateCameraForViewport(stageWidth, stageHeight, windowWidth);
+    this.renderer.setSize(stageWidth, stageHeight, false);
   }
 
-  private updateCameraForViewport(width: number, height: number = 440): void {
-    if (!this.camera) return;
-    const aspect = width / Math.max(1, height);
+  public updateCameraForViewport(
+    stageWidth: number,
+    stageHeight: number,
+    windowWidth?: number,
+  ): void {
+    if (!this.camera || stageWidth <= 0 || stageHeight <= 0) return;
+    const stageAspect = stageWidth / stageHeight;
+    const wWin =
+      windowWidth !== undefined
+        ? windowWidth
+        : typeof window !== "undefined"
+          ? window.innerWidth
+          : 1200;
+    const mode = resolveFlightLayoutMode(wWin);
+    this.currentLayoutMode = mode;
 
-    if (width >= 1200) {
-      // Full Desktop: refined 3/4 oblique reveal with room to breathe
-      const fitFactor = Math.max(1.0, 1.40 / aspect);
-      this.camera.fov = 34;
-      this.camera.position.set(1.10, 1.15 * fitFactor, 6.20 * fitFactor);
-      this.camera.lookAt(0.18, 0.04, 0);
-    } else if (width >= 900) {
-      // Compact Desktop
-      const fitFactor = Math.max(1.0, 1.30 / aspect);
-      this.camera.fov = 35;
-      this.camera.position.set(0.95, 1.05 * fitFactor, 6.00 * fitFactor);
-      this.camera.lookAt(0.16, 0.03, 0);
-    } else if (width >= 700) {
-      // Tablet column mode
-      const fitFactor = Math.max(1.0, 1.15 / aspect);
-      this.camera.fov = 38;
-      this.camera.position.set(0.55, 0.85 * fitFactor, 5.80 * fitFactor);
-      this.camera.lookAt(0.12, 0.02, 0);
+    if (mode === "desktop") {
+      // Desktop split layout (viewport >= 900px, stage ~ 390px - 620px)
+      // Must contain full apparatus from intake mouth (-2.30) to motor (2.70)
+      const fov = 34;
+      this.camera.fov = fov;
+      this.currentTarget.set(0.18, 0.04, 0);
+      const camDir = new THREE.Vector3(1.05, 1.10, 5.80).normalize();
+      const fitDistance = computePerspectiveFitDistance(
+        FULL_APPARATUS_CORNERS,
+        this.currentTarget,
+        camDir,
+        stageAspect,
+        fov,
+        0.92,
+      );
+      this.camera.position
+        .copy(this.currentTarget)
+        .addScaledVector(camDir, fitDistance);
+      this.camera.lookAt(this.currentTarget);
+    } else if (mode === "tablet") {
+      // Tablet single-column stacked overlay (700px <= viewport < 900px, aspect ~ 1.9 - 2.5)
+      // Preserves excellent wide-angle complete apparatus reveal
+      const fov = 35;
+      this.camera.fov = fov;
+      this.currentTarget.set(0.18, 0.04, 0);
+      const camDir = new THREE.Vector3(0.55, 0.85, 5.80).normalize();
+      const fitDistance = computePerspectiveFitDistance(
+        FULL_APPARATUS_CORNERS,
+        this.currentTarget,
+        camDir,
+        stageAspect,
+        fov,
+        0.90,
+      );
+      this.camera.position
+        .copy(this.currentTarget)
+        .addScaledVector(camDir, fitDistance);
+      this.camera.lookAt(this.currentTarget);
     } else {
-      // Mobile: compact integrated overlay behind copy
-      // Reframe to bring central chamber, cambered wing, and flow into prominence
-      const fitFactor = Math.max(1.0, 0.88 / Math.max(0.42, aspect));
-      this.camera.fov = 39;
-      this.camera.position.set(0.30, 0.16, 4.10 * fitFactor);
-      this.camera.lookAt(0.10, 0.04, 0);
+      // Mobile portrait integrated behind-copy composition (viewport < 700px)
+      // Focuses on central test chamber, wing, and flow field
+      const fov = 39;
+      this.camera.fov = fov;
+      this.currentTarget.set(0.06, 0.06, 0);
+      const camDir = new THREE.Vector3(0.24, 0.28, 4.20).normalize();
+      const fitDistance = computePerspectiveFitDistance(
+        MOBILE_FOCUS_CORNERS,
+        this.currentTarget,
+        camDir,
+        stageAspect,
+        fov,
+        0.92,
+      );
+      this.camera.position
+        .copy(this.currentTarget)
+        .addScaledVector(camDir, fitDistance);
+      this.camera.lookAt(this.currentTarget);
     }
+
+    this.camera.aspect = stageAspect;
     this.camera.updateProjectionMatrix();
   }
 
@@ -2231,13 +2399,13 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
 
   private handleResize(): void {
     if (!this.renderer || !this.camera || this.isDisposed) return;
-    const width = this.container.clientWidth;
-    const height = this.container.clientHeight;
-    if (width <= 0 || height <= 0) return;
+    const stageWidth = this.container.clientWidth;
+    const stageHeight = this.container.clientHeight;
+    if (stageWidth <= 0 || stageHeight <= 0) return;
+    const windowWidth = typeof window !== "undefined" ? window.innerWidth : 1200;
 
-    this.camera.aspect = width / height;
-    this.updateCameraForViewport(width, height);
-    this.renderer.setSize(width, height, false);
+    this.updateCameraForViewport(stageWidth, stageHeight, windowWidth);
+    this.renderer.setSize(stageWidth, stageHeight, false);
     this.render();
   }
 
@@ -2570,6 +2738,78 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       streamlineFilamentCount,
       streamlineEnvelopeMaxY,
       streamlineEnvelopeMinY,
+    };
+  }
+
+  /**
+   * Diagnostic assessment of projected bounding extents and critical landmarks in NDC space [-1, 1].
+   * Used by automated QA suites to assert full apparatus visibility and absence of clipping.
+   */
+  public getFramingDiagnostics(): FramingDiagnostics {
+    const stageWidth = this.container.clientWidth || 1;
+    const stageHeight = this.container.clientHeight || 1;
+    const windowWidth = typeof window !== "undefined" ? window.innerWidth : 1200;
+    const stageAspect = stageWidth / stageHeight;
+
+    this.camera.updateMatrixWorld(true);
+
+    const projectPoint = (x: number, y: number, z: number) => {
+      const p = new THREE.Vector3(x, y, z);
+      p.project(this.camera);
+      return {
+        ndcX: p.x,
+        ndcY: p.y,
+        inFront: p.z > -1 && p.z < 1,
+      };
+    };
+
+    const landmarks = {
+      inletMouth: projectPoint(-2.30, 0, 0),
+      wingPivot: projectPoint(0, 0, 0),
+      blowerMotor: projectPoint(2.70, 0, 0),
+      sectorGauge: projectPoint(-0.22, 0.85, 0.45),
+      footLeft: projectPoint(-1.60, -0.86, 0.44),
+      footRight: projectPoint(1.60, -0.86, 0.44),
+    };
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    for (const corner of FULL_APPARATUS_CORNERS) {
+      const p = corner.clone().project(this.camera);
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+
+    const isFullyContained =
+      minX >= -1.0 && maxX <= 1.0 && minY >= -1.0 && maxY <= 1.0;
+
+    return {
+      layoutMode: this.currentLayoutMode,
+      windowWidth,
+      stageWidth,
+      stageHeight,
+      stageAspect,
+      cameraFov: this.camera.fov,
+      cameraAspect: this.camera.aspect,
+      cameraPosition: {
+        x: this.camera.position.x,
+        y: this.camera.position.y,
+        z: this.camera.position.z,
+      },
+      cameraTarget: {
+        x: this.currentTarget.x,
+        y: this.currentTarget.y,
+        z: this.currentTarget.z,
+      },
+      cameraDistance: this.camera.position.distanceTo(this.currentTarget),
+      projectedBounds: { minX, maxX, minY, maxY },
+      landmarks,
+      isFullyContained,
     };
   }
 
