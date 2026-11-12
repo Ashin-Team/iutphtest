@@ -347,18 +347,45 @@ export function resolveFlightLayoutMode(windowWidth?: number): FlightLayoutMode 
 }
 
 /**
- * 3D bounding landmarks of the complete apparatus envelope (X: [-2.36, 2.72], Y: [-0.88, 0.90], Z: [-0.50, 0.50]).
- * Includes intake bellmouth mouth, test chamber, diffuser, blower motor, stands, feet, and sector force meter.
+ * 3D bounding envelope points of the complete apparatus silhouette.
+ * Represents the true physical extremities of all key components:
+ * - Intake bellmouth lip on the left (X = -2.32 to -2.30, R = 0.38)
+ * - Suction blower motor casing on the right (X = 2.65 to 2.72, R = 0.22)
+ * - Overhead sector force meter & bridge at the top (Y = 0.85 to 0.90, Z = 0.25 to 0.44)
+ * - Lab stand leveling feet & plinths at the bottom (Y = -0.86, X = +/-1.60, Z = +/-0.44)
+ * - Test chamber structural framing corners (X = +/-1.35, Y = +/-0.40, Z = +/-0.35)
  */
 export const FULL_APPARATUS_CORNERS: THREE.Vector3[] = [
-  new THREE.Vector3(-2.36, -0.88, -0.50),
-  new THREE.Vector3(-2.36, -0.88, 0.50),
-  new THREE.Vector3(-2.36, 0.90, -0.50),
-  new THREE.Vector3(-2.36, 0.90, 0.50),
-  new THREE.Vector3(2.72, -0.88, -0.50),
-  new THREE.Vector3(2.72, -0.88, 0.50),
-  new THREE.Vector3(2.72, 0.90, -0.50),
-  new THREE.Vector3(2.72, 0.90, 0.50),
+  // Inlet bellmouth mouth lip (extreme left & intake opening)
+  new THREE.Vector3(-2.32, 0.0, 0.0),
+  new THREE.Vector3(-2.30, 0.38, 0.0),
+  new THREE.Vector3(-2.30, -0.38, 0.0),
+  new THREE.Vector3(-2.30, 0.0, 0.38),
+  new THREE.Vector3(-2.30, 0.0, -0.38),
+
+  // Downstream blower motor (extreme right & diffuser exit)
+  new THREE.Vector3(2.72, 0.0, 0.0),
+  new THREE.Vector3(2.65, 0.22, 0.0),
+  new THREE.Vector3(2.65, -0.22, 0.0),
+  new THREE.Vector3(2.65, 0.0, 0.22),
+  new THREE.Vector3(2.65, 0.0, -0.22),
+
+  // Overhead sector force meter & carriage bridge (extreme top)
+  new THREE.Vector3(-0.22, 0.88, 0.44),
+  new THREE.Vector3(-0.15, 0.90, 0.25),
+  new THREE.Vector3(0.0, 0.85, 0.30),
+
+  // Leveling feet & plinths (extreme bottom & depth)
+  new THREE.Vector3(-1.60, -0.86, 0.44),
+  new THREE.Vector3(-1.60, -0.86, -0.44),
+  new THREE.Vector3(1.60, -0.86, 0.44),
+  new THREE.Vector3(1.60, -0.86, -0.44),
+
+  // Test chamber structural frame corners
+  new THREE.Vector3(-1.35, 0.40, 0.35),
+  new THREE.Vector3(-1.35, -0.40, 0.35),
+  new THREE.Vector3(1.35, 0.40, 0.35),
+  new THREE.Vector3(1.35, -0.40, 0.35),
 ];
 
 /**
@@ -431,6 +458,10 @@ export interface FramingDiagnostics {
   cameraPosition: { x: number; y: number; z: number };
   cameraTarget: { x: number; y: number; z: number };
   cameraDistance: number;
+  azimuthDeg: number;
+  elevationDeg: number;
+  horizontalSpan: number;
+  verticalSpan: number;
   projectedBounds: { minX: number; maxX: number; minY: number; maxY: number };
   landmarks: {
     inletMouth: { ndcX: number; ndcY: number; inFront: boolean };
@@ -2298,18 +2329,18 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
 
     if (mode === "desktop") {
       // Desktop split layout (viewport >= 900px, stage ~ 390px - 620px)
-      // Must contain full apparatus from intake mouth (-2.30) to motor (2.70)
+      // Front-facing, noble scientific display angle with prominent presence and full apparatus containment
       const fov = 34;
       this.camera.fov = fov;
-      this.currentTarget.set(0.18, 0.04, 0);
-      const camDir = new THREE.Vector3(1.05, 1.10, 5.80).normalize();
+      this.currentTarget.set(0.19, 0.02, 0);
+      const camDir = new THREE.Vector3(0.035, 0.08, 1.0).normalize();
       const fitDistance = computePerspectiveFitDistance(
         FULL_APPARATUS_CORNERS,
         this.currentTarget,
         camDir,
         stageAspect,
         fov,
-        0.92,
+        0.96,
       );
       this.camera.position
         .copy(this.currentTarget)
@@ -2317,18 +2348,18 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
       this.camera.lookAt(this.currentTarget);
     } else if (mode === "tablet") {
       // Tablet single-column stacked overlay (700px <= viewport < 900px, aspect ~ 1.9 - 2.5)
-      // Preserves excellent wide-angle complete apparatus reveal
+      // Coherent front-facing angle with complete apparatus reveal
       const fov = 35;
       this.camera.fov = fov;
-      this.currentTarget.set(0.18, 0.04, 0);
-      const camDir = new THREE.Vector3(0.55, 0.85, 5.80).normalize();
+      this.currentTarget.set(0.19, 0.02, 0);
+      const camDir = new THREE.Vector3(0.035, 0.08, 1.0).normalize();
       const fitDistance = computePerspectiveFitDistance(
         FULL_APPARATUS_CORNERS,
         this.currentTarget,
         camDir,
         stageAspect,
         fov,
-        0.90,
+        0.95,
       );
       this.camera.position
         .copy(this.currentTarget)
@@ -2788,6 +2819,15 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
     const isFullyContained =
       minX >= -1.0 && maxX <= 1.0 && minY >= -1.0 && maxY <= 1.0;
 
+    const camDirVector = new THREE.Vector3()
+      .subVectors(this.camera.position, this.currentTarget)
+      .normalize();
+    const azimuthDeg = (Math.atan2(camDirVector.x, camDirVector.z) * 180) / Math.PI;
+    const elevationDeg =
+      (Math.atan2(camDirVector.y, Math.hypot(camDirVector.x, camDirVector.z)) * 180) / Math.PI;
+    const horizontalSpan = maxX - minX;
+    const verticalSpan = maxY - minY;
+
     return {
       layoutMode: this.currentLayoutMode,
       windowWidth,
@@ -2807,6 +2847,10 @@ export class FlightWindTunnelSimulation implements CourseVisualScene {
         z: this.currentTarget.z,
       },
       cameraDistance: this.camera.position.distanceTo(this.currentTarget),
+      azimuthDeg,
+      elevationDeg,
+      horizontalSpan,
+      verticalSpan,
       projectedBounds: { minX, maxX, minY, maxY },
       landmarks,
       isFullyContained,

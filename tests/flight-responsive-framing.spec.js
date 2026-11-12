@@ -58,16 +58,19 @@ test.describe("Advanced Physics Flight Responsive Camera & Composition Engine", 
       expect(diag.landmarks.blowerMotor.inFront).toBe(true);
 
       if (vp.expectedMode === "desktop") {
-        // Desktop split mode: entire apparatus must fit inside canvas with comfortable margin
+        // Desktop split mode: entire apparatus must fit inside canvas with front-facing angle and large presence
         expect(diag.isFullyContained).toBe(true);
+        expect(Math.abs(diag.azimuthDeg)).toBeLessThan(6.0); // Front-facing, noble scientific orientation (no crooked 3/4 yaw)
+        expect(diag.horizontalSpan).toBeGreaterThan(1.80); // Strong visual presence occupying >= 90% of stage width
         expect(diag.landmarks.inletMouth.ndcX).toBeGreaterThan(-1.0);
         expect(diag.landmarks.blowerMotor.ndcX).toBeLessThan(1.0);
         expect(diag.landmarks.sectorGauge.ndcY).toBeLessThan(1.0);
         expect(diag.landmarks.footLeft.ndcY).toBeGreaterThan(-1.0);
         expect(diag.landmarks.footRight.ndcY).toBeGreaterThan(-1.0);
       } else if (vp.expectedMode === "tablet") {
-        // Tablet mode: entire apparatus must fit inside canvas
+        // Tablet mode: entire apparatus must fit inside canvas with front-facing angle
         expect(diag.isFullyContained).toBe(true);
+        expect(Math.abs(diag.azimuthDeg)).toBeLessThan(6.0);
         expect(diag.landmarks.inletMouth.ndcX).toBeGreaterThan(-1.0);
         expect(diag.landmarks.blowerMotor.ndcX).toBeLessThan(1.0);
       } else {
