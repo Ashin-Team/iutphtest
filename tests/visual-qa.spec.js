@@ -303,3 +303,186 @@ test("QA 22: capture Lab 1 mobile 320x700 narrow-screen check", async ({ page })
   await page.waitForTimeout(800);
   await captureLab1(page, "physics1-projectile-mobile-320.png");
 });
+
+// ============================================================================
+// Advanced Physics Laboratory (lab-advanced-physics) Flight Wind Tunnel QA Suite
+// ============================================================================
+
+async function captureFlight(page, filename) {
+  const p1 = path.join(outDir, filename);
+  const p2 = path.join(docsDir, filename);
+  await page.screenshot({ path: p1 });
+  try {
+    fs.copyFileSync(p1, p2);
+  } catch {
+    // fallback if copy fails
+  }
+}
+
+test("QA 23: capture Advanced Physics Flight desktop 1440x900", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__flightWindTunnelSim?.setManualTimestampOverride(11.5);
+  });
+  await page.waitForTimeout(600);
+  await captureFlight(page, "advanced-flight-desktop-1440x900.png");
+});
+
+test("QA 24: capture Advanced Physics Flight desktop 1366x768", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__flightWindTunnelSim?.setManualTimestampOverride(11.5);
+  });
+  await page.waitForTimeout(600);
+  await captureFlight(page, "advanced-flight-desktop-1366x768.png");
+});
+
+test("QA 25: capture Advanced Physics Flight desktop 1920x1080", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__flightWindTunnelSim?.setManualTimestampOverride(11.5);
+  });
+  await page.waitForTimeout(600);
+  await captureFlight(page, "advanced-flight-desktop-1920x1080.png");
+});
+
+test("QA 26: capture Advanced Physics Flight tablet 768x1024", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__flightWindTunnelSim?.setManualTimestampOverride(11.5);
+  });
+  await page.waitForTimeout(600);
+  await captureFlight(page, "advanced-flight-tablet-768x1024.png");
+});
+
+test("QA 27: capture Advanced Physics Flight mobile 360x800 (Samsung Galaxy A54 viewport)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__flightWindTunnelSim?.setManualTimestampOverride(11.5);
+  });
+  await page.waitForTimeout(600);
+  await captureFlight(page, "advanced-flight-mobile-360x800.png");
+});
+
+test("QA 28: capture Advanced Physics Flight mobile 320x700", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__flightWindTunnelSim?.setManualTimestampOverride(11.5);
+  });
+  await page.waitForTimeout(600);
+  await captureFlight(page, "advanced-flight-mobile-320x700.png");
+});
+
+test("QA 29: capture Advanced Physics Flight mobile 390x844", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__flightWindTunnelSim?.setManualTimestampOverride(11.5);
+  });
+  await page.waitForTimeout(600);
+  await captureFlight(page, "advanced-flight-mobile-390x844.png");
+});
+
+test("QA 30: capture Advanced Physics Flight mobile 430x900", async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 900 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__flightWindTunnelSim?.setManualTimestampOverride(11.5);
+  });
+  await page.waitForTimeout(600);
+  await captureFlight(page, "advanced-flight-mobile-430x900.png");
+});
+
+test("QA 31: capture Advanced Physics Flight state: rest-calibration", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__flightWindTunnelSim?.setManualTimestampOverride(1.0);
+  });
+  await page.waitForTimeout(500);
+  await captureFlight(page, "advanced-flight-rest.png");
+});
+
+test("QA 32: capture Advanced Physics Flight state: flow-start", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__flightWindTunnelSim?.setManualTimestampOverride(5.0);
+  });
+  await page.waitForTimeout(500);
+  await captureFlight(page, "advanced-flight-flow-start.png");
+});
+
+test("QA 33: capture Advanced Physics Flight state: medium-alpha", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__flightWindTunnelSim?.setManualTimestampOverride(8.5);
+  });
+  await page.waitForTimeout(500);
+  await captureFlight(page, "advanced-flight-medium-alpha.png");
+});
+
+test("QA 34: capture Advanced Physics Flight state: high-alpha", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__flightWindTunnelSim?.setManualTimestampOverride(11.5);
+  });
+  await page.waitForTimeout(500);
+  await captureFlight(page, "advanced-flight-high-alpha.png");
+});
+
+test("QA 35: capture Advanced Physics Flight state: reduced-motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(600);
+  await captureFlight(page, "advanced-flight-reduced-motion.png");
+});
+
+test("QA 36: capture Advanced Physics Flight state: webgl-fallback", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = function (type) {
+      if (type.includes("webgl")) return null;
+      return null;
+    };
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-advanced-physics");
+  const fallback = page.locator(".course-static-fallback");
+  await expect(fallback).toBeVisible();
+  await page.waitForTimeout(300);
+  await captureFlight(page, "advanced-flight-webgl-fallback.png");
+});

@@ -224,6 +224,97 @@ const PROJECTILE_FALLBACK_SVG = `
   </div>
 `;
 
+const FLIGHT_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 540 280" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="flight-chassis" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#364559" />
+          <stop offset="50%" stop-color="#222e3e" />
+          <stop offset="100%" stop-color="#141c27" />
+        </linearGradient>
+        <linearGradient id="flight-airfoil" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#d4e6f8" />
+          <stop offset="50%" stop-color="#a4bcd4" />
+          <stop offset="100%" stop-color="#6e86a4" />
+        </linearGradient>
+        <linearGradient id="streamline-glow" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#56d8f5" stop-opacity="0.2" />
+          <stop offset="40%" stop-color="#56d8f5" stop-opacity="0.9" />
+          <stop offset="70%" stop-color="#b0eeff" stop-opacity="0.85" />
+          <stop offset="100%" stop-color="#56d8f5" stop-opacity="0.2" />
+        </linearGradient>
+      </defs>
+
+      <!-- Machine Base & Longitudinal Guide Rails -->
+      <rect x="20" y="235" width="500" height="14" rx="3" fill="#141c28" stroke="#2d3b4e" stroke-width="1.5" />
+      <line x1="25" y1="239" x2="515" y2="239" stroke="#485c78" stroke-width="2" />
+      <!-- Leveling Feet with Brass Collars -->
+      <rect x="50" y="249" width="22" height="7" rx="2" fill="#d4af37" />
+      <rect x="470" y="249" width="22" height="7" rx="2" fill="#d4af37" />
+
+      <!-- Bellmouth Intake Nozzle / Horn (Left, Upstream) -->
+      <path d="M 40 70 Q 75 110 95 120 L 95 180 Q 75 190 40 230 Z" fill="url(#flight-chassis)" stroke="#506580" stroke-width="1.5" />
+      <ellipse cx="40" cy="150" rx="10" ry="80" fill="#101722" stroke="#56d8f5" stroke-width="1.5" opacity="0.8" />
+      <text x="68" y="52" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">شیپورک ورودی هوا</text>
+
+      <!-- Rectangular Test Section Framing (Center) -->
+      <rect x="95" y="120" width="260" height="60" rx="2" fill="#101824" fill-opacity="0.6" stroke="#2e3d52" stroke-width="1.2" />
+      <!-- Corner Vertical Posts -->
+      <rect x="93" y="115" width="8" height="70" rx="2" fill="#2a384c" stroke="#42556f" stroke-width="1" />
+      <rect x="351" y="115" width="8" height="70" rx="2" fill="#2a384c" stroke="#42556f" stroke-width="1" />
+
+      <!-- Overhead Lift Balance Carriage & Sector Meter Assembly -->
+      <rect x="180" y="75" width="90" height="16" rx="3" fill="#202c3c" stroke="#455872" stroke-width="1.2" />
+      <!-- Twin Vertical Balance Rods into Test Section -->
+      <line x1="200" y1="91" x2="200" y2="150" stroke="#8da8c4" stroke-width="3" stroke-linecap="round" />
+      <line x1="250" y1="91" x2="250" y2="150" stroke="#8da8c4" stroke-width="3" stroke-linecap="round" />
+
+      <!-- Calibrated Sector Force Meter (Quadrant Arc) -->
+      <path d="M 185 75 L 155 35 A 48 48 0 0 1 205 32 Z" fill="#172230" stroke="#56d8f5" stroke-width="1.4" />
+      <!-- Arc Tick Marks -->
+      <line x1="162" y1="38" x2="167" y2="44" stroke="#a0c0e0" stroke-width="1" />
+      <line x1="178" y1="34" x2="180" y2="41" stroke="#a0c0e0" stroke-width="1" />
+      <line x1="196" y1="34" x2="194" y2="41" stroke="#a0c0e0" stroke-width="1" />
+      <!-- Deflected Sector Pointer Needle (Indicates Dynamic Lift Fa) -->
+      <line x1="185" y1="75" x2="176" y2="34" stroke="#56d8f5" stroke-width="2.5" stroke-linecap="round" />
+      <circle cx="185" cy="75" r="4.5" fill="#d4af37" />
+      <text x="185" y="20" fill="#56d8f5" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">ترازوی نیروی بالابر و نیروسنج قطاعی</text>
+
+      <!-- Cambered Airfoil Specimen at Alpha = 15° (Centered at x=225, y=150) -->
+      <g transform="translate(225, 150) rotate(-15)">
+        <!-- Cambered wing cross section -->
+        <path d="M -45 0 C -45 -12 10 -14 55 0 C 20 6 -30 8 -45 0 Z" fill="url(#flight-airfoil)" stroke="#88a4c4" stroke-width="1.5" />
+        <!-- Quarter-chord pivot pin -->
+        <circle cx="-20" cy="0" r="3.5" fill="#d4af37" />
+        <!-- Angle Protractor Index -->
+        <path d="M -20 0 L -8 10 A 14 14 0 0 0 -8 -10 Z" fill="#1b2636" stroke="#485e7a" stroke-width="1" />
+      </g>
+      <text x="225" y="195" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">مقطع بال با زاویه حمله ۱۵°</text>
+
+      <!-- Luminous Streamlines (Graceful Upper & Lower Airflow) -->
+      <!-- Upper Streamlines (suction acceleration) -->
+      <path d="M 35 130 C 120 130 180 115 220 115 C 260 115 310 135 500 135" fill="none" stroke="url(#streamline-glow)" stroke-width="2.5" opacity="0.9" />
+      <path d="M 35 140 C 120 140 185 125 225 125 C 265 125 315 142 500 142" fill="none" stroke="url(#streamline-glow)" stroke-width="1.8" opacity="0.75" />
+      <!-- Lower Streamlines (pressure deflection) -->
+      <path d="M 35 160 C 120 160 190 168 230 168 C 270 168 320 160 500 160" fill="none" stroke="url(#streamline-glow)" stroke-width="1.8" opacity="0.75" />
+      <path d="M 35 170 C 120 170 195 175 235 175 C 275 175 325 170 500 170" fill="none" stroke="url(#streamline-glow)" stroke-width="2.5" opacity="0.9" />
+      <text x="360" y="98" fill="#56d8f5" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif">خطوط جریان هوای پایا</text>
+
+      <!-- Conical Diffuser & Suction Fan Unit (Right, Downstream) -->
+      <path d="M 355 120 L 430 100 L 430 200 L 355 180 Z" fill="url(#flight-chassis)" stroke="#455872" stroke-width="1.5" />
+      <!-- Cylindrical Fan Housing -->
+      <rect x="430" y="95" width="55" height="110" rx="4" fill="#192230" stroke="#485c78" stroke-width="1.5" />
+      <!-- Fan Impeller Hub & Blades -->
+      <circle cx="455" cy="150" r="16" fill="#2d3d52" stroke="#56d8f5" stroke-width="1.2" />
+      <line x1="455" y1="110" x2="455" y2="190" stroke="#7088a6" stroke-width="3" />
+      <line x1="420" y1="130" x2="490" y2="170" stroke="#7088a6" stroke-width="3" />
+      <line x1="420" y1="170" x2="490" y2="130" stroke="#7088a6" stroke-width="3" />
+      <text x="455" y="76" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">مکنده هوا و پخش‌کننده</text>
+    </svg>
+  </div>
+`;
+
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
     slug: "lab-optics",
@@ -258,7 +349,9 @@ export const coursePresentations: Record<string, CoursePresentation> = {
     slug: "lab-advanced-physics",
     lead: "دستورکار آزمایشگاه فیزیک تکمیلی همراه با گزارشکارهای آونگ فوکو، بسط فوریه، معادله برنولی و فیزیک پرواز.",
     secondary: "گزارش‌های دینامیک حرکت دورانی و نوسانگر هماهنگ ساده نیز در این مجموعه قرار دارند.",
-    visualKind: "text-only",
+    visualKind: "3d-scene",
+    visualLoader: () => import("./courseVisuals/advancedPhysicsFlight.js"),
+    fallbackSvg: FLIGHT_FALLBACK_SVG,
   },
   "lab-solid-state": {
     slug: "lab-solid-state",
