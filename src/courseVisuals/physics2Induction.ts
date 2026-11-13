@@ -354,15 +354,20 @@ export const FULL_APPARATUS_CORNERS: THREE.Vector3[] = [
 
 /**
  * Mobile focus landmarks ensuring the central coil, magnet entering bore,
- * and center-zero meter are positioned comfortably in the visual focus zone.
+ * and complete center-zero meter silhouette (including outer rim) are positioned
+ * comfortably in the mobile visual focus zone.
  */
 export const MOBILE_FOCUS_CORNERS: THREE.Vector3[] = [
-  new THREE.Vector3(-0.85, 0.0, 0.0), // Magnet entry proximity
+  new THREE.Vector3(-0.78, 0.0, 0.0), // Magnet entry context
+  new THREE.Vector3(-0.35, 0.0, 0.0), // Solenoid left collar
   new THREE.Vector3(0.05, 0.0, 0.0), // Solenoid center bore
-  new THREE.Vector3(0.50, 0.0, 0.0), // Solenoid exit collar
-  new THREE.Vector3(1.15, 0.15, 0.18), // Galvanometer dial
-  new THREE.Vector3(0.05, 0.45, 0.0), // Coil top
-  new THREE.Vector3(0.05, -0.55, 0.0), // Base under coil
+  new THREE.Vector3(0.45, 0.0, 0.0), // Solenoid right collar
+  new THREE.Vector3(0.05, 0.48, 0.16), // Solenoid top terminals
+  new THREE.Vector3(0.05, -0.48, 0.0), // Base under coil
+  new THREE.Vector3(1.15, -0.05, 0.18), // Galvanometer center
+  new THREE.Vector3(1.58, -0.05, 0.22), // Galvanometer right rim
+  new THREE.Vector3(1.15, 0.39, 0.20), // Galvanometer top rim
+  new THREE.Vector3(1.15, -0.49, 0.20), // Galvanometer bottom rim
 ];
 
 /**
@@ -441,6 +446,21 @@ export interface FramingDiagnostics {
     galvanometerCenter: { ndcX: number; ndcY: number; inFront: boolean };
     footLeft: { ndcX: number; ndcY: number; inFront: boolean };
     footRight: { ndcX: number; ndcY: number; inFront: boolean };
+  };
+  projectedMeterRim: {
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+    centerNDC: { ndcX: number; ndcY: number };
+    allInFront: boolean;
+  };
+  projectedCoilSilhouette: {
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+    allInFront: boolean;
   };
   isFullyContained: boolean;
 }
@@ -566,6 +586,7 @@ export function createGalvanometerDialTexture(): THREE.CanvasTexture {
   ctx.fill();
 
   const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
   return texture;
 }
@@ -1250,6 +1271,7 @@ export class Physics2InductionScene implements CourseVisualScene {
     const faceMat = this.track(
       new THREE.MeshBasicMaterial({
         map: dialTex,
+        toneMapped: false,
       }),
     );
     const dialFace = new THREE.Mesh(faceGeo, faceMat);
@@ -1299,15 +1321,15 @@ export class Physics2InductionScene implements CourseVisualScene {
     this.needlePivotGroup.add(needleBlade, counterWeight, hub);
     this.galvanometerGroup.add(this.needlePivotGroup);
 
-    // Glass lens cover
+    // Glass lens cover (subtle crystal clear transmission without milky veil)
     const lensGeo = this.track(new THREE.CircleGeometry(meterR - 0.01, 36));
     const lensMat = this.track(
       new THREE.MeshPhysicalMaterial({
         color: 0xffffff,
         transparent: true,
-        opacity: 0.25,
-        roughness: 0.1,
-        transmission: 0.85,
+        opacity: 0.08,
+        roughness: 0.05,
+        transmission: 0.95,
       }),
     );
     const lens = new THREE.Mesh(lensGeo, lensMat);
@@ -1446,9 +1468,9 @@ export class Physics2InductionScene implements CourseVisualScene {
     const numDipoles = 8;
     const fieldMat = this.track(
       new THREE.LineBasicMaterial({
-        color: 0x68def8,
+        color: 0x56d8f5,
         transparent: true,
-        opacity: 0.50,
+        opacity: 0.60,
       }),
     );
 
@@ -1480,7 +1502,7 @@ export class Physics2InductionScene implements CourseVisualScene {
     // Discrete localized traveling current tracers along the copper winding (no full-coil ghost tube)
     const numTracers = 4;
     const wireR = INDUCTION_CONSTANTS.wireRadius;
-    const tracerGeo = this.track(new THREE.SphereGeometry(wireR * 1.30, 12, 12));
+    const tracerGeo = this.track(new THREE.SphereGeometry(wireR * 1.15, 12, 12));
     const tracerMat = this.track(
       new THREE.MeshBasicMaterial({
         color: 0x56d8f5,
@@ -1515,23 +1537,34 @@ export class Physics2InductionScene implements CourseVisualScene {
     if (this.fieldLineGroup && this.fieldLineGroup.children.length > 0) {
       const lineMat = (this.fieldLineGroup.children[0] as THREE.Line)?.material as THREE.LineBasicMaterial;
       if (lineMat) {
-        lineMat.opacity = sample.fieldVisualIntensity * (this.isReducedMotion ? 0.45 : 0.65);
+        lineMat.opacity = sample.fieldVisualIntensity * (this.isReducedMotion ? 0.50 : 0.75);
       }
     }
 
     // 4. Update induced current visual cues along the copper winding
-    // At v = 0 (hold/rest), inducedGlowIntensity = 0 -> emissive = 0 and tracers invisible
+    // The physical copper winding remains warm satin copper (no cool cyan emissive wash)
     if (this.copperWindingMat) {
-      const intensity = this.isReducedMotion ? 0.0 : sample.inducedGlowIntensity * 0.22;
-      this.copperWindingMat.emissive.setHex(0x56d8f5);
-      this.copperWindingMat.emissiveIntensity = intensity;
+      // Subtle warm copper / amber energization during motion (zero at rest/hold)
+      const warmIntensity = this.isReducedMotion ? 0.0 : sample.inducedGlowIntensity * 0.03;
+      this.copperWindingMat.emissive.setHex(0x6b3015);
+      this.copperWindingMat.emissiveIntensity = warmIntensity;
     }
 
     if (this.tracerMeshes.length > 0 && this.helixCurve) {
-      const tracerOpacity = this.isReducedMotion ? 0.0 : sample.inducedGlowIntensity * 0.75;
-      const phaseDir = Math.sign(sample.current);
-      // Continuous phase driven by time and current sign
-      const phase = ((sample.timeSeconds * 0.45 * (phaseDir !== 0 ? phaseDir : 1.0)) % 1.0 + 1.0) % 1.0;
+      const tracerOpacity = this.isReducedMotion ? 0.0 : sample.inducedGlowIntensity * 0.55;
+      // Phase-local smooth clock tied to motion phases:
+      // Approach phase (t in [2, 6]): moves along negative current direction
+      // Withdraw phase (t in [9, 13]): moves along positive current direction
+      // Rest / hold: tracerOpacity = 0 (invisible)
+      let phase = 0;
+      if (sample.phase === "approach") {
+        const localT = Math.max(0, sample.timeSeconds - 2.0);
+        phase = ((-localT * 0.50) % 1.0 + 1.0) % 1.0;
+      } else if (sample.phase === "withdraw") {
+        const localT = Math.max(0, sample.timeSeconds - 9.0);
+        phase = ((localT * 0.50) % 1.0 + 1.0) % 1.0;
+      }
+
       const numTracers = this.tracerMeshes.length;
       for (let k = 0; k < numTracers; k++) {
         const mesh = this.tracerMeshes[k];
@@ -1595,8 +1628,8 @@ export class Physics2InductionScene implements CourseVisualScene {
       // Mobile portrait integrated behind-copy composition (viewport < 700px)
       const fov = 38;
       this.camera.fov = fov;
-      this.currentTarget.set(0.12, 0.02, 0.0);
-      const camDir = new THREE.Vector3(0.18, 0.22, 3.8).normalize();
+      this.currentTarget.set(0.32, -0.04, 0.0);
+      const camDir = new THREE.Vector3(0.12, 0.18, 3.8).normalize();
       const fitDistance = computePerspectiveFitDistance(
         MOBILE_FOCUS_CORNERS,
         this.currentTarget,
@@ -1786,6 +1819,79 @@ export class Physics2InductionScene implements CourseVisualScene {
     const isFullyContained =
       allInFront && minX >= -1.02 && maxX <= 1.02 && minY >= -1.02 && maxY <= 1.02;
 
+    // Projected Galvanometer Rim (8 rim points transformed by matrixWorld)
+    this.galvanometerGroup.updateMatrixWorld(true);
+    const meterLocalRimPoints = [
+      new THREE.Vector3(0.44, 0, 0.02),
+      new THREE.Vector3(-0.44, 0, 0.02),
+      new THREE.Vector3(0, 0.44, 0.02),
+      new THREE.Vector3(0, -0.44, 0.02),
+      new THREE.Vector3(0.31, 0.31, 0.02),
+      new THREE.Vector3(-0.31, 0.31, 0.02),
+      new THREE.Vector3(0.31, -0.31, 0.02),
+      new THREE.Vector3(-0.31, -0.31, 0.02),
+    ];
+    let meterMinX = Infinity;
+    let meterMaxX = -Infinity;
+    let meterMinY = Infinity;
+    let meterMaxY = -Infinity;
+    let meterAllInFront = true;
+
+    for (const lp of meterLocalRimPoints) {
+      const wp = lp.clone().applyMatrix4(this.galvanometerGroup.matrixWorld);
+      const proj = wp.project(this.camera);
+      if (proj.z >= 1.0 || proj.z <= -1.0) meterAllInFront = false;
+      if (proj.x < meterMinX) meterMinX = proj.x;
+      if (proj.x > meterMaxX) meterMaxX = proj.x;
+      if (proj.y < meterMinY) meterMinY = proj.y;
+      if (proj.y > meterMaxY) meterMaxY = proj.y;
+    }
+
+    const projectedMeterRim = {
+      minX: meterMinX,
+      maxX: meterMaxX,
+      minY: meterMinY,
+      maxY: meterMaxY,
+      centerNDC: meterCenterNDC,
+      allInFront: meterAllInFront,
+    };
+
+    // Projected Solenoid Coil Silhouette
+    const coilLocalPoints = [
+      new THREE.Vector3(-0.35, 0, 0),
+      new THREE.Vector3(0.45, 0, 0),
+      new THREE.Vector3(0.05, 0.44, 0),
+      new THREE.Vector3(0.05, -0.44, 0),
+      new THREE.Vector3(-0.35, 0.44, 0),
+      new THREE.Vector3(-0.35, -0.44, 0),
+      new THREE.Vector3(0.45, 0.44, 0),
+      new THREE.Vector3(0.45, -0.44, 0),
+      new THREE.Vector3(0.05, 0, 0.44),
+      new THREE.Vector3(0.05, 0, -0.44),
+    ];
+    let coilMinX = Infinity;
+    let coilMaxX = -Infinity;
+    let coilMinY = Infinity;
+    let coilMaxY = -Infinity;
+    let coilAllInFront = true;
+
+    for (const cp of coilLocalPoints) {
+      const proj = cp.clone().project(this.camera);
+      if (proj.z >= 1.0 || proj.z <= -1.0) coilAllInFront = false;
+      if (proj.x < coilMinX) coilMinX = proj.x;
+      if (proj.x > coilMaxX) coilMaxX = proj.x;
+      if (proj.y < coilMinY) coilMinY = proj.y;
+      if (proj.y > coilMaxY) coilMaxY = proj.y;
+    }
+
+    const projectedCoilSilhouette = {
+      minX: coilMinX,
+      maxX: coilMaxX,
+      minY: coilMinY,
+      maxY: coilMaxY,
+      allInFront: coilAllInFront,
+    };
+
     const camDirVector = new THREE.Vector3()
       .subVectors(this.camera.position, this.currentTarget)
       .normalize();
@@ -1825,6 +1931,8 @@ export class Physics2InductionScene implements CourseVisualScene {
         footLeft: footLeftNDC,
         footRight: footRightNDC,
       },
+      projectedMeterRim,
+      projectedCoilSilhouette,
       isFullyContained,
     };
   }

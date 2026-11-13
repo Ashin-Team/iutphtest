@@ -506,11 +506,14 @@ test("T-A: Galvanometer dial palette and bezel: deep dark face (low luminance), 
     const tickPixel = ctx.getImageData(512, 172, 1, 1).data;
     const tickLuminance = (0.2126 * tickPixel[0] + 0.7152 * tickPixel[1] + 0.0722 * tickPixel[2]) / 255;
 
-    // 3. Inspect bezel materials on the 3D galvanometer group
+    // 3. Inspect bezel materials, dial tone mapping, and lens on the 3D galvanometer group
     let hasDarkGraphiteBezel = false;
     let hasSteelTrimRing = false;
     let hasCyanAccentRing = false;
     let hasGoldHalo = false;
+    let dialToneMapped = true;
+    let lensTransmission = 0;
+    let lensOpacity = 1;
 
     sim.galvanometerGroup.traverse((obj) => {
       if (obj.isMesh && obj.material) {
@@ -524,6 +527,14 @@ test("T-A: Galvanometer dial palette and bezel: deep dark face (low luminance), 
         if (colorHex === 0x56d8f5 && obj.geometry?.type === "TorusGeometry") hasCyanAccentRing = true;
         // Bright brass gold (0xd4af37) must NOT be used for bezel rings
         if (colorHex === 0xd4af37 && obj.geometry?.type === "TorusGeometry") hasGoldHalo = true;
+
+        if (mat.type === "MeshBasicMaterial" && mat.map) {
+          dialToneMapped = mat.toneMapped;
+        }
+        if (mat.type === "MeshPhysicalMaterial" && typeof mat.transmission === "number") {
+          lensTransmission = mat.transmission;
+          lensOpacity = mat.opacity;
+        }
       }
     });
 
@@ -534,6 +545,10 @@ test("T-A: Galvanometer dial palette and bezel: deep dark face (low luminance), 
       hasSteelTrimRing,
       hasCyanAccentRing,
       hasGoldHalo,
+      dialColorSpace: tex.colorSpace,
+      dialToneMapped,
+      lensTransmission,
+      lensOpacity,
     };
   });
 
@@ -549,6 +564,13 @@ test("T-A: Galvanometer dial palette and bezel: deep dark face (low luminance), 
   expect(paletteResults.hasCyanAccentRing).toBe(true);
   // Bright gold halo bezel is strictly eliminated
   expect(paletteResults.hasGoldHalo).toBe(false);
+  // CanvasTexture colorSpace must be explicitly sRGB
+  expect(paletteResults.dialColorSpace).toBe("srgb");
+  // Dial face MeshBasicMaterial has toneMapped: false to prevent tone mapping wash
+  expect(paletteResults.dialToneMapped).toBe(false);
+  // Protective lens is high transmission and minimal veil opacity
+  expect(paletteResults.lensTransmission).toBeGreaterThanOrEqual(0.90);
+  expect(paletteResults.lensOpacity).toBeLessThanOrEqual(0.12);
 });
 
 test("T-B: Gauge calibration: needle angle strictly matches printed ±30 µA dial scale (1.2 deg/µA) with smooth saturation beyond 30 µA", async ({
@@ -667,6 +689,8 @@ test("T-D: Coil highlight discipline: no full-length duplicate coil overlay; cop
     // 3. Peak approach state (t = 4.0s): subtle copper energization and visible tracers
     const sampleApproach = sampleInductionCycle(4.0);
     sim.applyPhysicalState(sampleApproach);
+    const approachBaseColor = sim.copperWindingMat?.color?.getHex() ?? 0;
+    const approachEmissiveColor = sim.copperWindingMat?.emissive?.getHex() ?? 0;
     const approachEmissiveIntensity = sim.copperWindingMat?.emissiveIntensity ?? -1;
     const approachTracerOpacity = sim.tracerMeshes[0]?.material?.opacity ?? -1;
     const approachCurrent = sampleApproach.current;
@@ -675,6 +699,7 @@ test("T-D: Coil highlight discipline: no full-length duplicate coil overlay; cop
     const sampleWithdraw = sampleInductionCycle(11.0);
     sim.applyPhysicalState(sampleWithdraw);
     const withdrawCurrent = sampleWithdraw.current;
+    const withdrawEmissiveColor = sim.copperWindingMat?.emissive?.getHex() ?? 0;
     const withdrawEmissiveIntensity = sim.copperWindingMat?.emissiveIntensity ?? -1;
     const withdrawTracerOpacity = sim.tracerMeshes[0]?.material?.opacity ?? -1;
 
@@ -682,10 +707,13 @@ test("T-D: Coil highlight discipline: no full-length duplicate coil overlay; cop
       duplicateTubeAbsent,
       restEmissiveIntensity,
       restTracerOpacity,
+      approachBaseColor,
+      approachEmissiveColor,
       approachEmissiveIntensity,
       approachTracerOpacity,
       approachCurrent,
       withdrawCurrent,
+      withdrawEmissiveColor,
       withdrawEmissiveIntensity,
       withdrawTracerOpacity,
       numTracers: sim.tracerMeshes.length,
@@ -696,13 +724,16 @@ test("T-D: Coil highlight discipline: no full-length duplicate coil overlay; cop
   expect(highlightResults.duplicateTubeAbsent).toBe(true);
   expect(highlightResults.restEmissiveIntensity).toBe(0.0);
   expect(highlightResults.restTracerOpacity).toBe(0.0);
-  // During approach, copper is subtly energized without washing out copper material
-  expect(highlightResults.approachEmissiveIntensity).toBeGreaterThan(0.10);
-  expect(highlightResults.approachEmissiveIntensity).toBeLessThanOrEqual(0.25);
-  expect(highlightResults.approachTracerOpacity).toBeGreaterThan(0.35);
+  // Copper maintains original warm satin copper base color (0xdf7a44)
+  expect(highlightResults.approachBaseColor).toBe(0xdf7a44);
+  // No global cool cyan emission (0x56d8f5) on the copper winding
+  expect(highlightResults.approachEmissiveColor).not.toBe(0x56d8f5);
+  expect(highlightResults.approachEmissiveIntensity).toBeLessThanOrEqual(0.05);
+  expect(highlightResults.approachTracerOpacity).toBeGreaterThan(0.20);
   // Current sign reverses between approach and withdraw
   expect(highlightResults.approachCurrent * highlightResults.withdrawCurrent).toBeLessThan(0);
-  expect(highlightResults.withdrawEmissiveIntensity).toBeGreaterThan(0.10);
-  expect(highlightResults.withdrawTracerOpacity).toBeGreaterThan(0.35);
+  expect(highlightResults.withdrawEmissiveColor).not.toBe(0x56d8f5);
+  expect(highlightResults.withdrawEmissiveIntensity).toBeLessThanOrEqual(0.05);
+  expect(highlightResults.withdrawTracerOpacity).toBeGreaterThan(0.20);
   expect(highlightResults.numTracers).toBe(4);
 });

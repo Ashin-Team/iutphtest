@@ -72,11 +72,19 @@ test.describe("Physics 2 Induction Responsive Camera & Framing Engine", () => {
         expect(diag.isFullyContained).toBe(true);
         expect(Math.abs(diag.azimuthDeg)).toBeLessThan(8.0);
       } else {
-        // Mobile mode: central solenoid and magnet are in primary focus, CTA is unobstructed
+        // Mobile mode: central solenoid and magnet are in primary focus, meter rim is framed, CTA is unobstructed
+        expect(diag.projectedMeterRim.allInFront).toBe(true);
+        expect(diag.projectedCoilSilhouette.allInFront).toBe(true);
+
         expect(diag.landmarks.coilCenter.ndcX).toBeGreaterThan(-0.8);
         expect(diag.landmarks.coilCenter.ndcX).toBeLessThan(0.8);
         expect(diag.landmarks.coilCenter.ndcY).toBeGreaterThan(-0.8);
         expect(diag.landmarks.coilCenter.ndcY).toBeLessThan(0.8);
+
+        // On 360px+ devices, verify meter rim is framed cleanly (maxX <= 1.05)
+        if (vp.width >= 360) {
+          expect(diag.projectedMeterRim.maxX).toBeLessThanOrEqual(1.05);
+        }
 
         // CTA remains interactive and visible
         const cta = page.locator(".course-hero-actions a.button.primary");
