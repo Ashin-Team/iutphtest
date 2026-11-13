@@ -476,3 +476,233 @@ test("course page renders lab-physics-2 with 10 verified reports, Persian typogr
   await cta.click();
   await expect(page.locator("#catalog-section")).toBeInViewport();
 });
+
+// ============================================================================
+// 5. Senior-Audited Precision & Dark Galvanometer Invariant Tests (T-A - T-D)
+// ============================================================================
+
+test("T-A: Galvanometer dial palette and bezel: deep dark face (low luminance), luminous markings (high luminance), graphite bezel with polished rim and cyan accent", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-2");
+  await expect(page.locator(".physics2-induction-hero-canvas")).toBeVisible();
+
+  const paletteResults = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__physics2InductionSim;
+    if (!sim) return null;
+
+    const { createGalvanometerDialTexture } = await import("/src/courseVisuals/physics2Induction.ts");
+    const tex = createGalvanometerDialTexture();
+    const canvas = tex.image;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    // 1. Sample background face inside dial disc (e.g. at (512, 300) between markings)
+    const bgPixel = ctx.getImageData(512, 300, 1, 1).data;
+    const bgLuminance = (0.2126 * bgPixel[0] + 0.7152 * bgPixel[1] + 0.0722 * bgPixel[2]) / 255;
+
+    // 2. Sample major tick mark (top vertical tick at 12 o'clock, radius 350 -> y = 512 - 340 = 172)
+    const tickPixel = ctx.getImageData(512, 172, 1, 1).data;
+    const tickLuminance = (0.2126 * tickPixel[0] + 0.7152 * tickPixel[1] + 0.0722 * tickPixel[2]) / 255;
+
+    // 3. Inspect bezel materials on the 3D galvanometer group
+    let hasDarkGraphiteBezel = false;
+    let hasSteelTrimRing = false;
+    let hasCyanAccentRing = false;
+    let hasGoldHalo = false;
+
+    sim.galvanometerGroup.traverse((obj) => {
+      if (obj.isMesh && obj.material) {
+        const mat = obj.material;
+        const colorHex = mat.color ? mat.color.getHex() : 0;
+        // Dark graphite bezel (0x1e2736)
+        if (colorHex === 0x1e2736) hasDarkGraphiteBezel = true;
+        // Polished steel trim ring (0x8a9bb0)
+        if (colorHex === 0x8a9bb0) hasSteelTrimRing = true;
+        // Cyan accent ring (0x56d8f5)
+        if (colorHex === 0x56d8f5 && obj.geometry?.type === "TorusGeometry") hasCyanAccentRing = true;
+        // Bright brass gold (0xd4af37) must NOT be used for bezel rings
+        if (colorHex === 0xd4af37 && obj.geometry?.type === "TorusGeometry") hasGoldHalo = true;
+      }
+    });
+
+    return {
+      bgLuminance,
+      tickLuminance,
+      hasDarkGraphiteBezel,
+      hasSteelTrimRing,
+      hasCyanAccentRing,
+      hasGoldHalo,
+    };
+  });
+
+  expect(paletteResults).not.toBeNull();
+  // Dark face background must have low luminance (< 0.15)
+  expect(paletteResults.bgLuminance).toBeLessThan(0.15);
+  // Major tick marking must have high luminous contrast (> 0.50)
+  expect(paletteResults.tickLuminance).toBeGreaterThan(0.50);
+  // Dominant bezel is dark graphite steel
+  expect(paletteResults.hasDarkGraphiteBezel).toBe(true);
+  // Dual-ring polished steel and cyan accents are present
+  expect(paletteResults.hasSteelTrimRing).toBe(true);
+  expect(paletteResults.hasCyanAccentRing).toBe(true);
+  // Bright gold halo bezel is strictly eliminated
+  expect(paletteResults.hasGoldHalo).toBe(false);
+});
+
+test("T-B: Gauge calibration: needle angle strictly matches printed ±30 µA dial scale (1.2 deg/µA) with smooth saturation beyond 30 µA", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-2");
+  await expect(page.locator(".physics2-induction-hero-canvas")).toBeVisible();
+
+  const calibResults = await page.evaluate(async () => {
+    const { computeGalvanometerAngle, INDUCTION_CONSTANTS } = await import(
+      "/src/courseVisuals/physics2Induction.ts"
+    );
+
+    const R = INDUCTION_CONSTANTS.circuitResistanceOhms; // 10.0 Ohms
+    // emf = I * R
+    const emfFromI = (uA) => (uA * 1e-6) * R;
+
+    // Test cases: 0, +10, +20, +30, -10, -20, -30 µA
+    const angle0 = computeGalvanometerAngle(emfFromI(0));
+    const angle10 = computeGalvanometerAngle(emfFromI(10));
+    const angle20 = computeGalvanometerAngle(emfFromI(20));
+    const angle30 = computeGalvanometerAngle(emfFromI(30));
+    const angleNeg10 = computeGalvanometerAngle(emfFromI(-10));
+    const angleNeg20 = computeGalvanometerAngle(emfFromI(-20));
+    const angleNeg30 = computeGalvanometerAngle(emfFromI(-30));
+
+    // Overcurrent case (50 µA)
+    const angleOver50 = computeGalvanometerAngle(emfFromI(50));
+    const angleOverNeg50 = computeGalvanometerAngle(emfFromI(-50));
+
+    return {
+      angle0: angle0.deg,
+      angle10: angle10.deg,
+      angle20: angle20.deg,
+      angle30: angle30.deg,
+      angleNeg10: angleNeg10.deg,
+      angleNeg20: angleNeg20.deg,
+      angleNeg30: angleNeg30.deg,
+      angleOver50: angleOver50.deg,
+      angleOverNeg50: angleOverNeg50.deg,
+      isSymmetric: Math.abs(angle20.deg + angleNeg20.deg) < 1e-9,
+    };
+  });
+
+  expect(calibResults).not.toBeNull();
+  // 0 µA -> exactly 0°
+  expect(calibResults.angle0).toBeCloseTo(0.0, 4);
+  // +10 µA -> exactly +12° (10 * 1.2°)
+  expect(calibResults.angle10).toBeCloseTo(12.0, 4);
+  // +20 µA -> exactly +24° (20 * 1.2°)
+  expect(calibResults.angle20).toBeCloseTo(24.0, 4);
+  // +30 µA -> exactly +36° (30 * 1.2°, dial full scale)
+  expect(calibResults.angle30).toBeCloseTo(36.0, 4);
+  // Negative deflections match exactly
+  expect(calibResults.angleNeg10).toBeCloseTo(-12.0, 4);
+  expect(calibResults.angleNeg20).toBeCloseTo(-24.0, 4);
+  expect(calibResults.angleNeg30).toBeCloseTo(-36.0, 4);
+  expect(calibResults.isSymmetric).toBe(true);
+  // Beyond full scale (50 µA), angle softly saturates up to ~38° without overflowing or NaN
+  expect(calibResults.angleOver50).toBeGreaterThan(36.0);
+  expect(calibResults.angleOver50).toBeLessThanOrEqual(38.0);
+  expect(calibResults.angleOverNeg50).toBeLessThan(-36.0);
+  expect(calibResults.angleOverNeg50).toBeGreaterThanOrEqual(-38.0);
+});
+
+test("T-C: Galvanometer concentricity: dial texture center (512, 512) and 3D needle pivot (0, 0) strictly concentric with dial circle geometry", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-2");
+  await expect(page.locator(".physics2-induction-hero-canvas")).toBeVisible();
+
+  const concentricity = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__physics2InductionSim;
+    if (!sim) return null;
+
+    // In meter local coordinates, dial disc is centered at (0, 0, Z)
+    const pivotPos = sim.needlePivotGroup.position;
+    const radialOffset = Math.hypot(pivotPos.x, pivotPos.y);
+
+    return {
+      pivotX: pivotPos.x,
+      pivotY: pivotPos.y,
+      radialOffset,
+    };
+  });
+
+  expect(concentricity).not.toBeNull();
+  expect(concentricity.pivotX).toBeCloseTo(0.0, 4);
+  expect(concentricity.pivotY).toBeCloseTo(0.0, 4);
+  expect(concentricity.radialOffset).toBeLessThan(0.001);
+});
+
+test("T-D: Coil highlight discipline: no full-length duplicate coil overlay; copper remains visibly copper; resting state has zero emission; tracers glide in current direction", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-2");
+  await expect(page.locator(".physics2-induction-hero-canvas")).toBeVisible();
+
+  const highlightResults = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__physics2InductionSim;
+    if (!sim) return null;
+
+    const { sampleInductionCycle } = await import("/src/courseVisuals/physics2Induction.ts");
+
+    // 1. Verify no duplicate full-length coil overlay
+    const duplicateTubeAbsent = sim.inducedPulseMesh === null;
+
+    // 2. Rest state (t = 1.0s): induced emission is 0 and tracers are invisible
+    const sampleRest = sampleInductionCycle(1.0);
+    sim.applyPhysicalState(sampleRest);
+    const restEmissiveIntensity = sim.copperWindingMat?.emissiveIntensity ?? -1;
+    const restTracerOpacity = sim.tracerMeshes[0]?.material?.opacity ?? -1;
+
+    // 3. Peak approach state (t = 4.0s): subtle copper energization and visible tracers
+    const sampleApproach = sampleInductionCycle(4.0);
+    sim.applyPhysicalState(sampleApproach);
+    const approachEmissiveIntensity = sim.copperWindingMat?.emissiveIntensity ?? -1;
+    const approachTracerOpacity = sim.tracerMeshes[0]?.material?.opacity ?? -1;
+    const approachCurrent = sampleApproach.current;
+
+    // 4. Withdrawal state (t = 11.0s): current reverses sign
+    const sampleWithdraw = sampleInductionCycle(11.0);
+    sim.applyPhysicalState(sampleWithdraw);
+    const withdrawCurrent = sampleWithdraw.current;
+    const withdrawEmissiveIntensity = sim.copperWindingMat?.emissiveIntensity ?? -1;
+    const withdrawTracerOpacity = sim.tracerMeshes[0]?.material?.opacity ?? -1;
+
+    return {
+      duplicateTubeAbsent,
+      restEmissiveIntensity,
+      restTracerOpacity,
+      approachEmissiveIntensity,
+      approachTracerOpacity,
+      approachCurrent,
+      withdrawCurrent,
+      withdrawEmissiveIntensity,
+      withdrawTracerOpacity,
+      numTracers: sim.tracerMeshes.length,
+    };
+  });
+
+  expect(highlightResults).not.toBeNull();
+  expect(highlightResults.duplicateTubeAbsent).toBe(true);
+  expect(highlightResults.restEmissiveIntensity).toBe(0.0);
+  expect(highlightResults.restTracerOpacity).toBe(0.0);
+  // During approach, copper is subtly energized without washing out copper material
+  expect(highlightResults.approachEmissiveIntensity).toBeGreaterThan(0.10);
+  expect(highlightResults.approachEmissiveIntensity).toBeLessThanOrEqual(0.25);
+  expect(highlightResults.approachTracerOpacity).toBeGreaterThan(0.35);
+  // Current sign reverses between approach and withdraw
+  expect(highlightResults.approachCurrent * highlightResults.withdrawCurrent).toBeLessThan(0);
+  expect(highlightResults.withdrawEmissiveIntensity).toBeGreaterThan(0.10);
+  expect(highlightResults.withdrawTracerOpacity).toBeGreaterThan(0.35);
+  expect(highlightResults.numTracers).toBe(4);
+});

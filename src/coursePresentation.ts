@@ -402,29 +402,31 @@ const INDUCTION_FALLBACK_SVG = `
       <!-- Center-Zero Galvanometer (Right) -->
       <!-- Pedestal Stand -->
       <rect x="424" y="170" width="12" height="65" rx="2" fill="#2e3e54" />
-      <rect x="414" y="230" width="32" height="5" rx="1.5" fill="#d4af37" />
-      <!-- Meter Outer Bezel & Case -->
-      <circle cx="430" cy="115" r="54" fill="#141c28" stroke="#d4af37" stroke-width="3" />
-      <circle cx="430" cy="115" r="49" fill="#edf2f7" stroke="#364962" stroke-width="1.5" />
+      <rect x="414" y="230" width="32" height="5" rx="1.5" fill="#8a9bb0" />
+      <!-- Meter Outer Bezel & Case (Dark Graphite with Steel Trim) -->
+      <circle cx="430" cy="115" r="54" fill="#141c28" stroke="#1e2736" stroke-width="3" />
+      <circle cx="430" cy="115" r="52" fill="none" stroke="#8a9bb0" stroke-width="1" />
+      <!-- Deep Slate Dark Face -->
+      <circle cx="430" cy="115" r="49" fill="#101622" stroke="#253448" stroke-width="1.5" />
       <!-- Dial Scale Arc -->
-      <path d="M 395 108 A 38 38 0 0 1 465 108" fill="none" stroke="#1e293b" stroke-width="2.5" />
+      <path d="M 395 108 A 38 38 0 0 1 465 108" fill="none" stroke="#33465e" stroke-width="2.5" />
       <!-- Scale Ticks -->
       <line x1="430" y1="78" x2="430" y2="88" stroke="#56d8f5" stroke-width="2" />
-      <text x="430" y="74" fill="#0f172a" font-size="9" font-weight="bold" text-anchor="middle" font-family="sans-serif">0</text>
-      <line x1="410" y1="83" x2="414" y2="91" stroke="#334155" stroke-width="1.5" />
-      <text x="405" y="82" fill="#334155" font-size="8" font-weight="bold" text-anchor="middle" font-family="sans-serif">-G</text>
-      <line x1="450" y1="83" x2="446" y2="91" stroke="#334155" stroke-width="1.5" />
-      <text x="455" y="82" fill="#334155" font-size="8" font-weight="bold" text-anchor="middle" font-family="sans-serif">+G</text>
+      <text x="430" y="74" fill="#56d8f5" font-size="9" font-weight="bold" text-anchor="middle" font-family="sans-serif">0</text>
+      <line x1="410" y1="83" x2="414" y2="91" stroke="#7089a6" stroke-width="1.5" />
+      <text x="405" y="82" fill="#e2eafd" font-size="8" font-weight="bold" text-anchor="middle" font-family="sans-serif">-G</text>
+      <line x1="450" y1="83" x2="446" y2="91" stroke="#7089a6" stroke-width="1.5" />
+      <text x="455" y="82" fill="#e2eafd" font-size="8" font-weight="bold" text-anchor="middle" font-family="sans-serif">+G</text>
       <!-- Deflected Indicator Needle (Opposing Induced Response) -->
-      <line x1="430" y1="124" x2="412" y2="84" stroke="#56d8f5" stroke-width="2.5" stroke-linecap="round" />
+      <line x1="430" y1="115" x2="412" y2="82" stroke="#56d8f5" stroke-width="2.5" stroke-linecap="round" />
       <!-- Needle Pivot Hub -->
-      <circle cx="430" cy="124" r="5" fill="#d4af37" />
-      <text x="430" y="142" fill="#1e293b" font-size="9" font-weight="bold" text-anchor="middle" font-family="sans-serif">µA</text>
+      <circle cx="430" cy="115" r="5" fill="#182232" stroke="#56d8f5" stroke-width="1" />
+      <text x="430" y="135" fill="#7089a6" font-size="9" font-weight="bold" text-anchor="middle" font-family="sans-serif">µA</text>
       <text x="430" y="44" fill="#56d8f5" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">گالوانومتر عقربه‌ای صفرـمرکز</text>
 
       <!-- Meter Terminals -->
-      <circle cx="418" cy="166" r="3.5" fill="#d4af37" />
-      <circle cx="442" cy="166" r="3.5" fill="#d4af37" />
+      <circle cx="418" cy="166" r="3.5" fill="#8a9bb0" />
+      <circle cx="442" cy="166" r="3.5" fill="#8a9bb0" />
 
       <!-- Twin Flexible Lead Wires (Coil to Meter) -->
       <!-- Red Lead (Wire 1) -->

@@ -47,6 +47,8 @@ export interface InductionConstants {
   couplingScaleA: number; // Axial coupling length scale (meters / scene units)
   circuitResistanceOhms: number; // Coil + leads + meter resistance (Ohms)
   thetaMaxDeg: number; // Maximum meter needle deflection angle (degrees)
+  dialEndAngleDeg: number; // End scale tick deflection angle on dial (degrees)
+  degreesPerMicroAmp: number; // Scale calibration constant (deg / µA)
   emfScaleVolts: number; // Characteristic EMF scale (Volts)
   fullScaleCurrentMicroAmps: number; // Printed meter full scale rating (µA)
   boreRadius: number; // Coil internal bore clear radius
@@ -62,13 +64,15 @@ export interface InductionConstants {
 
 export const INDUCTION_CONSTANTS: InductionConstants = {
   // Peak flux linkage Lambda0 = 4.0e-4 Wb-turns:
-  // With R = 10.0 Ohms, yields peak induced current of ~28.5 µA during kinematic translation,
-  // matching the printed galvanometer dial scale of ±30 µA with 95% full-scale deflection!
+  // With R = 10.0 Ohms, yields peak induced current of ~23.7 µA during kinematic translation,
+  // matching the printed galvanometer dial scale of ±30 µA with ~80% full-scale deflection (±28.4°)!
   lambda0: 4.0e-4, // 0.40 milliWeber-turns
   couplingScaleA: 0.65, // meters characteristic width of coil-magnet coupling
   circuitResistanceOhms: 10.0, // Ohms total loop resistance
-  thetaMaxDeg: 30.0, // degrees maximum angular needle deflection at ±30 µA
-  emfScaleVolts: 2.85e-4, // Volts scale factor (285 µV corresponds to 28.5 µA)
+  dialEndAngleDeg: 36.0, // degrees angular needle deflection at ±30 µA full scale (1.2° per µA)
+  thetaMaxDeg: 38.0, // degrees maximum angular needle deflection (with asymptotic saturation beyond ±30 µA)
+  degreesPerMicroAmp: 1.2, // 36.0° / 30.0 µA = 1.2° per µA
+  emfScaleVolts: 3.0e-4, // Volts scale factor (300 µV corresponds to 30.0 µA at R = 10.0 Ω)
   fullScaleCurrentMicroAmps: 30.0, // ±30 µA full scale printed on dial
   boreRadius: 0.28, // scene units
   windingOuterRadius: 0.38, // scene units
@@ -142,24 +146,38 @@ export function computeCurrent(
 }
 
 /**
- * Maps induced EMF / current to center-zero galvanometer needle deflection angle in radians.
- * Calibrated to ±30 µA full scale printed on dial (±30° deflection):
- * - Needle deflection is linear with current up to full scale, with smooth hyperbolic
- *   tangent compression preventing needle damage beyond ±32°.
+ * Maps induced EMF / current to center-zero galvanometer needle deflection angle in radians and degrees.
+ * Calibrated to ±30 µA full scale printed on dial (±36° deflection, 1.2° per µA):
+ * - Linear calibration within rated scale: angleDeg = I_uA * 1.2°
+ * - Smooth asymptotic saturation beyond ±30 µA preventing needle collision.
  */
 export function computeGalvanometerAngle(
   emf: number,
-  thetaMaxDeg = INDUCTION_CONSTANTS.thetaMaxDeg,
-  emfScale = INDUCTION_CONSTANTS.emfScaleVolts,
+  resistance = INDUCTION_CONSTANTS.circuitResistanceOhms,
+  fullScaleUa = INDUCTION_CONSTANTS.fullScaleCurrentMicroAmps,
+  dialEndDeg = INDUCTION_CONSTANTS.dialEndAngleDeg,
 ): { rad: number; deg: number } {
-  if (!Number.isFinite(emf) || emf === 0 || !Number.isFinite(emfScale) || emfScale <= 0) {
+  if (!Number.isFinite(emf) || emf === 0 || !Number.isFinite(resistance) || resistance <= 0) {
     return { rad: 0, deg: 0 };
   }
-  const maxRad = (thetaMaxDeg * Math.PI) / 180.0;
-  // Non-saturating smooth deflection matching dial scale
-  const normalizedDeflection = Math.tanh(emf / emfScale);
-  const rad = maxRad * normalizedDeflection;
-  const deg = (rad * 180.0) / Math.PI;
+  const currentAmperes = emf / resistance;
+  const currentMicroAmps = currentAmperes * 1e6;
+  const degPerUa = dialEndDeg / fullScaleUa; // 36.0 / 30.0 = 1.2 deg / µA
+
+  let deg = 0;
+  const absI = Math.abs(currentMicroAmps);
+  const sign = Math.sign(currentMicroAmps);
+
+  if (absI <= fullScaleUa) {
+    // Strictly linear within rated scale: exactly matches printed dial tick marks!
+    deg = sign * absI * degPerUa;
+  } else {
+    // Smooth asymptotic saturation beyond full scale (+2° margin up to ±38°)
+    const overCurrent = absI - fullScaleUa;
+    deg = sign * (dialEndDeg + 2.0 * Math.tanh(overCurrent / 5.0));
+  }
+
+  const rad = (deg * Math.PI) / 180.0;
   return { rad, deg };
 }
 
@@ -440,46 +458,55 @@ export function createGalvanometerDialTexture(): THREE.CanvasTexture {
     return new THREE.CanvasTexture(canvas);
   }
 
+  // Exact concentric center for texture and 3D needle pivot
   const cx = 512;
-  const cy = 540;
-  const radius = 420;
+  const cy = 512;
+  const radius = 480;
 
-  // Background face: subtle parchment / ivory laboratory dial
-  const bgGrad = ctx.createRadialGradient(cx, cy - 30, 80, cx, cy, radius);
-  bgGrad.addColorStop(0, "#f8fafc");
-  bgGrad.addColorStop(0.85, "#ebf0f7");
-  bgGrad.addColorStop(1, "#d9e2ee");
+  // Background face: deep technical slate / obsidian laboratory dial (matches Physics Lab 3 aesthetic)
+  const bgGrad = ctx.createRadialGradient(cx, cy, 60, cx, cy, radius);
+  bgGrad.addColorStop(0, "#101622");
+  bgGrad.addColorStop(0.75, "#0d131d");
+  bgGrad.addColorStop(1, "#080c14");
   ctx.fillStyle = bgGrad;
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.fill();
 
   // Subtle outer hairline
-  ctx.strokeStyle = "rgba(70, 90, 115, 0.4)";
+  ctx.strokeStyle = "rgba(86, 216, 245, 0.22)";
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // Primary scale arc: spans -40° to +40° from top vertical
-  const arcRadius = 340;
-  ctx.strokeStyle = "#1b2535";
+  // Concentric technical guidance ring
+  ctx.strokeStyle = "#223044";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 420, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Primary scale arc: spans -42° to +42° from top vertical
+  const arcRadius = 350;
+  ctx.strokeStyle = "#33465e";
   ctx.lineWidth = 4;
   ctx.beginPath();
   // Angles in Canvas radians (top vertical is -PI/2)
-  const startAngle = -Math.PI / 2 - (40 * Math.PI) / 180;
-  const endAngle = -Math.PI / 2 + (40 * Math.PI) / 180;
+  const startAngle = -Math.PI / 2 - (42 * Math.PI) / 180;
+  const endAngle = -Math.PI / 2 + (42 * Math.PI) / 180;
   ctx.arc(cx, cy, arcRadius, startAngle, endAngle);
   ctx.stroke();
 
-  // Graduation marks: from -30 to +30 units (each 5 units is a numbered major tick)
-  const maxUnits = 30;
+  // Graduation marks: from -30 to +30 units (each 10 units is a numbered major tick, 5 units medium)
+  const maxUnits = INDUCTION_CONSTANTS.fullScaleCurrentMicroAmps; // 30
+  const degPerUnit = INDUCTION_CONSTANTS.degreesPerMicroAmp; // 1.2
   for (let u = -maxUnits; u <= maxUnits; u += 2.5) {
     const isMajor = Math.abs(u % 10) < 0.1;
     const isMedium = Math.abs(u % 5) < 0.1 && !isMajor;
-    const tickLen = isMajor ? 36 : isMedium ? 24 : 14;
-    const tickWidth = isMajor ? 4 : isMedium ? 2.5 : 1.5;
+    const tickLen = isMajor ? 36 : isMedium ? 22 : 14;
+    const tickWidth = isMajor ? 4.5 : isMedium ? 3.0 : 1.8;
 
-    // Angle relative to vertical: u * (36° / 30) = u * 1.2 degrees
-    const angleRad = -Math.PI / 2 + (u * 1.2 * Math.PI) / 180;
+    // Angle relative to vertical: u * 1.2 degrees
+    const angleRad = -Math.PI / 2 + (u * degPerUnit * Math.PI) / 180;
     const cosA = Math.cos(angleRad);
     const sinA = Math.sin(angleRad);
 
@@ -488,7 +515,7 @@ export function createGalvanometerDialTexture(): THREE.CanvasTexture {
     const x2 = cx + arcRadius * cosA;
     const y2 = cy + arcRadius * sinA;
 
-    ctx.strokeStyle = isMajor ? "#0f172a" : "#334155";
+    ctx.strokeStyle = isMajor ? (u === 0 ? "#56d8f5" : "#f0f4fa") : isMedium ? "#8fa4bd" : "#556d88";
     ctx.lineWidth = tickWidth;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
@@ -497,12 +524,12 @@ export function createGalvanometerDialTexture(): THREE.CanvasTexture {
 
     if (isMajor) {
       // Tick label
-      const textRadius = arcRadius - tickLen - 30;
+      const textRadius = arcRadius - tickLen - 28;
       const tx = cx + textRadius * cosA;
       const ty = cy + textRadius * sinA;
 
-      ctx.fillStyle = u === 0 ? "#56d8f5" : "#1e293b";
-      ctx.font = u === 0 ? "bold 34px sans-serif" : "bold 26px sans-serif";
+      ctx.fillStyle = u === 0 ? "#56d8f5" : "#e2eafd";
+      ctx.font = u === 0 ? "bold 32px sans-serif" : "bold 26px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const labelText = u === 0 ? "0" : (u > 0 ? `+${u}` : `${u}`);
@@ -510,28 +537,32 @@ export function createGalvanometerDialTexture(): THREE.CanvasTexture {
     }
   }
 
-  // Dial text inscriptions
-  ctx.fillStyle = "#334155";
-  ctx.font = "bold 28px sans-serif";
+  // Dial text inscriptions (inverted light-on-dark typography)
+  ctx.fillStyle = "#c8d6eb";
+  ctx.font = "bold 26px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("گالوانومتر صفرـمرکز", cx, cy - 80);
+  ctx.fillText("گالوانومتر صفرـمرکز", cx, cy - 125);
 
   ctx.fillStyle = "#56d8f5";
   ctx.font = "600 20px sans-serif";
-  ctx.fillText("GALVANOMETER ±30 µA", cx, cy - 45);
+  ctx.fillText("GALVANOMETER ±30 µA", cx, cy - 92);
 
   ctx.fillStyle = "#64748b";
   ctx.font = "16px sans-serif";
-  ctx.fillText("R = 10 Ω • LENZ DAMPED", cx, cy + 90);
+  ctx.fillText("R = 10 Ω • LENZ DAMPED", cx, cy + 125);
 
-  // Center zero pivot indicator accent
-  ctx.fillStyle = "#0f172a";
+  // Center zero pivot indicator accent (dark slate and cyan dot)
+  ctx.fillStyle = "#182232";
   ctx.beginPath();
-  ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 24, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#d4af37";
+  ctx.strokeStyle = "#33465e";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = "#56d8f5";
   ctx.beginPath();
-  ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 6, 0, Math.PI * 2);
   ctx.fill();
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -573,6 +604,9 @@ export class Physics2InductionScene implements CourseVisualScene {
   public externalFieldGroup: THREE.Group;
   public inducedCurrentGroup: THREE.Group;
   public inducedPulseMesh: THREE.Mesh | null = null;
+  public copperWindingMat: THREE.MeshStandardMaterial | null = null;
+  public tracerMeshes: THREE.Mesh[] = [];
+  public helixCurve: THREE.CatmullRomCurve3 | null = null;
 
   // Key landmark positions for testing invariants
   public coilCenterPos = new THREE.Vector3(0.05, 0.0, 0.0);
@@ -954,14 +988,18 @@ export class Physics2InductionScene implements CourseVisualScene {
     }
 
     const helixCurve = new THREE.CatmullRomCurve3(helixPoints);
+    this.helixCurve = helixCurve;
     const helixGeo = this.track(new THREE.TubeGeometry(helixCurve, 320, wireR, 10, false));
     const copperMat = this.track(
       new THREE.MeshStandardMaterial({
         color: 0xdf7a44, // Rich satin laboratory copper
         roughness: 0.28,
         metalness: 0.88,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0.0,
       }),
     );
+    this.copperWindingMat = copperMat;
     this.windingMesh = new THREE.Mesh(helixGeo, copperMat);
     this.coilGroup.add(this.windingMesh);
 
@@ -1158,26 +1196,53 @@ export class Physics2InductionScene implements CourseVisualScene {
     casingGeo.rotateX(Math.PI / 2);
     const casingMat = this.track(
       new THREE.MeshStandardMaterial({
-        color: 0x171f2b,
+        color: 0x141c28,
         roughness: 0.45,
-        metalness: 0.4,
+        metalness: 0.5,
       }),
     );
     const casing = new THREE.Mesh(casingGeo, casingMat);
     this.galvanometerGroup.add(casing);
 
-    // Polished brass bezel ring
+    // Dark graphite / blackened steel bezel ring (replaces old bright brass-gold)
     const bezelGeo = this.track(new THREE.TorusGeometry(meterR, 0.032, 16, 48));
     const bezelMat = this.track(
       new THREE.MeshStandardMaterial({
-        color: 0xd4af37,
-        roughness: 0.28,
+        color: 0x1e2736, // Dark graphite / blackened steel
+        roughness: 0.35,
         metalness: 0.85,
       }),
     );
     const bezel = new THREE.Mesh(bezelGeo, bezelMat);
     bezel.position.set(0, 0, meterDepth / 2 + 0.008);
     this.galvanometerGroup.add(bezel);
+
+    // Polished stainless steel outer trim ring (Physics Lab 3 design language)
+    const trimRingGeo = this.track(new THREE.TorusGeometry(meterR + 0.012, 0.010, 12, 48));
+    const trimRingMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0x8a9bb0, // Polished steel
+        roughness: 0.22,
+        metalness: 0.92,
+      }),
+    );
+    const trimRing = new THREE.Mesh(trimRingGeo, trimRingMat);
+    trimRing.position.set(0, 0, meterDepth / 2 + 0.010);
+    this.galvanometerGroup.add(trimRing);
+
+    // Inner subtle cyan accent ring
+    const innerBezelRingGeo = this.track(new THREE.TorusGeometry(meterR - 0.022, 0.009, 12, 48));
+    const cyanRingMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0x56d8f5,
+        emissive: 0x145870,
+        metalness: 0.8,
+        roughness: 0.3,
+      }),
+    );
+    const innerBezelRing = new THREE.Mesh(innerBezelRingGeo, cyanRingMat);
+    innerBezelRing.position.set(0, 0, meterDepth / 2 + 0.014);
+    this.galvanometerGroup.add(innerBezelRing);
 
     // Dial face with high-resolution canvas texture
     const dialTex = this.createDialTextureCached();
@@ -1191,12 +1256,12 @@ export class Physics2InductionScene implements CourseVisualScene {
     dialFace.position.set(0, 0, meterDepth / 2 + 0.012);
     this.galvanometerGroup.add(dialFace);
 
-    // Needle pivot assembly
-    this.needlePivotGroup.position.set(0, -0.06, meterDepth / 2 + 0.018);
+    // Needle pivot assembly: strictly centered at (0, 0) concentric with dial face and printed hub
+    this.needlePivotGroup.position.set(0, 0, meterDepth / 2 + 0.018);
 
     // Indicator Needle blade
-    const needleLength = 0.32;
-    const needleGeo = this.track(new THREE.ConeGeometry(0.016, needleLength, 12));
+    const needleLength = 0.29;
+    const needleGeo = this.track(new THREE.ConeGeometry(0.014, needleLength, 12));
     needleGeo.translate(0, needleLength / 2, 0);
     const needleMat = this.track(
       new THREE.MeshStandardMaterial({
@@ -1208,8 +1273,8 @@ export class Physics2InductionScene implements CourseVisualScene {
     const needleBlade = new THREE.Mesh(needleGeo, needleMat);
 
     // Rear counterweight
-    const counterGeo = this.track(new THREE.BoxGeometry(0.03, 0.08, 0.01));
-    counterGeo.translate(0, -0.04, 0);
+    const counterGeo = this.track(new THREE.BoxGeometry(0.024, 0.07, 0.01));
+    counterGeo.translate(0, -0.035, 0);
     const counterMat = this.track(
       new THREE.MeshStandardMaterial({
         color: 0x1f2937,
@@ -1219,10 +1284,17 @@ export class Physics2InductionScene implements CourseVisualScene {
     );
     const counterWeight = new THREE.Mesh(counterGeo, counterMat);
 
-    // Pivot cap hub
+    // Pivot cap hub (dark blackened steel concentric with painted dial hub)
     const hubGeo = this.track(new THREE.CylinderGeometry(0.028, 0.028, 0.016, 20));
     hubGeo.rotateX(Math.PI / 2);
-    const hub = new THREE.Mesh(hubGeo, bezelMat);
+    const hubMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0x222e3e,
+        roughness: 0.35,
+        metalness: 0.85,
+      }),
+    );
+    const hub = new THREE.Mesh(hubGeo, hubMat);
 
     this.needlePivotGroup.add(needleBlade, counterWeight, hub);
     this.galvanometerGroup.add(this.needlePivotGroup);
@@ -1246,16 +1318,16 @@ export class Physics2InductionScene implements CourseVisualScene {
     const postGeo = this.track(new THREE.CylinderGeometry(0.018, 0.022, 0.06, 16));
     const redCollarGeo = this.track(new THREE.CylinderGeometry(0.028, 0.028, 0.018, 16));
     const blackCollarGeo = this.track(new THREE.CylinderGeometry(0.028, 0.028, 0.018, 16));
-    const brassMat = bezelMat;
+    const postMat = trimRingMat;
     const redMat = this.track(new THREE.MeshStandardMaterial({ color: 0xcc2938, roughness: 0.4 }));
     const blackMat = this.track(new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.4 }));
 
-    const mPost1 = new THREE.Mesh(postGeo, brassMat);
+    const mPost1 = new THREE.Mesh(postGeo, postMat);
     mPost1.position.set(-0.12, -meterR + 0.04, 0.04);
     const mCollar1 = new THREE.Mesh(redCollarGeo, redMat);
     mCollar1.position.set(-0.12, -meterR + 0.04, 0.04);
 
-    const mPost2 = new THREE.Mesh(postGeo, brassMat);
+    const mPost2 = new THREE.Mesh(postGeo, postMat);
     mPost2.position.set(0.12, -meterR + 0.04, 0.04);
     const mCollar2 = new THREE.Mesh(blackCollarGeo, blackMat);
     mCollar2.position.set(0.12, -meterR + 0.04, 0.04);
@@ -1374,10 +1446,9 @@ export class Physics2InductionScene implements CourseVisualScene {
     const numDipoles = 8;
     const fieldMat = this.track(
       new THREE.LineBasicMaterial({
-        color: 0x56d8f5,
+        color: 0x68def8,
         transparent: true,
-        opacity: 0.45,
-        linewidth: 1.5,
+        opacity: 0.50,
       }),
     );
 
@@ -1406,34 +1477,25 @@ export class Physics2InductionScene implements CourseVisualScene {
     this.magnetAssemblyGroup.add(this.fieldLineGroup);
 
     // LAYER C: Induced Current Visual Cues along Conductive Copper Solenoid
-    // Replaces hollow air rings with realistic traveling conductive current highlight along the winding
-    const numTurns = INDUCTION_CONSTANTS.numTurns;
-    const windingLength = INDUCTION_CONSTANTS.windingLength;
+    // Discrete localized traveling current tracers along the copper winding (no full-coil ghost tube)
+    const numTracers = 4;
     const wireR = INDUCTION_CONSTANTS.wireRadius;
-    const coilR = 0.34;
-    const coilCenter = this.coilCenterPos;
-
-    const helixPoints: THREE.Vector3[] = [];
-    const numSamples = 240;
-    for (let i = 0; i <= numSamples; i++) {
-      const t = i / numSamples;
-      const x = coilCenter.x - windingLength / 2 + t * windingLength;
-      const angle = t * numTurns * Math.PI * 2;
-      const y = coilCenter.y + coilR * Math.cos(angle);
-      const z = coilCenter.z + coilR * Math.sin(angle);
-      helixPoints.push(new THREE.Vector3(x, y, z));
-    }
-    const pulseCurve = new THREE.CatmullRomCurve3(helixPoints);
-    const pulseGeo = this.track(new THREE.TubeGeometry(pulseCurve, 200, wireR * 1.12, 6, false));
-    const pulseMat = this.track(
+    const tracerGeo = this.track(new THREE.SphereGeometry(wireR * 1.30, 12, 12));
+    const tracerMat = this.track(
       new THREE.MeshBasicMaterial({
         color: 0x56d8f5,
         transparent: true,
         opacity: 0.0,
       }),
     );
-    this.inducedPulseMesh = new THREE.Mesh(pulseGeo, pulseMat);
-    this.inducedCurrentGroup.add(this.inducedPulseMesh);
+
+    this.tracerMeshes = [];
+    for (let i = 0; i < numTracers; i++) {
+      const tracer = new THREE.Mesh(tracerGeo, tracerMat);
+      this.tracerMeshes.push(tracer);
+      this.inducedCurrentGroup.add(tracer);
+    }
+    this.inducedPulseMesh = null;
   }
 
   // ==========================================================================
@@ -1450,18 +1512,34 @@ export class Physics2InductionScene implements CourseVisualScene {
     this.needlePivotGroup.rotation.z = -sample.needleAngleRad;
 
     // 3. Update permanent field line intensity (always visible, subtle resting glow)
-    if (this.fieldLineGroup) {
+    if (this.fieldLineGroup && this.fieldLineGroup.children.length > 0) {
       const lineMat = (this.fieldLineGroup.children[0] as THREE.Line)?.material as THREE.LineBasicMaterial;
       if (lineMat) {
-        lineMat.opacity = sample.fieldVisualIntensity * (this.isReducedMotion ? 0.35 : 0.45);
+        lineMat.opacity = sample.fieldVisualIntensity * (this.isReducedMotion ? 0.45 : 0.65);
       }
     }
 
-    // 4. Update induced current highlight along the conductive winding
-    // At v = 0 (hold/rest), inducedGlowIntensity = 0 -> opacity = 0
-    if (this.inducedPulseMesh) {
-      const mat = this.inducedPulseMesh.material as THREE.MeshBasicMaterial;
-      mat.opacity = this.isReducedMotion ? 0.0 : sample.inducedGlowIntensity * 0.70;
+    // 4. Update induced current visual cues along the copper winding
+    // At v = 0 (hold/rest), inducedGlowIntensity = 0 -> emissive = 0 and tracers invisible
+    if (this.copperWindingMat) {
+      const intensity = this.isReducedMotion ? 0.0 : sample.inducedGlowIntensity * 0.22;
+      this.copperWindingMat.emissive.setHex(0x56d8f5);
+      this.copperWindingMat.emissiveIntensity = intensity;
+    }
+
+    if (this.tracerMeshes.length > 0 && this.helixCurve) {
+      const tracerOpacity = this.isReducedMotion ? 0.0 : sample.inducedGlowIntensity * 0.75;
+      const phaseDir = Math.sign(sample.current);
+      // Continuous phase driven by time and current sign
+      const phase = ((sample.timeSeconds * 0.45 * (phaseDir !== 0 ? phaseDir : 1.0)) % 1.0 + 1.0) % 1.0;
+      const numTracers = this.tracerMeshes.length;
+      for (let k = 0; k < numTracers; k++) {
+        const mesh = this.tracerMeshes[k];
+        const u = (phase + k / numTracers) % 1.0;
+        const pt = this.helixCurve.getPointAt(u);
+        mesh.position.copy(pt);
+        (mesh.material as THREE.MeshBasicMaterial).opacity = tracerOpacity;
+      }
     }
   }
 
