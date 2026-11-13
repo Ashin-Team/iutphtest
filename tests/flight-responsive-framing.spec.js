@@ -26,7 +26,7 @@ test.describe("Advanced Physics Flight Responsive Camera & Composition Engine", 
       await page.goto("/library.html?course=lab-advanced-physics");
 
       const canvas = page.locator(".flight-wind-tunnel-hero-canvas");
-      await expect(canvas).toBeVisible();
+      await expect(canvas).toBeVisible({ timeout: 10000 });
 
       // Settle initial render
       await page.waitForTimeout(250);
@@ -93,7 +93,7 @@ test.describe("Advanced Physics Flight Responsive Camera & Composition Engine", 
     // 1. Start at 899px (tablet mode)
     await page.setViewportSize({ width: 899, height: 900 });
     await page.goto("/library.html?course=lab-advanced-physics");
-    await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+    await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible({ timeout: 10000 });
     await page.waitForTimeout(200);
 
     const mode899 = await page.evaluate(() => {

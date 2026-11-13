@@ -71,9 +71,7 @@ test("home: perceptible entrance samples, changing geometry, local assets, acces
     "running",
   );
   const first = await geometry(page);
-  await page.waitForTimeout(650);
-  const later = await geometry(page);
-  expect(later).not.toBe(first);
+  await expect.poll(() => geometry(page)).not.toBe(first);
   await expect(heading).toHaveCSS("opacity", "1");
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
