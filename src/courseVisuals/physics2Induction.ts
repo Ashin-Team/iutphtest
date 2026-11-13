@@ -1,6 +1,6 @@
 /**
  * Physics Laboratory 2 (lab-physics-2) 3D Scientific Visualization
- * Master Plan Pass (v1) — Faraday and Lenz Electromagnetic Induction Hero
+ * Master Plan Pass (v2) — Faraday and Lenz Electromagnetic Induction Hero
  *
  * Featured Experiment: Faraday & Lenz Electromagnetic Induction (قانون فاراده و قانون لنز)
  *
@@ -8,8 +8,10 @@
  * - "گزارشکار قانون فاراده و قانون لنز" (file_3ba283af2caf69d5)
  * - Academic Reference: OpenStax University Physics Vol 2, §13.1 Faraday's Law
  * - Pedagogical standard university induction demonstration:
- *   Continuous copper helical solenoid, translating permanent bar magnet,
- *   coaxial bore alignment, center-zero precision analog galvanometer,
+ *   Continuous copper helical solenoid with open annular flanges and hollow bore,
+ *   translating permanent bar magnet on precision linear guide rails,
+ *   center-zero analog galvanometer with calibrated ±30 µA scale,
+ *   twin draped leads routed clear of the dial face,
  *   and physics-derived signed EMF response following Lenz's law.
  *
  * Core Scientific Physics:
@@ -17,20 +19,23 @@
  * - Analytic spatial derivative: dLambda/dx = -(3 * Lambda0 * x / a^2) * [1 + (x/a)^2]^(-5/2)
  * - Faraday's Law & Lenz's Law: emf(t) = -dLambda/dt = -(dLambda/dx) * (dx/dt)
  * - Induced current: I(t) = emf(t) / R (closed circuit loop)
- * - Center-zero galvanometer deflection: theta(t) = thetaMax * tanh(emf / emfScale)
+ * - Center-zero galvanometer deflection: calibrated to ±30 µA full scale
  *
  * Invariants:
  * - Stationary magnet (v = 0) => emf = 0, needle at center zero (even inside coil)
  * - Moving magnet => signed needle deflection opposing flux change
  * - Withdrawal reverses sign relative to approach
- * - Reversing magnet polarity inverts needle deflection signs
  * - Doubling velocity at same pose doubles emf
- * - Real continuous helical winding with hollow bore and positive clearance
- * - Direct physical terminal connections from coil to meter via draped twin leads
+ * - Real annular flanges with unobstructed bore passage along X axis
+ * - Non-intersecting helical copper turns (pitch > wire diameter + clearance)
+ * - Carriage sleeves fully supported on guide rails across entire 16s cycle
+ * - Leads routed below/clear of meter dial face
+ * - Direct electrical connection from winding ends to binding posts
  * - Coplanar leveling feet with zero hardware protruding below ground plane
  */
 
 import * as THREE from "three";
+export { THREE };
 import type { CourseVisualScene, CourseVisualState } from "./types.js";
 
 // ============================================================================
@@ -42,9 +47,13 @@ export interface InductionConstants {
   couplingScaleA: number; // Axial coupling length scale (meters / scene units)
   circuitResistanceOhms: number; // Coil + leads + meter resistance (Ohms)
   thetaMaxDeg: number; // Maximum meter needle deflection angle (degrees)
-  emfScaleVolts: number; // Characteristic EMF scale for galvanometer scaling (Volts)
+  emfScaleVolts: number; // Characteristic EMF scale (Volts)
+  fullScaleCurrentMicroAmps: number; // Printed meter full scale rating (µA)
   boreRadius: number; // Coil internal bore clear radius
   windingOuterRadius: number; // Outer radius of helical copper turns
+  wireRadius: number; // Radius of copper winding wire
+  numTurns: number; // Number of turns in continuous helix
+  windingLength: number; // Length of winding span along X
   magnetRadius: number; // Bar magnet cross-sectional profile radius
   magnetLength: number; // Length of permanent bar magnet
   isIllustrativeDemo: boolean;
@@ -52,14 +61,21 @@ export interface InductionConstants {
 }
 
 export const INDUCTION_CONSTANTS: InductionConstants = {
-  lambda0: 0.45, // Wb-turns for reference positive North pole entering
+  // Peak flux linkage Lambda0 = 4.0e-4 Wb-turns:
+  // With R = 10.0 Ohms, yields peak induced current of ~28.5 µA during kinematic translation,
+  // matching the printed galvanometer dial scale of ±30 µA with 95% full-scale deflection!
+  lambda0: 4.0e-4, // 0.40 milliWeber-turns
   couplingScaleA: 0.65, // meters characteristic width of coil-magnet coupling
   circuitResistanceOhms: 10.0, // Ohms total loop resistance
-  thetaMaxDeg: 36.0, // degrees maximum angular needle deflection
-  emfScaleVolts: 0.28, // Volts scale factor for smooth galvanometer deflection
+  thetaMaxDeg: 30.0, // degrees maximum angular needle deflection at ±30 µA
+  emfScaleVolts: 2.85e-4, // Volts scale factor (285 µV corresponds to 28.5 µA)
+  fullScaleCurrentMicroAmps: 30.0, // ±30 µA full scale printed on dial
   boreRadius: 0.28, // scene units
   windingOuterRadius: 0.38, // scene units
-  magnetRadius: 0.14, // scene units (guarantees clearance > 0.13 inside bore)
+  wireRadius: 0.016, // scene units (diameter = 0.032, pitch = 0.78/18 = 0.0433 > 0.032)
+  numTurns: 18, // 18 continuous helical turns
+  windingLength: 0.78, // scene units
+  magnetRadius: 0.14, // scene units (guarantees radial clearance > 0.13 inside bore)
   magnetLength: 0.90, // scene units
   isIllustrativeDemo: true,
   referenceManual: "گزارشکار قانون فاراده و قانون لنز (دانشکده فیزیک)",
@@ -126,9 +142,10 @@ export function computeCurrent(
 }
 
 /**
- * Maps induced EMF to center-zero galvanometer needle deflection angle in radians.
- * Uses smooth hyperbolic tangent to ensure zero resting deflection, signed response,
- * and graceful non-saturating approach to physical scale limits.
+ * Maps induced EMF / current to center-zero galvanometer needle deflection angle in radians.
+ * Calibrated to ±30 µA full scale printed on dial (±30° deflection):
+ * - Needle deflection is linear with current up to full scale, with smooth hyperbolic
+ *   tangent compression preventing needle damage beyond ±32°.
  */
 export function computeGalvanometerAngle(
   emf: number,
@@ -139,6 +156,7 @@ export function computeGalvanometerAngle(
     return { rad: 0, deg: 0 };
   }
   const maxRad = (thetaMaxDeg * Math.PI) / 180.0;
+  // Non-saturating smooth deflection matching dial scale
   const normalizedDeflection = Math.tanh(emf / emfScale);
   const rad = maxRad * normalizedDeflection;
   const deg = (rad * 180.0) / Math.PI;
@@ -176,11 +194,11 @@ export interface InductionCycleSample {
  * Total period = 16.0 seconds.
  *
  * Phase Schedule:
- * - 0.0s to 2.0s  (duration 2.0s): rest_initial (X = -1.60, v = 0, needle = 0)
- * - 2.0s to 6.0s  (duration 4.0s): approach (X moves -1.60 -> -0.10, v > 0, needle < 0)
+ * - 0.0s to 2.0s  (duration 2.0s): rest_initial (X = -1.25, v = 0, needle = 0)
+ * - 2.0s to 6.0s  (duration 4.0s): approach (X moves -1.25 -> -0.10, v > 0, needle < 0)
  * - 6.0s to 9.0s  (duration 3.0s): hold_inside (X = -0.10, v = 0, needle = 0)
- * - 9.0s to 13.0s (duration 4.0s): withdraw (X moves -0.10 -> -1.60, v < 0, needle > 0)
- * - 13.0s to 16.0s (duration 3.0s): rest_cycle_end (X = -1.60, v = 0, needle = 0)
+ * - 9.0s to 13.0s (duration 4.0s): withdraw (X moves -0.10 -> -1.25, v < 0, needle > 0)
+ * - 13.0s to 16.0s (duration 3.0s): rest_cycle_end (X = -1.25, v = 0, needle = 0)
  */
 export function sampleInductionCycle(
   timeSeconds: number,
@@ -190,9 +208,13 @@ export function sampleInductionCycle(
   const rawTime = Number.isFinite(timeSeconds) ? timeSeconds : 0;
   const t = ((rawTime % period) + period) % period;
 
-  const xOutside = -1.60;
+  // xOutside = -1.25 scene units:
+  // Magnet front pole is at -1.25 + 0.45 = -0.80 (0.42m clear separation from left coil collar at -0.38)
+  // Carriage sleeves centered at local X = -0.45 are at world X = -1.70 (span [-1.78, -1.62]),
+  // fully supported on the guide rails [-1.90, -0.40] with 0.12m margin!
+  const xOutside = -1.25;
   const xInside = -0.10;
-  const deltaX = xInside - xOutside; // 1.50
+  const deltaX = xInside - xOutside; // 1.15
 
   let phase: InductionPhase = "rest_initial";
   let x = xOutside;
@@ -241,7 +263,7 @@ export function sampleInductionCycle(
   // Field visual cues:
   // Static magnetic field around bar magnet is always present (0.65 base)
   const fieldVisualIntensity = 0.65;
-  // Induced visual cues (eddy current rings and wire flow pulses) scale with absolute EMF
+  // Induced visual response (current highlights along copper winding) scales with absolute EMF
   const inducedGlowIntensity = Math.min(1.0, Math.abs(emf) / INDUCTION_CONSTANTS.emfScaleVolts);
 
   return {
@@ -286,24 +308,30 @@ export function resolvePhysics2LayoutMode(windowWidth?: number): Physics2LayoutM
 
 /**
  * Physical bounds points of the complete induction apparatus.
- * Includes:
- * - Magnet carriage at maximum retraction (X = -1.95)
- * - Galvanometer casing outer perimeter (X = +1.52)
- * - Upper extent of meter casing and coil terminals (Y = +0.55)
- * - Plinth leveling feet contacts on the tabletop plane (Y = -0.60)
- * - Front/rear extent of plinth and coils (Z = +/-0.52)
+ * Includes swept motion bounds:
+ * - Guide rails left end and stanchion (X = -1.90)
+ * - Retracted magnet carriage rear (X = -1.78)
+ * - Magnet front pole at insertion inside coil (X = +0.35)
+ * - Plinth leveling feet contacts on tabletop plane (Y = -0.60)
+ * - Plinth corners front/rear (Z = +/-0.48)
+ * - Solenoid top terminals (Y = +0.50)
+ * - Solenoid outer flange perimeter (Y = +/-0.44, Z = +/-0.44)
+ * - Galvanometer right bezel edge (X = +1.55)
+ * - Galvanometer dial top crown (Y = +0.48, Z = 0.22)
  */
 export const FULL_APPARATUS_CORNERS: THREE.Vector3[] = [
-  new THREE.Vector3(-1.95, 0.0, 0.0), // Retracted magnet carriage
-  new THREE.Vector3(-1.80, -0.60, 0.40), // Left front foot
-  new THREE.Vector3(-1.80, -0.60, -0.40), // Left rear foot
-  new THREE.Vector3(1.50, -0.60, 0.40), // Right front foot
-  new THREE.Vector3(1.50, -0.60, -0.40), // Right rear foot
-  new THREE.Vector3(1.52, 0.0, 0.18), // Galvanometer right edge
-  new THREE.Vector3(1.15, 0.52, 0.18), // Galvanometer crown/dial top
-  new THREE.Vector3(0.05, 0.48, 0.16), // Coil top terminals
-  new THREE.Vector3(0.05, -0.42, 0.42), // Coil front collar
-  new THREE.Vector3(0.05, -0.42, -0.42), // Coil rear collar
+  new THREE.Vector3(-1.90, -0.22, 0.0), // Left rail end / stanchion
+  new THREE.Vector3(-1.78, -0.22, 0.10), // Retracted carriage sleeve
+  new THREE.Vector3(-1.75, -0.60, 0.38), // Left front foot
+  new THREE.Vector3(-1.75, -0.60, -0.38), // Left rear foot
+  new THREE.Vector3(1.45, -0.60, 0.38), // Right front foot
+  new THREE.Vector3(1.45, -0.60, -0.38), // Right rear foot
+  new THREE.Vector3(1.55, -0.05, 0.18), // Galvanometer right edge
+  new THREE.Vector3(1.15, 0.48, 0.22), // Galvanometer crown
+  new THREE.Vector3(0.05, 0.50, 0.16), // Coil top terminals
+  new THREE.Vector3(0.05, -0.44, 0.44), // Coil front collar
+  new THREE.Vector3(0.05, -0.44, -0.44), // Coil rear collar
+  new THREE.Vector3(0.35, 0.0, 0.0), // Magnet front pole at max insertion
 ];
 
 /**
@@ -311,7 +339,7 @@ export const FULL_APPARATUS_CORNERS: THREE.Vector3[] = [
  * and center-zero meter are positioned comfortably in the visual focus zone.
  */
 export const MOBILE_FOCUS_CORNERS: THREE.Vector3[] = [
-  new THREE.Vector3(-0.95, 0.0, 0.0), // Magnet entry proximity
+  new THREE.Vector3(-0.85, 0.0, 0.0), // Magnet entry proximity
   new THREE.Vector3(0.05, 0.0, 0.0), // Solenoid center bore
   new THREE.Vector3(0.50, 0.0, 0.0), // Solenoid exit collar
   new THREE.Vector3(1.15, 0.15, 0.18), // Galvanometer dial
@@ -322,6 +350,18 @@ export const MOBILE_FOCUS_CORNERS: THREE.Vector3[] = [
 /**
  * Computes exact perspective camera distance required to contain a set of 3D landmarks
  * inside normalized device coordinates [-1, 1], considering stage aspect and vertical FOV.
+ *
+ * Mathematical Derivation:
+ * With camera positioned at `target + D * normDir`, where `normDir` is a unit vector from target
+ * toward the camera, a world point `P` has vector from target `rel = P - target`.
+ * The depth of point `P` along the camera optical axis (-normDir) is:
+ *   depth = (target + D * normDir - P) . normDir = D - rel . normDir.
+ * For the projected coordinate to fit within safetyMargin:
+ *   |xCam| / depth <= tan(halfFovX) * safetyMargin
+ *   D - rel . normDir >= |xCam| / (tan(halfFovX) * safetyMargin)
+ *   D >= |xCam| / (tan(halfFovX) * safetyMargin) + rel . normDir.
+ * Note the POSITIVE sign: forward points (closer to camera, rel . normDir > 0) require a LARGER
+ * camera distance D to preserve margin.
  */
 export function computePerspectiveFitDistance(
   points: THREE.Vector3[],
@@ -344,12 +384,12 @@ export function computePerspectiveFitDistance(
 
   for (const pt of points) {
     const rel = new THREE.Vector3().subVectors(pt, target);
-    const zCam = -rel.dot(normDir);
+    const forwardDepthOffset = rel.dot(normDir);
     const xCam = rel.dot(right);
     const yCam = rel.dot(camUp);
 
-    const dForX = Math.abs(xCam) / (tanHalfX * safetyMargin) + zCam;
-    const dForY = Math.abs(yCam) / (tanHalfY * safetyMargin) + zCam;
+    const dForX = Math.abs(xCam) / (tanHalfX * safetyMargin) + forwardDepthOffset;
+    const dForY = Math.abs(yCam) / (tanHalfY * safetyMargin) + forwardDepthOffset;
     const dPoint = Math.max(dForX, dForY);
 
     if (dPoint > requiredD) {
@@ -518,29 +558,41 @@ export class Physics2InductionScene implements CourseVisualScene {
   public baseGroup: THREE.Group;
   public coilGroup: THREE.Group;
   public windingMesh: THREE.Mesh | null = null;
+  public windingTakeoff1: THREE.Mesh | null = null;
+  public windingTakeoff2: THREE.Mesh | null = null;
+  public leftFlangeMesh: THREE.Mesh | null = null;
+  public rightFlangeMesh: THREE.Mesh | null = null;
   public magnetAssemblyGroup: THREE.Group;
+  public carriageSleeve1: THREE.Mesh | null = null;
+  public carriageSleeve2: THREE.Mesh | null = null;
   public galvanometerGroup: THREE.Group;
   public needlePivotGroup: THREE.Group;
   public wireGroup: THREE.Group;
+  public wire1Mesh: THREE.Mesh | null = null;
+  public wire2Mesh: THREE.Mesh | null = null;
   public externalFieldGroup: THREE.Group;
   public inducedCurrentGroup: THREE.Group;
+  public inducedPulseMesh: THREE.Mesh | null = null;
 
   // Key landmark positions for testing invariants
   public coilCenterPos = new THREE.Vector3(0.05, 0.0, 0.0);
   public coilTerminal1Pos = new THREE.Vector3(-0.10, 0.46, 0.16);
   public coilTerminal2Pos = new THREE.Vector3(0.20, 0.46, 0.16);
-  public meterTerminal1Pos = new THREE.Vector3(0.98, -0.32, 0.22);
-  public meterTerminal2Pos = new THREE.Vector3(1.10, -0.32, 0.22);
+  public meterTerminal1Pos = new THREE.Vector3(0.98, -0.40, 0.22);
+  public meterTerminal2Pos = new THREE.Vector3(1.10, -0.40, 0.22);
+  public mPost1Mesh: THREE.Mesh | null = null;
+  public mPost2Mesh: THREE.Mesh | null = null;
+
+  // Guide rail bounds along X for invariant testing
+  public guideRailBounds = { minX: -1.90, maxX: -0.40 };
 
   // Dynamic meshes & materials for updates
-  private eddyRingMeshes: THREE.Mesh[] = [];
-  private wirePulsePoints: THREE.Points | null = null;
   private fieldLineGroup: THREE.Group | null = null;
 
   // Animation & Determinism
   private animationFrameId: number | null = null;
-  private clock = new THREE.Clock();
-  private timeOffsetSeconds = 0;
+  private accumulatedTime = 0;
+  private lastTimestamp = 0;
   private overrideTime: number | null = null;
   private isReducedMotion = false;
   private isVisible = true;
@@ -602,14 +654,30 @@ export class Physics2InductionScene implements CourseVisualScene {
 
       this.container.appendChild(this.canvas);
 
-      // Check reduced motion
+      // Check reduced motion & handle runtime preference change cleanly
       if (typeof window !== "undefined" && window.matchMedia) {
         this.mediaQueryList = window.matchMedia("(prefers-reduced-motion: reduce)");
         this.isReducedMotion = this.mediaQueryList.matches;
         this.mediaQueryHandler = (e: MediaQueryListEvent) => {
           this.isReducedMotion = e.matches;
           if (this.isReducedMotion) {
+            if (this.animationFrameId !== null) {
+              cancelAnimationFrame(this.animationFrameId);
+              this.animationFrameId = null;
+            }
+            this.state = "static";
+            this.container.setAttribute("data-motion", "static");
             this.applyPhysicalState(sampleInductionCycle(1.0));
+            if (this.renderer) {
+              this.renderer.render(this.scene, this.camera);
+            }
+          } else {
+            this.state = "running";
+            this.container.setAttribute("data-motion", "running");
+            this.lastTimestamp = 0;
+            if (this.isVisible && !this.isContextLost && this.animationFrameId === null) {
+              this.startLoop();
+            }
           }
         };
         this.mediaQueryList.addEventListener("change", this.mediaQueryHandler);
@@ -767,7 +835,11 @@ export class Physics2InductionScene implements CourseVisualScene {
     this.baseGroup.add(leftPillar, rightPillar);
 
     // Linear guide rails for magnet carriage (on the left side)
-    const railGeo = this.track(new THREE.CylinderGeometry(0.014, 0.014, 1.40, 16));
+    // Extended rails from X = -1.90 to X = -0.40 (length 1.50, center = -1.15)
+    // Perfectly supporting the carriage sleeves throughout the entire 16s cycle!
+    const railLength = 1.50;
+    const railCenter = -1.15;
+    const railGeo = this.track(new THREE.CylinderGeometry(0.014, 0.014, railLength, 16));
     railGeo.rotateZ(Math.PI / 2);
     const railMat = this.track(
       new THREE.MeshStandardMaterial({
@@ -777,17 +849,17 @@ export class Physics2InductionScene implements CourseVisualScene {
       }),
     );
     const railUpper = new THREE.Mesh(railGeo, railMat);
-    railUpper.position.set(-1.15, -0.22, 0.10);
+    railUpper.position.set(railCenter, -0.22, 0.10);
     const railLower = new THREE.Mesh(railGeo, railMat);
-    railLower.position.set(-1.15, -0.22, -0.10);
+    railLower.position.set(railCenter, -0.22, -0.10);
     this.baseGroup.add(railUpper, railLower);
 
-    // Stanchions holding the guide rails
+    // Stanchions holding the guide rails at their structural extremities
     const stanchionGeo = this.track(new THREE.BoxGeometry(0.04, 0.26, 0.26));
     const stanchion1 = new THREE.Mesh(stanchionGeo, pillarMat);
-    stanchion1.position.set(-1.80, -0.35, 0.0);
+    stanchion1.position.set(-1.88, -0.35, 0.0);
     const stanchion2 = new THREE.Mesh(stanchionGeo, pillarMat);
-    stanchion2.position.set(-0.50, -0.35, 0.0);
+    stanchion2.position.set(-0.42, -0.35, 0.0);
     this.baseGroup.add(stanchion1, stanchion2);
   }
 
@@ -798,7 +870,7 @@ export class Physics2InductionScene implements CourseVisualScene {
   private buildCoilAndWinding(): void {
     const coilCenter = this.coilCenterPos; // (0.05, 0.0, 0.0)
 
-    // Acrylic/bakelite hollow bobbin core cylinder
+    // Acrylic/bakelite hollow bobbin core cylinder (openEnded = true for unobstructed bore passage)
     const bobbinLength = 0.86;
     const rIn = INDUCTION_CONSTANTS.boreRadius; // 0.28
     const rOut = 0.31;
@@ -818,13 +890,33 @@ export class Physics2InductionScene implements CourseVisualScene {
     bobbinMesh.position.copy(coilCenter);
     this.coilGroup.add(bobbinMesh);
 
-    // Annular End Collars / Flanges
+    // Annular End Collars / Flanges with REAL hollow center aperture
+    // Both flanges are genuine annular rings: outer radius 0.44, inner radius 0.285 (open bore along X)
     const flangeOuterR = 0.44;
+    const flangeInnerR = rIn + 0.005; // 0.285m (larger than magnet radius 0.14 with 0.145m radial clearance!)
     const flangeThickness = 0.035;
+
+    const flangeShape = new THREE.Shape();
+    flangeShape.absarc(0, 0, flangeOuterR, 0, Math.PI * 2, false);
+    const flangeHole = new THREE.Path();
+    flangeHole.absarc(0, 0, flangeInnerR, 0, Math.PI * 2, true);
+    flangeShape.holes.push(flangeHole);
+
     const flangeGeo = this.track(
-      new THREE.CylinderGeometry(flangeOuterR, flangeOuterR, flangeThickness, 40),
+      new THREE.ExtrudeGeometry(flangeShape, {
+        depth: flangeThickness,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        steps: 1,
+        bevelSize: 0.004,
+        bevelThickness: 0.004,
+        curveSegments: 36,
+      }),
     );
-    flangeGeo.rotateZ(Math.PI / 2);
+    // Extrusion is along +Z; rotate around Y so extrusion depth is along X and the annular opening is along X
+    flangeGeo.rotateY(Math.PI / 2);
+    flangeGeo.translate(-flangeThickness / 2, 0, 0);
+
     const flangeMat = this.track(
       new THREE.MeshStandardMaterial({
         color: 0x2b384a,
@@ -836,17 +928,22 @@ export class Physics2InductionScene implements CourseVisualScene {
     leftFlange.position.set(coilCenter.x - bobbinLength / 2, coilCenter.y, coilCenter.z);
     const rightFlange = new THREE.Mesh(flangeGeo, flangeMat);
     rightFlange.position.set(coilCenter.x + bobbinLength / 2, coilCenter.y, coilCenter.z);
+    this.leftFlangeMesh = leftFlange;
+    this.rightFlangeMesh = rightFlange;
     this.coilGroup.add(leftFlange, rightFlange);
 
     // CONTINUOUS HELICAL COPPER WINDING
-    // Helical curve along the solenoid X-axis
-    const numTurns = 20;
-    const windingLength = bobbinLength - 0.08;
-    const wireR = 0.022;
+    // 18 continuous turns across 0.78m length:
+    // pitch = 0.78 / 18 = 0.04333 scene units/turn
+    // wireRadius = 0.016 (wire diameter = 0.032)
+    // Positive visible clearance = 0.04333 - 0.032 = 0.01133 scene units (no turn-to-turn interpenetration!)
+    const numTurns = INDUCTION_CONSTANTS.numTurns;
+    const windingLength = INDUCTION_CONSTANTS.windingLength;
+    const wireR = INDUCTION_CONSTANTS.wireRadius;
     const coilR = 0.34;
 
     const helixPoints: THREE.Vector3[] = [];
-    const numCurveSamples = 280;
+    const numCurveSamples = 360;
     for (let i = 0; i <= numCurveSamples; i++) {
       const t = i / numCurveSamples;
       const x = coilCenter.x - windingLength / 2 + t * windingLength;
@@ -857,7 +954,7 @@ export class Physics2InductionScene implements CourseVisualScene {
     }
 
     const helixCurve = new THREE.CatmullRomCurve3(helixPoints);
-    const helixGeo = this.track(new THREE.TubeGeometry(helixCurve, 260, wireR, 8, false));
+    const helixGeo = this.track(new THREE.TubeGeometry(helixCurve, 320, wireR, 10, false));
     const copperMat = this.track(
       new THREE.MeshStandardMaterial({
         color: 0xdf7a44, // Rich satin laboratory copper
@@ -867,6 +964,29 @@ export class Physics2InductionScene implements CourseVisualScene {
     );
     this.windingMesh = new THREE.Mesh(helixGeo, copperMat);
     this.coilGroup.add(this.windingMesh);
+
+    // ELECTRICAL CONNECTION LEADS: From helix ends to binding posts
+    const helixStart = helixPoints[0];
+    const helixEnd = helixPoints[helixPoints.length - 1];
+
+    const takeoffCurve1 = new THREE.CatmullRomCurve3([
+      helixStart,
+      new THREE.Vector3(helixStart.x, coilCenter.y + 0.36, helixStart.z * 0.4 + 0.08),
+      new THREE.Vector3(this.coilTerminal1Pos.x, this.coilTerminal1Pos.y - 0.04, this.coilTerminal1Pos.z),
+      this.coilTerminal1Pos,
+    ]);
+    const takeoffGeo1 = this.track(new THREE.TubeGeometry(takeoffCurve1, 24, wireR * 0.85, 8, false));
+    this.windingTakeoff1 = new THREE.Mesh(takeoffGeo1, copperMat);
+
+    const takeoffCurve2 = new THREE.CatmullRomCurve3([
+      helixEnd,
+      new THREE.Vector3(helixEnd.x, coilCenter.y + 0.36, helixEnd.z * 0.4 + 0.08),
+      new THREE.Vector3(this.coilTerminal2Pos.x, this.coilTerminal2Pos.y - 0.04, this.coilTerminal2Pos.z),
+      this.coilTerminal2Pos,
+    ]);
+    const takeoffGeo2 = this.track(new THREE.TubeGeometry(takeoffCurve2, 24, wireR * 0.85, 8, false));
+    this.windingTakeoff2 = new THREE.Mesh(takeoffGeo2, copperMat);
+    this.coilGroup.add(this.windingTakeoff1, this.windingTakeoff2);
 
     // Coil Terminal Block and Knurled Binding Posts
     const blockGeo = this.track(new THREE.BoxGeometry(0.42, 0.06, 0.12));
@@ -970,7 +1090,8 @@ export class Physics2InductionScene implements CourseVisualScene {
     divider.position.set(0, 0, 0);
 
     // Carriage assembly connecting magnet rear to the guide rails
-    const carriageGeo = this.track(new THREE.BoxGeometry(0.18, 0.20, 0.24));
+    // Located at local X = -0.45 (under rear half of magnet)
+    const carriageGeo = this.track(new THREE.BoxGeometry(0.20, 0.20, 0.24));
     const carriageMat = this.track(
       new THREE.MeshStandardMaterial({
         color: 0x243244,
@@ -979,9 +1100,12 @@ export class Physics2InductionScene implements CourseVisualScene {
       }),
     );
     const carriageMesh = new THREE.Mesh(carriageGeo, carriageMat);
-    carriageMesh.position.set(-halfL - 0.09, -0.10, 0.0);
+    carriageMesh.position.set(-0.45, -0.10, 0.0);
 
     // Guide sleeve bushings sliding along the twin rails
+    // Sleeve length 0.16 along X (half-length 0.08, local interval [-0.53, -0.37])
+    // With xOutside = -1.25 and xInside = -0.10, sleeve world centers sweep [-1.70, -0.55]
+    // Sleeves are strictly contained within guide rails [-1.90, -0.40] at ALL timestamps!
     const sleeveGeo = this.track(new THREE.CylinderGeometry(0.024, 0.024, 0.16, 16));
     sleeveGeo.rotateZ(Math.PI / 2);
     const sleeveMat = this.track(
@@ -992,9 +1116,11 @@ export class Physics2InductionScene implements CourseVisualScene {
       }),
     );
     const sleeve1 = new THREE.Mesh(sleeveGeo, sleeveMat);
-    sleeve1.position.set(-halfL - 0.09, -0.22, 0.10);
+    sleeve1.position.set(-0.45, -0.22, 0.10);
     const sleeve2 = new THREE.Mesh(sleeveGeo, sleeveMat);
-    sleeve2.position.set(-halfL - 0.09, -0.22, -0.10);
+    sleeve2.position.set(-0.45, -0.22, -0.10);
+    this.carriageSleeve1 = sleeve1;
+    this.carriageSleeve2 = sleeve2;
 
     this.magnetAssemblyGroup.add(northMesh, southMesh, divider, carriageMesh, sleeve1, sleeve2);
   }
@@ -1116,7 +1242,7 @@ export class Physics2InductionScene implements CourseVisualScene {
     lens.position.set(0, 0, meterDepth / 2 + 0.026);
     this.galvanometerGroup.add(lens);
 
-    // Meter Binding Posts at base of casing
+    // Meter Binding Posts at bottom of casing
     const postGeo = this.track(new THREE.CylinderGeometry(0.018, 0.022, 0.06, 16));
     const redCollarGeo = this.track(new THREE.CylinderGeometry(0.028, 0.028, 0.018, 16));
     const blackCollarGeo = this.track(new THREE.CylinderGeometry(0.028, 0.028, 0.018, 16));
@@ -1134,6 +1260,8 @@ export class Physics2InductionScene implements CourseVisualScene {
     const mCollar2 = new THREE.Mesh(blackCollarGeo, blackMat);
     mCollar2.position.set(0.12, -meterR + 0.04, 0.04);
 
+    this.mPost1Mesh = mPost1;
+    this.mPost2Mesh = mPost2;
     this.galvanometerGroup.add(mPost1, mCollar1, mPost2, mCollar2);
   }
 
@@ -1144,37 +1272,45 @@ export class Physics2InductionScene implements CourseVisualScene {
   }
 
   // ==========================================================================
-  // Connection Leads (Coil to Galvanometer)
+  // Connection Leads (Coil to Galvanometer) — Routed Clear of Dial Face
   // ==========================================================================
 
   private buildConnectionLeads(): void {
-    // World coordinates of coil terminals:
-    const tCoil1 = this.coilTerminal1Pos.clone(); // (-0.10, 0.46, 0.16)
-    const tCoil2 = this.coilTerminal2Pos.clone(); // (0.20, 0.46, 0.16)
+    // Derive exact terminal coordinates using world matrices
+    this.galvanometerGroup.updateMatrixWorld(true);
+    if (this.mPost1Mesh && this.mPost2Mesh) {
+      this.mPost1Mesh.getWorldPosition(this.meterTerminal1Pos);
+      this.mPost2Mesh.getWorldPosition(this.meterTerminal2Pos);
+    } else {
+      const meterCenter = this.galvanometerGroup.position;
+      const tMeter1 = new THREE.Vector3(-0.12, -0.40, 0.04)
+        .applyEuler(this.galvanometerGroup.rotation)
+        .add(meterCenter);
+      const tMeter2 = new THREE.Vector3(0.12, -0.40, 0.04)
+        .applyEuler(this.galvanometerGroup.rotation)
+        .add(meterCenter);
+      this.meterTerminal1Pos.copy(tMeter1);
+      this.meterTerminal2Pos.copy(tMeter2);
+    }
 
-    // World coordinates of meter terminals:
-    // Meter center is at (1.15, -0.05, 0.18) with Y rot = -0.22, X rot = 0.06
-    const meterCenter = this.galvanometerGroup.position;
-    const tMeter1 = new THREE.Vector3(-0.12, -0.40, 0.04)
-      .applyEuler(this.galvanometerGroup.rotation)
-      .add(meterCenter);
-    const tMeter2 = new THREE.Vector3(0.12, -0.40, 0.04)
-      .applyEuler(this.galvanometerGroup.rotation)
-      .add(meterCenter);
+    const tCoil1 = this.coilTerminal1Pos.clone();
+    const tCoil2 = this.coilTerminal2Pos.clone();
+    const tMeter1 = this.meterTerminal1Pos.clone();
+    const tMeter2 = this.meterTerminal2Pos.clone();
 
-    this.meterTerminal1Pos.copy(tMeter1);
-    this.meterTerminal2Pos.copy(tMeter2);
-
-    // LEAD 1 (Positive conductor: Red/warm insulated wire with natural gravitational sag)
+    // LEAD 1 (Positive Red Conductor):
+    // Drapes down behind the coil, travels along the plinth base at Y = -0.46, Z <= 0.12,
+    // and enters the bottom meter post from underneath (zero dial occlusion!)
     const curve1 = new THREE.CatmullRomCurve3([
       tCoil1,
-      new THREE.Vector3(0.05, 0.38, 0.32),
-      new THREE.Vector3(0.35, 0.12, 0.38),
-      new THREE.Vector3(0.70, -0.15, 0.36),
-      new THREE.Vector3(0.92, -0.32, 0.30),
+      new THREE.Vector3(0.00, 0.30, 0.10),
+      new THREE.Vector3(0.22, 0.04, 0.06),
+      new THREE.Vector3(0.52, -0.28, 0.06),
+      new THREE.Vector3(0.78, -0.46, 0.06),
+      new THREE.Vector3(0.96, -0.46, 0.12),
       tMeter1,
     ]);
-    const geo1 = this.track(new THREE.TubeGeometry(curve1, 64, 0.012, 12, false));
+    const geo1 = this.track(new THREE.TubeGeometry(curve1, 64, 0.011, 12, false));
     const mat1 = this.track(
       new THREE.MeshStandardMaterial({
         color: 0xbf3030, // Red laboratory lead
@@ -1182,18 +1318,21 @@ export class Physics2InductionScene implements CourseVisualScene {
         metalness: 0.2,
       }),
     );
-    const wire1 = new THREE.Mesh(geo1, mat1);
+    this.wire1Mesh = new THREE.Mesh(geo1, mat1);
 
-    // LEAD 2 (Negative conductor: Deep charcoal/slate insulated wire)
+    // LEAD 2 (Negative Charcoal Conductor):
+    // Drapes down behind the coil, travels along the plinth base at Y = -0.47, Z <= 0.12,
+    // and enters the bottom meter post from underneath (zero dial occlusion!)
     const curve2 = new THREE.CatmullRomCurve3([
       tCoil2,
-      new THREE.Vector3(0.38, 0.34, 0.28),
-      new THREE.Vector3(0.62, 0.08, 0.32),
-      new THREE.Vector3(0.85, -0.18, 0.32),
-      new THREE.Vector3(1.05, -0.34, 0.26),
+      new THREE.Vector3(0.28, 0.28, 0.10),
+      new THREE.Vector3(0.48, 0.02, 0.06),
+      new THREE.Vector3(0.72, -0.30, 0.06),
+      new THREE.Vector3(0.92, -0.47, 0.06),
+      new THREE.Vector3(1.10, -0.47, 0.12),
       tMeter2,
     ]);
-    const geo2 = this.track(new THREE.TubeGeometry(curve2, 64, 0.012, 12, false));
+    const geo2 = this.track(new THREE.TubeGeometry(curve2, 64, 0.011, 12, false));
     const mat2 = this.track(
       new THREE.MeshStandardMaterial({
         color: 0x222d3b, // Dark charcoal lead
@@ -1201,7 +1340,7 @@ export class Physics2InductionScene implements CourseVisualScene {
         metalness: 0.2,
       }),
     );
-    const wire2 = new THREE.Mesh(geo2, mat2);
+    this.wire2Mesh = new THREE.Mesh(geo2, mat2);
 
     // Terminal brass spade lugs connecting leads to posts
     const lugGeo = this.track(new THREE.CylinderGeometry(0.024, 0.024, 0.018, 16));
@@ -1221,7 +1360,7 @@ export class Physics2InductionScene implements CourseVisualScene {
     const lugM2 = new THREE.Mesh(lugGeo, lugMat);
     lugM2.position.copy(tMeter2);
 
-    this.wireGroup.add(wire1, wire2, lugC1, lugC2, lugM1, lugM2);
+    this.wireGroup.add(this.wire1Mesh, this.wire2Mesh, lugC1, lugC2, lugM1, lugM2);
   }
 
   // ==========================================================================
@@ -1230,9 +1369,9 @@ export class Physics2InductionScene implements CourseVisualScene {
 
   private buildFieldVisualizations(): void {
     // LAYER B: Permanent Magnet Field Lines
-    // 6 gentle dipole field loops emerging from North (+X) and returning to South (-X)
+    // 8 authentic dipole field loops emerging from North (+X) and curving back to South (-X)
     this.fieldLineGroup = new THREE.Group();
-    const numLoops = 6;
+    const numDipoles = 8;
     const fieldMat = this.track(
       new THREE.LineBasicMaterial({
         color: 0x56d8f5,
@@ -1242,50 +1381,59 @@ export class Physics2InductionScene implements CourseVisualScene {
       }),
     );
 
-    for (let i = 0; i < numLoops; i++) {
-      const angle = (i * Math.PI * 2) / numLoops;
-      const cosA = Math.cos(angle);
-      const sinA = Math.sin(angle);
-      const loopRadius = 0.38 + (i % 2) * 0.12;
+    for (let i = 0; i < numDipoles; i++) {
+      const phi = (i * Math.PI * 2) / numDipoles;
+      const cosP = Math.cos(phi);
+      const sinP = Math.sin(phi);
+      const maxR = 0.36 + (i % 2) * 0.10;
 
-      const loopPoints: THREE.Vector3[] = [];
-      const numPts = 48;
+      const dipolePoints: THREE.Vector3[] = [];
+      const numPts = 36;
       for (let j = 0; j <= numPts; j++) {
-        const theta = (j / numPts) * Math.PI * 2;
-        // Dipole-like oval along X
-        const x = 0.65 * Math.sin(theta);
-        const r = loopRadius * Math.pow(Math.cos(theta / 2), 2) + 0.12;
-        const y = r * cosA;
-        const z = r * sinA;
-        loopPoints.push(new THREE.Vector3(x, y, z));
+        const t = j / numPts; // 0 to 1
+        const angle = t * Math.PI; // 0 to PI
+        const x = 0.45 * Math.cos(angle); // +0.45 to -0.45
+        const r = maxR * Math.sin(angle); // 0 at poles, max at equator
+        dipolePoints.push(new THREE.Vector3(x, r * cosP, r * sinP));
       }
 
-      const loopGeo = this.track(new THREE.BufferGeometry().setFromPoints(loopPoints));
+      const loopGeo = this.track(new THREE.BufferGeometry().setFromPoints(dipolePoints));
       const loopLine = new THREE.Line(loopGeo, fieldMat);
       this.fieldLineGroup.add(loopLine);
     }
 
-    // Attach magnetic field rigidly to the magnet group
+    // Attach magnetic field rigidly to the magnet group (moves with magnet, stays visible when stationary)
     this.magnetAssemblyGroup.add(this.fieldLineGroup);
 
-    // LAYER C: Induced Current Visual Cues (Eddy current rings in coil bore)
-    // Active only when dPhi/dt != 0
-    const ringGeo = this.track(new THREE.TorusGeometry(0.24, 0.008, 8, 32));
-    ringGeo.rotateY(Math.PI / 2);
-    const ringMat = this.track(
+    // LAYER C: Induced Current Visual Cues along Conductive Copper Solenoid
+    // Replaces hollow air rings with realistic traveling conductive current highlight along the winding
+    const numTurns = INDUCTION_CONSTANTS.numTurns;
+    const windingLength = INDUCTION_CONSTANTS.windingLength;
+    const wireR = INDUCTION_CONSTANTS.wireRadius;
+    const coilR = 0.34;
+    const coilCenter = this.coilCenterPos;
+
+    const helixPoints: THREE.Vector3[] = [];
+    const numSamples = 240;
+    for (let i = 0; i <= numSamples; i++) {
+      const t = i / numSamples;
+      const x = coilCenter.x - windingLength / 2 + t * windingLength;
+      const angle = t * numTurns * Math.PI * 2;
+      const y = coilCenter.y + coilR * Math.cos(angle);
+      const z = coilCenter.z + coilR * Math.sin(angle);
+      helixPoints.push(new THREE.Vector3(x, y, z));
+    }
+    const pulseCurve = new THREE.CatmullRomCurve3(helixPoints);
+    const pulseGeo = this.track(new THREE.TubeGeometry(pulseCurve, 200, wireR * 1.12, 6, false));
+    const pulseMat = this.track(
       new THREE.MeshBasicMaterial({
-        color: 0x7fe3ff,
+        color: 0x56d8f5,
         transparent: true,
-        opacity: 0.0, // Updated dynamically
+        opacity: 0.0,
       }),
     );
-
-    for (let k = -2; k <= 2; k++) {
-      const ring = new THREE.Mesh(ringGeo, ringMat);
-      ring.position.set(this.coilCenterPos.x + k * 0.16, 0, 0);
-      this.eddyRingMeshes.push(ring);
-      this.inducedCurrentGroup.add(ring);
-    }
+    this.inducedPulseMesh = new THREE.Mesh(pulseGeo, pulseMat);
+    this.inducedCurrentGroup.add(this.inducedPulseMesh);
   }
 
   // ==========================================================================
@@ -1301,18 +1449,19 @@ export class Physics2InductionScene implements CourseVisualScene {
     // Sign convention: negative emf tilts needle left, positive tilts right
     this.needlePivotGroup.rotation.z = -sample.needleAngleRad;
 
-    // 3. Update field line intensity
+    // 3. Update permanent field line intensity (always visible, subtle resting glow)
     if (this.fieldLineGroup) {
       const lineMat = (this.fieldLineGroup.children[0] as THREE.Line)?.material as THREE.LineBasicMaterial;
       if (lineMat) {
-        lineMat.opacity = sample.fieldVisualIntensity * (this.isReducedMotion ? 0.35 : 0.50);
+        lineMat.opacity = sample.fieldVisualIntensity * (this.isReducedMotion ? 0.35 : 0.45);
       }
     }
 
-    // 4. Update induced current glow rings inside coil
-    const inducedOpacity = this.isReducedMotion ? 0.0 : sample.inducedGlowIntensity * 0.75;
-    for (const ring of this.eddyRingMeshes) {
-      (ring.material as THREE.MeshBasicMaterial).opacity = inducedOpacity;
+    // 4. Update induced current highlight along the conductive winding
+    // At v = 0 (hold/rest), inducedGlowIntensity = 0 -> opacity = 0
+    if (this.inducedPulseMesh) {
+      const mat = this.inducedPulseMesh.material as THREE.MeshBasicMaterial;
+      mat.opacity = this.isReducedMotion ? 0.0 : sample.inducedGlowIntensity * 0.70;
     }
   }
 
@@ -1333,8 +1482,7 @@ export class Physics2InductionScene implements CourseVisualScene {
     this.currentLayoutMode = mode;
 
     if (mode === "desktop") {
-      // Desktop split layout (viewport >= 900px, stage ~ 400px - 640px)
-      // Near-frontal noble scientific display angle with prominent presence
+      // Desktop split layout (viewport >= 900px)
       const fov = 34;
       this.camera.fov = fov;
       this.currentTarget.set(-0.10, -0.05, 0.0);
@@ -1367,7 +1515,6 @@ export class Physics2InductionScene implements CourseVisualScene {
       this.camera.lookAt(this.currentTarget);
     } else {
       // Mobile portrait integrated behind-copy composition (viewport < 700px)
-      // Focuses on central coil, translating magnet, and meter dial
       const fov = 38;
       this.camera.fov = fov;
       this.currentTarget.set(0.12, 0.02, 0.0);
@@ -1416,6 +1563,7 @@ export class Physics2InductionScene implements CourseVisualScene {
             } else if (this.isVisible && !this.isReducedMotion && this.animationFrameId === null) {
               this.state = "running";
               this.container.setAttribute("data-motion", "running");
+              this.lastTimestamp = 0; // Reset last timestamp to prevent large delta leap on resume
               this.startLoop();
             }
           }
@@ -1448,6 +1596,7 @@ export class Physics2InductionScene implements CourseVisualScene {
     this.state = this.isReducedMotion ? "static" : "running";
     this.updateCameraAndProjection();
     if (!this.isReducedMotion) {
+      this.lastTimestamp = 0;
       this.startLoop();
     } else if (this.renderer) {
       this.renderer.render(this.scene, this.camera);
@@ -1455,17 +1604,28 @@ export class Physics2InductionScene implements CourseVisualScene {
   };
 
   // ==========================================================================
-  // Animation Loop
+  // Animation Loop (Continuous monotonic time accumulator)
   // ==========================================================================
 
   private startLoop(): void {
     if (this.animationFrameId !== null || this.isReducedMotion || !this.isVisible) return;
-    this.clock.start();
+    this.lastTimestamp = 0;
 
-    const animate = () => {
+    const animate = (timestamp: number) => {
       if (this.state === "disposed" || this.isContextLost) return;
+      if (this.isReducedMotion) {
+        this.animationFrameId = null;
+        return;
+      }
 
-      const elapsed = this.overrideTime !== null ? this.overrideTime : this.clock.getElapsedTime() + this.timeOffsetSeconds;
+      if (this.lastTimestamp === 0) {
+        this.lastTimestamp = timestamp;
+      }
+      const delta = Math.min((timestamp - this.lastTimestamp) / 1000.0, 0.1);
+      this.lastTimestamp = timestamp;
+      this.accumulatedTime += delta;
+
+      const elapsed = this.overrideTime !== null ? this.overrideTime : this.accumulatedTime;
       const sample = sampleInductionCycle(elapsed);
       this.applyPhysicalState(sample);
 

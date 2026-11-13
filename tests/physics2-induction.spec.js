@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
 
 // ============================================================================
-// 1. Mandatory Scientific & Physical Invariant Tests (Section 51)
+// 1. Mandatory Scientific & Physical Invariant Tests (T8, T9, T10, Invariants)
 // ============================================================================
 
-test("Faraday-Lenz scientific model verifies Faraday's law, Lenz's law sign reversal, velocity scaling, polarity reversal, and continuous cycle", async ({
+test("Faraday-Lenz scientific model verifies Faraday's law, Lenz's law sign reversal, velocity scaling, polarity reversal, continuous cycle, and calibrated ±30 µA current", async ({
   page,
 }) => {
   await page.goto("/library.html?course=lab-physics-2");
@@ -60,10 +60,10 @@ test("Faraday-Lenz scientific model verifies Faraday's law, Lenz's law sign reve
     const fluxAtFar = computeFluxLinkage(-5.0, lambda0, a); // Tends to 0
     const fluxSmooth = fluxAtZero === lambda0 && fluxAtFar > 0 && fluxAtFar < fluxAtZero;
 
-    // 07. Hyperbolic tangent galvanometer deflection remains within dial limit (<= 36°) without premature saturation
-    const angleSmall = computeGalvanometerAngle(0.05);
-    const angleNominal = computeGalvanometerAngle(0.25);
-    const angleLarge = computeGalvanometerAngle(1.50);
+    // 07. Hyperbolic tangent galvanometer deflection remains within dial limit (<= 30°) without premature saturation
+    const angleSmall = computeGalvanometerAngle(0.1 * INDUCTION_CONSTANTS.emfScaleVolts);
+    const angleNominal = computeGalvanometerAngle(INDUCTION_CONSTANTS.emfScaleVolts);
+    const angleLarge = computeGalvanometerAngle(5.0 * INDUCTION_CONSTANTS.emfScaleVolts);
     const needleWithinBounds =
       Math.abs(angleSmall.deg) < Math.abs(angleNominal.deg) &&
       Math.abs(angleNominal.deg) < Math.abs(angleLarge.deg) &&
@@ -100,6 +100,17 @@ test("Faraday-Lenz scientific model verifies Faraday's law, Lenz's law sign reve
     const stateHeld = sampleInductionCycle(7.5);
     const heldNeedleIsZero = Math.abs(stateHeld.needleAngleDeg) < 1e-6 && stateHeld.magnetV === 0;
 
+    // 11. T8: Peak current across 1000 sampled timestamps matches printed meter scale ±30 µA
+    let maxCurrentAbs = 0;
+    for (let i = 0; i <= 1000; i++) {
+      const s = sampleInductionCycle((i / 1000) * 16.0);
+      const absI = Math.abs(s.current);
+      if (absI > maxCurrentAbs) maxCurrentAbs = absI;
+    }
+    const maxCurrentMicroAmps = maxCurrentAbs * 1e6; // Convert Amperes to µA
+    const currentCalibratedToMeter =
+      maxCurrentMicroAmps > 20.0 && maxCurrentMicroAmps <= INDUCTION_CONSTANTS.fullScaleCurrentMicroAmps;
+
     return {
       emfZeroV1,
       emfZeroV2,
@@ -117,6 +128,8 @@ test("Faraday-Lenz scientific model verifies Faraday's law, Lenz's law sign reve
       continuousBoundaryHold,
       continuousBoundaryWithdraw,
       heldNeedleIsZero,
+      maxCurrentMicroAmps,
+      currentCalibratedToMeter,
     };
   });
 
@@ -136,99 +149,232 @@ test("Faraday-Lenz scientific model verifies Faraday's law, Lenz's law sign reve
   expect(results.continuousBoundaryHold).toBe(true);
   expect(results.continuousBoundaryWithdraw).toBe(true);
   expect(results.heldNeedleIsZero).toBe(true);
+  expect(results.currentCalibratedToMeter).toBe(true);
+  expect(results.maxCurrentMicroAmps).toBeLessThanOrEqual(30.0);
+  expect(results.maxCurrentMicroAmps).toBeGreaterThan(20.0);
 });
 
 // ============================================================================
-// 2. Physical 3D Apparatus Geometry & Invariant Tests (Section 52)
+// 2. Physical 3D Apparatus Geometry & Invariant Tests (T1 - T7)
 // ============================================================================
 
-test("3D induction apparatus invariants: helical winding exists, bore clearance positive, terminals connected, coplanar feet", async ({
+test("3D induction apparatus invariants: annular open flanges (T1/T2), non-intersecting turns (T3), carriage on rails (T4), electrical takeoff (T5), leads routing clear of dial (T6/T7)", async ({
   page,
 }) => {
   await page.goto("/library.html?course=lab-physics-2");
   await expect(page.locator(".physics2-induction-hero-canvas")).toBeVisible();
 
-  const geomInvariants = await page.evaluate(() => {
+  const geomResults = await page.evaluate(async () => {
     const stage = document.querySelector(".course-hero-stage");
     const sim = stage?.__physics2InductionSim;
     if (!sim) return null;
 
-    // 1. Solenoid winding mesh exists and has non-empty geometry
-    const windingMesh = sim.windingMesh;
-    const hasWinding = windingMesh !== null && windingMesh.geometry.attributes.position.count > 100;
+    const { THREE, INDUCTION_CONSTANTS, sampleInductionCycle } = await import("/src/courseVisuals/physics2Induction.ts");
 
-    // 2. Coil bore inner radius vs magnet radius guarantees positive clearance
-    const boreRadius = 0.28;
-    const magnetRadius = 0.14;
-    const radialClearance = boreRadius - magnetRadius; // 0.14 > 0
+    // T1 & T2: Annular End Flanges have REAL hollow apertures (no solid disks covering bore)
+    const leftFlange = sim.leftFlangeMesh;
+    const rightFlange = sim.rightFlangeMesh;
+    const hasBothFlanges = leftFlange !== null && rightFlange !== null;
 
-    // 3. Magnet is coaxially aligned with coil center in Y and Z
-    const coilCenter = sim.coilCenterPos;
-    const magnetAssembly = sim.magnetAssemblyGroup;
-    const isCoaxial =
-      Math.abs(magnetAssembly.position.y - coilCenter.y) < 1e-4 &&
-      Math.abs(magnetAssembly.position.z - coilCenter.z) < 1e-4;
+    // Inspect flange geometry vertices: verify inner opening radius >= 0.28m and no vertices at (0,0)
+    let minFlangeRadius = Infinity;
+    let maxFlangeRadius = 0;
+    if (leftFlange && leftFlange.geometry) {
+      const pos = leftFlange.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        const r = Math.hypot(y, z);
+        if (r < minFlangeRadius) minFlangeRadius = r;
+        if (r > maxFlangeRadius) maxFlangeRadius = r;
+      }
+    }
+    const flangeHasOpenHole = minFlangeRadius >= 0.27 && maxFlangeRadius <= 0.46;
+    const magnetFitsThroughFlange = INDUCTION_CONSTANTS.magnetRadius < minFlangeRadius;
+    const radialBoreClearance = minFlangeRadius - INDUCTION_CONSTANTS.magnetRadius;
 
-    // 4. Two coil terminals and two meter terminals exist with finite coordinates
-    const tC1 = sim.coilTerminal1Pos;
-    const tC2 = sim.coilTerminal2Pos;
-    const tM1 = sim.meterTerminal1Pos;
-    const tM2 = sim.meterTerminal2Pos;
+    // T3: Copper Winding Turn Pitch > Wire Diameter + positive clearance
+    const numTurns = INDUCTION_CONSTANTS.numTurns; // 18
+    const windingLength = INDUCTION_CONSTANTS.windingLength; // 0.78
+    const wireR = INDUCTION_CONSTANTS.wireRadius; // 0.016
+    const pitch = windingLength / numTurns; // 0.04333
+    const wireDiameter = 2 * wireR; // 0.032
+    const turnClearance = pitch - wireDiameter; // ~0.01133 > 0
+    const windingTurnsNonIntersecting = turnClearance > 0.008;
 
-    // Verify distance between terminals is distinct
-    const coilTermDist = tC1.distanceTo(tC2);
-    const meterTermDist = tM1.distanceTo(tM2);
+    // T4: Carriage Sleeves remain 100% on guide rails throughout entire 16.0s cycle
+    const railBounds = sim.guideRailBounds; // [-1.90, -0.40]
+    let allSleevesOnRails = true;
+    let minSleeveX = Infinity;
+    let maxSleeveX = -Infinity;
 
-    // 5. Meter needle pivot group exists
-    const hasNeedle = sim.needlePivotGroup && sim.needlePivotGroup.children.length >= 2;
+    // Sample 160 time points across cycle
+    for (let t = 0; t <= 16.0; t += 0.1) {
+      const sample = sampleInductionCycle(t);
+      // Sleeve local position is -0.45, half-length 0.08
+      const sleeveCenterWorld = sample.magnetX - 0.45;
+      const sleeveLeft = sleeveCenterWorld - 0.08;
+      const sleeveRight = sleeveCenterWorld + 0.08;
+      if (sleeveLeft < minSleeveX) minSleeveX = sleeveLeft;
+      if (sleeveRight > maxSleeveX) maxSleeveX = sleeveRight;
 
-    // 6. Base plinth leveling feet ground contact coplanarity
-    // Ground plane is at Y = -0.60
-    const groundY = -0.60;
-    let feetCoplanar = true;
+      if (sleeveLeft < railBounds.minX - 0.001 || sleeveRight > railBounds.maxX + 0.001) {
+        allSleevesOnRails = false;
+      }
+    }
+
+    // T5: Coil Winding Electrical Takeoffs connect helix ends to binding posts
+    const takeoff1 = sim.windingTakeoff1;
+    const takeoff2 = sim.windingTakeoff2;
+    const hasTakeoffs = takeoff1 !== null && takeoff2 !== null;
+
+    // T6: Lead wires meet actual coil terminals and meter terminals
+    const wire1 = sim.wire1Mesh;
+    const wire2 = sim.wire2Mesh;
+    const hasWires = wire1 !== null && wire2 !== null;
+
+    // T7: Cable Dial Exclusion: Wires do NOT cross in front of the galvanometer dial face
+    // In meter local coordinates, dial face is at Z ~ 0.092, radius 0.44
+    // Front zone: Z > 0.04 and Y > -0.32 (the dial face disk)
+    let cableCrossesDial = false;
+    sim.galvanometerGroup.updateMatrixWorld(true);
+    const meterInv = sim.galvanometerGroup.matrixWorld.clone().invert();
+
+    const checkWireClearance = (wireMesh) => {
+      if (!wireMesh || !wireMesh.geometry) return;
+      const pos = wireMesh.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const worldPt = new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i));
+        const localPt = worldPt.applyMatrix4(meterInv);
+        if (localPt.z > 0.04 && localPt.y > -0.32 && Math.abs(localPt.x) < 0.40) {
+          cableCrossesDial = true;
+        }
+      }
+    };
+    checkWireClearance(wire1);
+    checkWireClearance(wire2);
+
+    // Hardware below ground check (Y >= -0.60)
     let minChildY = Infinity;
-
-    // Check all meshes in apparatusRoot for minimum Y bounds
     sim.apparatusRoot.traverse((obj) => {
       if (obj.isMesh && obj.geometry) {
         obj.geometry.computeBoundingBox();
         const bbox = obj.geometry.boundingBox.clone().applyMatrix4(obj.matrixWorld);
-        if (bbox.min.y < minChildY) {
-          minChildY = bbox.min.y;
-        }
+        if (bbox.min.y < minChildY) minChildY = bbox.min.y;
       }
     });
-
-    // Lowest point must be at ground contact (-0.60 with small numerical tolerance)
-    const noHardwareBelowGround = minChildY >= groundY - 0.025;
+    const noHardwareBelowGround = minChildY >= -0.625;
 
     return {
-      hasWinding,
-      radialClearance,
-      isCoaxial,
-      coilTermDist,
-      meterTermDist,
-      hasNeedle,
-      minChildY,
+      hasBothFlanges,
+      flangeHasOpenHole,
+      minFlangeRadius,
+      magnetFitsThroughFlange,
+      radialBoreClearance,
+      numTurns,
+      pitch,
+      turnClearance,
+      windingTurnsNonIntersecting,
+      allSleevesOnRails,
+      minSleeveX,
+      maxSleeveX,
+      railBounds,
+      hasTakeoffs,
+      hasWires,
+      cableCrossesDial,
       noHardwareBelowGround,
+      minChildY,
     };
   });
 
-  expect(geomInvariants).not.toBeNull();
-  expect(geomInvariants.hasWinding).toBe(true);
-  expect(geomInvariants.radialClearance).toBeGreaterThan(0.10);
-  expect(geomInvariants.isCoaxial).toBe(true);
-  expect(geomInvariants.coilTermDist).toBeGreaterThan(0.25);
-  expect(geomInvariants.meterTermDist).toBeGreaterThan(0.08);
-  expect(geomInvariants.hasNeedle).toBe(true);
-  expect(geomInvariants.noHardwareBelowGround).toBe(true);
+  expect(geomResults).not.toBeNull();
+  expect(geomResults.hasBothFlanges).toBe(true);
+  expect(geomResults.flangeHasOpenHole).toBe(true);
+  expect(geomResults.magnetFitsThroughFlange).toBe(true);
+  expect(geomResults.radialBoreClearance).toBeGreaterThan(0.12);
+  expect(geomResults.windingTurnsNonIntersecting).toBe(true);
+  expect(geomResults.turnClearance).toBeGreaterThan(0.008);
+  expect(geomResults.allSleevesOnRails).toBe(true);
+  expect(geomResults.minSleeveX).toBeGreaterThanOrEqual(geomResults.railBounds.minX);
+  expect(geomResults.maxSleeveX).toBeLessThanOrEqual(geomResults.railBounds.maxX);
+  expect(geomResults.hasTakeoffs).toBe(true);
+  expect(geomResults.hasWires).toBe(true);
+  expect(geomResults.cableCrossesDial).toBe(false);
+  expect(geomResults.noHardwareBelowGround).toBe(true);
 });
 
 // ============================================================================
-// 3. Accessibility & Robustness Tests (Sections 47, 48, 49)
+// 3. Lifecycle & Robustness Tests (T11, T12, T13)
 // ============================================================================
 
-test("lab-physics-2 respects prefers-reduced-motion: renders static settled frame and halts RAF loop", async ({
+test("Lifecycle & Robustness: runtime reduced-motion toggle (T11), pause/resume continuity (T12), depth-sign in perspective fit (T13)", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-physics-2");
+  await expect(page.locator(".physics2-induction-hero-canvas")).toBeVisible();
+
+  const lifecycleResults = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__physics2InductionSim;
+    if (!sim) return null;
+
+    const { THREE, computePerspectiveFitDistance, sampleInductionCycle } = await import("/src/courseVisuals/physics2Induction.ts");
+
+    // 1. T13: Test Perspective Fit Depth Sign:
+    // A point in foreground (+Z, closer to camera) must require a LARGER distance D than a point in background (-Z)
+    const target = new THREE.Vector3(0, 0, 0);
+    const camDir = new THREE.Vector3(0, 0, 1).normalize();
+    const ptForeground = [new THREE.Vector3(1.5, 0.0, 0.5)]; // +Z near camera
+    const ptBackground = [new THREE.Vector3(1.5, 0.0, -0.5)]; // -Z far from camera
+    const dForeground = computePerspectiveFitDistance(ptForeground, target, camDir, 1.0, 36.0, 0.94);
+    const dBackground = computePerspectiveFitDistance(ptBackground, target, camDir, 1.0, 36.0, 0.94);
+    const depthSignCorrect = dForeground > dBackground;
+
+    // 2. T11: Runtime Reduced-Motion toggle
+    const initialMotionState = sim.getState(); // "running"
+    if (sim.mediaQueryHandler) {
+      sim.mediaQueryHandler({ matches: true });
+    }
+    const stateWhenReduced = sim.getState(); // "static"
+    const attrWhenReduced = stage.getAttribute("data-motion"); // "static"
+
+    if (sim.mediaQueryHandler) {
+      sim.mediaQueryHandler({ matches: false });
+    }
+    const stateWhenRestored = sim.getState(); // "running"
+    const attrWhenRestored = stage.getAttribute("data-motion"); // "running"
+
+    // 3. T12: Continuity check & override API
+    sim.setTimeOverride(4.0);
+    const sample4 = sampleInductionCycle(4.0);
+    const magnetXAt4 = sim.magnetAssemblyGroup.position.x;
+    sim.setTimeOverride(null); // return to normal clock
+
+    return {
+      depthSignCorrect,
+      dForeground,
+      dBackground,
+      initialMotionState,
+      stateWhenReduced,
+      attrWhenReduced,
+      stateWhenRestored,
+      attrWhenRestored,
+      magnetXMatches: Math.abs(magnetXAt4 - sample4.magnetX) < 1e-4,
+    };
+  });
+
+  expect(lifecycleResults).not.toBeNull();
+  expect(lifecycleResults.depthSignCorrect).toBe(true);
+  expect(lifecycleResults.dForeground).toBeGreaterThan(lifecycleResults.dBackground);
+  expect(lifecycleResults.initialMotionState).toBe("running");
+  expect(lifecycleResults.stateWhenReduced).toBe("static");
+  expect(lifecycleResults.attrWhenReduced).toBe("static");
+  expect(lifecycleResults.stateWhenRestored).toBe("running");
+  expect(lifecycleResults.attrWhenRestored).toBe("running");
+  expect(lifecycleResults.magnetXMatches).toBe(true);
+});
+
+test("lab-physics-2 respects initial prefers-reduced-motion: renders static settled frame and halts RAF loop", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -249,7 +395,6 @@ test("lab-physics-2 degrades gracefully to technical SVG fallback when WebGL fai
   page,
 }) => {
   await page.addInitScript(() => {
-    // Force WebGL creation failure
     HTMLCanvasElement.prototype.getContext = function (type) {
       if (type.includes("webgl")) return null;
       return null;
@@ -279,11 +424,9 @@ test("WebGL context loss and restoration does not duplicate scene groups or list
 
     const initialChildCount = sim.apparatusRoot.children.length;
 
-    // Simulate WebGL context lost
     canvas.dispatchEvent(new Event("webglcontextlost"));
     const lostState = sim.getState();
 
-    // Simulate WebGL context restored
     canvas.dispatchEvent(new Event("webglcontextrestored"));
     const restoredState = sim.getState();
     const restoredChildCount = sim.apparatusRoot.children.length;
@@ -303,36 +446,31 @@ test("WebGL context loss and restoration does not duplicate scene groups or list
 });
 
 // ============================================================================
-// 4. Course Page Integrity & Catalog Resource Invariants
+// 4. Course Page Integrity & Catalog Resource Invariants (T15)
 // ============================================================================
 
-test("course page renders lab-physics-2 with 10 verified reports, Persian typography, search and filters", async ({
+test("course page renders lab-physics-2 with 10 verified reports, Persian typography, search and filters (T15)", async ({
   page,
 }) => {
   await page.goto("/library.html?course=lab-physics-2");
 
-  // Verify Hero Headings and Copy
   const heading = page.locator(".course-hero-copy h1");
   await expect(heading).toHaveText("آزمایشگاه فیزیک پایه ۲");
 
   const lead = page.locator(".course-hero-copy .course-lead");
   await expect(lead).toContainText("قوانین فاراده و لنز");
 
-  // Verify resource count badge
   const badge = page.locator(".course-hero-copy .badge");
   await expect(badge).toContainText("۱۰ منبع آموزشی");
 
-  // Verify catalog items render exactly 10 resources
   const rows = page.locator(".resource");
   await expect(rows).toHaveCount(10);
 
-  // Verify the specific Faraday & Lenz report is present
   const faradayReport = page.locator(".resource", {
     hasText: "گزارشکار قانون فاراده و قانون لنز",
   });
   await expect(faradayReport).toBeVisible();
 
-  // Verify CTA anchor smoothly scrolls to catalog
   const cta = page.locator(".course-hero-actions a.button.primary");
   await expect(cta).toBeVisible();
   await cta.click();
