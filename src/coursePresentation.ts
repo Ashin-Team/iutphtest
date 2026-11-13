@@ -315,6 +315,126 @@ const FLIGHT_FALLBACK_SVG = `
   </div>
 `;
 
+const INDUCTION_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 540 280" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="p2-copper-coil" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#bf5e2e" />
+          <stop offset="50%" stop-color="#f2955a" />
+          <stop offset="100%" stop-color="#bf5e2e" />
+        </linearGradient>
+        <linearGradient id="p2-north-pole" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#ba2828" />
+          <stop offset="100%" stop-color="#e64c4c" />
+        </linearGradient>
+        <linearGradient id="p2-south-pole" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#243d5c" />
+          <stop offset="100%" stop-color="#3b6294" />
+        </linearGradient>
+        <linearGradient id="p2-field-flux" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#56d8f5" stop-opacity="0.2" />
+          <stop offset="50%" stop-color="#56d8f5" stop-opacity="0.8" />
+          <stop offset="100%" stop-color="#56d8f5" stop-opacity="0.2" />
+        </linearGradient>
+      </defs>
+
+      <!-- Base Plinth & Guide Rail -->
+      <rect x="25" y="235" width="490" height="14" rx="3" fill="#141c28" stroke="#2d3b4e" stroke-width="1.5" />
+      <line x1="30" y1="239" x2="510" y2="239" stroke="#485c78" stroke-width="2" />
+      <!-- Leveling Feet -->
+      <rect x="55" y="249" width="24" height="7" rx="2" fill="#d4af37" />
+      <rect x="460" y="249" width="24" height="7" rx="2" fill="#d4af37" />
+
+      <!-- Linear Guide Rail for Magnet -->
+      <line x1="45" y1="185" x2="175" y2="185" stroke="#7a8fa6" stroke-width="3" />
+      <rect x="42" y="178" width="6" height="57" rx="1" fill="#2d3c50" />
+      <rect x="172" y="178" width="6" height="57" rx="1" fill="#2d3c50" />
+
+      <!-- Permanent Bar Magnet (Left) with N and S poles -->
+      <!-- Carriage under magnet -->
+      <rect x="70" y="152" width="65" height="30" rx="3" fill="#222f42" stroke="#4a5f7d" stroke-width="1.2" />
+      <circle cx="85" cy="185" r="4" fill="#d4af37" />
+      <circle cx="120" cy="185" r="4" fill="#d4af37" />
+      <!-- South Pole (-X) -->
+      <rect x="60" y="120" width="45" height="32" rx="2" fill="url(#p2-south-pole)" stroke="#4a6b94" stroke-width="1.2" />
+      <text x="82" y="141" fill="#e2edfa" font-size="14" font-weight="bold" text-anchor="middle" font-family="sans-serif">S</text>
+      <!-- Center separator -->
+      <rect x="105" y="120" width="5" height="32" fill="#ccd8e6" />
+      <!-- North Pole (+X, facing coil) -->
+      <rect x="110" y="120" width="45" height="32" rx="2" fill="url(#p2-north-pole)" stroke="#f06060" stroke-width="1.2" />
+      <text x="132" y="141" fill="#ffffff" font-size="14" font-weight="bold" text-anchor="middle" font-family="sans-serif">N</text>
+      <text x="105" y="98" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">آهنربای دائمی متحرک</text>
+
+      <!-- Magnetic Field Streamlines between magnet and coil -->
+      <path d="M 155 125 C 190 100 230 100 250 122" fill="none" stroke="url(#p2-field-flux)" stroke-width="2" stroke-dasharray="4 2" />
+      <path d="M 155 136 L 230 136" fill="none" stroke="#56d8f5" stroke-width="2.5" opacity="0.9" />
+      <polygon points="230,132 238,136 230,140" fill="#56d8f5" />
+      <path d="M 155 147 C 190 172 230 172 250 150" fill="none" stroke="url(#p2-field-flux)" stroke-width="2" stroke-dasharray="4 2" />
+
+      <!-- Solenoid Support Pillars -->
+      <rect x="235" y="175" width="10" height="60" rx="2" fill="#364860" />
+      <rect x="305" y="175" width="10" height="60" rx="2" fill="#364860" />
+
+      <!-- Solenoid Assembly (Center) -->
+      <!-- End Flanges (Acrylic/Collars) -->
+      <rect x="222" y="102" width="10" height="72" rx="3" fill="#2d3b50" stroke="#566e8f" stroke-width="1.2" />
+      <rect x="318" y="102" width="10" height="72" rx="3" fill="#2d3b50" stroke="#566e8f" stroke-width="1.2" />
+      <!-- Central Hollow Bore Indication -->
+      <rect x="232" y="118" width="86" height="36" rx="2" fill="#0d141e" stroke="#253549" stroke-width="1" />
+      <!-- Helical Copper Coil Turns -->
+      <g stroke="url(#p2-copper-coil)" stroke-width="8" stroke-linecap="round">
+        <line x1="237" y1="108" x2="242" y2="168" />
+        <line x1="251" y1="108" x2="256" y2="168" />
+        <line x1="265" y1="108" x2="270" y2="168" />
+        <line x1="279" y1="108" x2="284" y2="168" />
+        <line x1="293" y1="108" x2="298" y2="168" />
+        <line x1="307" y1="108" x2="312" y2="168" />
+      </g>
+      <!-- Coil Terminal Block & Studs -->
+      <rect x="248" y="88" width="54" height="14" rx="2" fill="#1b2535" stroke="#3d516c" stroke-width="1" />
+      <circle cx="260" cy="88" r="4.5" fill="#d4af37" />
+      <circle cx="260" cy="88" r="2.5" fill="#cc2938" />
+      <circle cx="290" cy="88" r="4.5" fill="#d4af37" />
+      <circle cx="290" cy="88" r="2.5" fill="#1f2937" />
+      <text x="275" y="74" fill="#df7a44" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">پیچه مسی (سیم‌پیچ القاگر)</text>
+
+      <!-- Center-Zero Galvanometer (Right) -->
+      <!-- Pedestal Stand -->
+      <rect x="424" y="170" width="12" height="65" rx="2" fill="#2e3e54" />
+      <rect x="414" y="230" width="32" height="5" rx="1.5" fill="#d4af37" />
+      <!-- Meter Outer Bezel & Case -->
+      <circle cx="430" cy="115" r="54" fill="#141c28" stroke="#d4af37" stroke-width="3" />
+      <circle cx="430" cy="115" r="49" fill="#edf2f7" stroke="#364962" stroke-width="1.5" />
+      <!-- Dial Scale Arc -->
+      <path d="M 395 108 A 38 38 0 0 1 465 108" fill="none" stroke="#1e293b" stroke-width="2.5" />
+      <!-- Scale Ticks -->
+      <line x1="430" y1="78" x2="430" y2="88" stroke="#56d8f5" stroke-width="2" />
+      <text x="430" y="74" fill="#0f172a" font-size="9" font-weight="bold" text-anchor="middle" font-family="sans-serif">0</text>
+      <line x1="410" y1="83" x2="414" y2="91" stroke="#334155" stroke-width="1.5" />
+      <text x="405" y="82" fill="#334155" font-size="8" font-weight="bold" text-anchor="middle" font-family="sans-serif">-G</text>
+      <line x1="450" y1="83" x2="446" y2="91" stroke="#334155" stroke-width="1.5" />
+      <text x="455" y="82" fill="#334155" font-size="8" font-weight="bold" text-anchor="middle" font-family="sans-serif">+G</text>
+      <!-- Deflected Indicator Needle (Opposing Induced Response) -->
+      <line x1="430" y1="124" x2="412" y2="84" stroke="#56d8f5" stroke-width="2.5" stroke-linecap="round" />
+      <!-- Needle Pivot Hub -->
+      <circle cx="430" cy="124" r="5" fill="#d4af37" />
+      <text x="430" y="142" fill="#1e293b" font-size="9" font-weight="bold" text-anchor="middle" font-family="sans-serif">µA</text>
+      <text x="430" y="44" fill="#56d8f5" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">گالوانومتر عقربه‌ای صفرـمرکز</text>
+
+      <!-- Meter Terminals -->
+      <circle cx="418" cy="166" r="3.5" fill="#d4af37" />
+      <circle cx="442" cy="166" r="3.5" fill="#d4af37" />
+
+      <!-- Twin Flexible Lead Wires (Coil to Meter) -->
+      <!-- Red Lead (Wire 1) -->
+      <path d="M 260 88 C 290 85 360 145 418 166" fill="none" stroke="#ba2828" stroke-width="2.5" opacity="0.9" />
+      <!-- Dark Lead (Wire 2) -->
+      <path d="M 290 88 C 320 95 380 160 442 166" fill="none" stroke="#2a394c" stroke-width="2.5" opacity="0.9" />
+    </svg>
+  </div>
+`;
+
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
     slug: "lab-optics",
@@ -336,7 +456,9 @@ export const coursePresentations: Record<string, CoursePresentation> = {
     slug: "lab-physics-2",
     lead: "گزارشکارهای فیزیک پایه ۲ شامل قانون اهم و کیرشهف، شارژ و دشارژ خازن، خطوط هم‌پتانسیل و قوانین فاراده و لنز.",
     secondary: "گزارش‌های جداگانه‌ای درباره اسیلوسکوپ، مقاومت سیم، دیود و قانون بیو–ساوار نیز موجود است.",
-    visualKind: "text-only",
+    visualKind: "3d-scene",
+    visualLoader: () => import("./courseVisuals/physics2Induction.js"),
+    fallbackSvg: INDUCTION_FALLBACK_SVG,
   },
   "lab-physics-3": {
     slug: "lab-physics-3",
