@@ -261,6 +261,7 @@ test("input during mount wins; delayed availability applies only to current filt
   await page.locator(".collection-tile").first().click();
   await expect(page.locator(".resource")).toHaveCount(17);
   await page.goBack();
+  await page.locator(".hero-stage").scrollIntoViewIfNeeded();
   await expect(page.locator(".hero-stage")).toHaveAttribute(
     "data-motion",
     "running",
