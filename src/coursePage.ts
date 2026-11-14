@@ -227,10 +227,18 @@ export class CoursePageView {
           return;
         }
         this.activeVisual = visual;
-      } catch {
+      } catch (err) {
         if (this.disposed) return;
         stage.setAttribute("data-motion", "static");
         stage.setAttribute("data-ready", "true");
+        stage.setAttribute(
+          "data-visual-error",
+          err instanceof Error ? err.message : String(err),
+        );
+        console.error(
+          `[coursePage] Failed to initialize visual for ${this.course.slug}:`,
+          err,
+        );
         const fallback = stage.querySelector<HTMLElement>(".course-static-fallback");
         if (fallback) fallback.removeAttribute("hidden");
       }

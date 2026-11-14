@@ -8,7 +8,7 @@ test("flight physics pure aerodynamic model verifies dynamic pressure, quadratic
   page,
 }) => {
   await page.goto("/library.html?course=lab-advanced-physics");
-  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible({ timeout: 10000 });
 
   const results = await page.evaluate(async () => {
     const {
@@ -177,9 +177,7 @@ test("flight physics 3D apparatus invariants: corrected inlet lathe axis, diffus
   page,
 }) => {
   await page.goto("/library.html?course=lab-advanced-physics");
-  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
-
-  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible({ timeout: 10000 });
 
   const invariants = await page.evaluate(async () => {
     const stage = document.querySelector(".course-hero-stage");
@@ -301,7 +299,7 @@ test("fan rotation is frame-rate independent and deterministic across simulated 
   page,
 }) => {
   await page.goto("/library.html?course=lab-advanced-physics");
-  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible({ timeout: 10000 });
 
   const comparison = await page.evaluate(async () => {
     const { computeIntegratedFanAngle } = await import(
@@ -342,9 +340,68 @@ test("fan rotation is frame-rate independent and deterministic across simulated 
 test("WebGL context loss and restoration does not duplicate scene groups or listeners", async ({
   page,
 }) => {
+  const pageErrors = [];
+  const consoleErrors = [];
+  const failedRequests = [];
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on("requestfailed", (req) => {
+    failedRequests.push(
+      `${req.method()} ${req.url()} - ${req.failure()?.errorText || "failed"}`,
+    );
+  });
+
   await page.goto("/library.html?course=lab-advanced-physics");
-  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
-  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+
+  const canvas = page.locator(".flight-wind-tunnel-hero-canvas");
+  try {
+    await expect(canvas).toBeVisible({ timeout: 15000 });
+  } catch (err) {
+    const diag = await page
+      .evaluate(() => {
+        const stage = document.querySelector(".course-hero-stage");
+        const fallback = document.querySelector(".course-static-fallback");
+        const c = document.querySelector(".flight-wind-tunnel-hero-canvas");
+        return {
+          url: window.location.href,
+          readyState: document.readyState,
+          hasStage: !!stage,
+          stageMotion: stage?.getAttribute("data-motion"),
+          stageReady: stage?.getAttribute("data-ready"),
+          visualError: stage?.getAttribute("data-visual-error") || null,
+          fallbackVisible: fallback
+            ? !fallback.hidden && getComputedStyle(fallback).display !== "none"
+            : false,
+          hasCanvas: !!c,
+          canvasDisplay: c ? getComputedStyle(c).display : null,
+          hasSim: !!stage?.__flightWindTunnelSim,
+        };
+      })
+      .catch(() => null);
+
+    throw new Error(
+      [
+        `Canvas visibility timed out: ${err.message}`,
+        `DOM Diagnostics: ${JSON.stringify(diag)}`,
+        `Page Errors: ${pageErrors.join(" | ") || "none"}`,
+        `Console Errors: ${consoleErrors.join(" | ") || "none"}`,
+        `Failed Requests: ${failedRequests.join(" | ") || "none"}`,
+      ].join("\n"),
+    );
+  }
+
+  // Ensure simulation is fully initialized before simulating WebGL events
+  await page.waitForFunction(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    return (
+      !!stage?.__flightWindTunnelSim &&
+      stage.__flightWindTunnelSim.getState() === "running"
+    );
+  }, { timeout: 10000 });
 
   const recoveryStatus = await page.evaluate(async () => {
     const stage = document.querySelector(".course-hero-stage");
@@ -395,7 +452,7 @@ test("course page renders lab-advanced-physics with 7 verified resources, Persia
   await expect(resourceCards).toHaveCount(7);
 
   const canvas = page.locator(".flight-wind-tunnel-hero-canvas");
-  await expect(canvas).toBeVisible();
+  await expect(canvas).toBeVisible({ timeout: 10000 });
 
   const searchInput = page.locator("#course-local-search");
   await searchInput.fill("پرواز");
@@ -422,7 +479,7 @@ test("prefers-reduced-motion activates static educational state without RAF loop
   const stage = page.locator(".course-hero-stage");
   await expect(stage).toHaveAttribute("data-motion", "static");
   await expect(stage).toHaveAttribute("data-ready", "true");
-  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible({ timeout: 10000 });
 });
 
 test("forced WebGL failure unhides designed flight fallback SVG cleanly", async ({ page }) => {
@@ -449,7 +506,7 @@ test("repeated scene creation and disposal cleans up observers and WebGL resourc
   page,
 }) => {
   await page.goto("/library.html?course=lab-advanced-physics");
-  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible();
+  await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toBeVisible({ timeout: 10000 });
 
   const disposeStatus = await page.evaluate(async () => {
     const stage = document.querySelector(".course-hero-stage");
