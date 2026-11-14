@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("optics mathematical model verifies sinc, diffraction envelope, interference and symmetry", async ({ page }) => {
+test("optics mathematical model verifies sinc, diffraction envelope, interference and symmetry @smoke", async ({ page }) => {
   await page.goto("/library.html?course=lab-optics");
 
   const results = await page.evaluate(async () => {
@@ -98,7 +98,7 @@ test("optics mathematical model verifies sinc, diffraction envelope, interferenc
   expect(results.totalAtMin2).toBeCloseTo(0, 3);
 });
 
-test("optics 3d scene mounts canvas, applies accessibility attributes, and runs simulation", async ({ page }) => {
+test("optics 3d scene mounts canvas, applies accessibility attributes, and runs simulation @smoke", async ({ page }) => {
   await page.goto("/library.html?course=lab-optics");
   await page.waitForSelector('.course-hero-stage[data-ready="true"]');
 
@@ -109,7 +109,7 @@ test("optics 3d scene mounts canvas, applies accessibility attributes, and runs 
   await expect(page.locator(".course-hero-stage")).toHaveAttribute("data-motion", "running");
 });
 
-test("core resource catalog renders immediately without waiting for WebGL initialization", async ({ page }) => {
+test("core resource catalog renders immediately without waiting for WebGL initialization @smoke", async ({ page }) => {
   // Even before 3D stage data-ready is achieved, the 17 resources must be present
   await page.goto("/library.html?course=lab-optics");
   const resourceCount = await page.locator(".resource").count();
@@ -149,7 +149,7 @@ test("optics scene handles WebGL context loss and recovery without duplicate chi
   }
 });
 
-test("optics scene gracefully degrades to static SVG fallback when WebGL fails", async ({ page }) => {
+test("optics scene gracefully degrades to static SVG fallback when WebGL fails @smoke", async ({ page }) => {
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (kind, ...args) {

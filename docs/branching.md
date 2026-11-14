@@ -54,14 +54,23 @@ git merge github/develop
 
 ### 4. Local Quality Gate
 
-Run build and automated test suite:
+Run build, smoke checks, and full automated test suite:
 
 ```bash
+# Build TypeScript and Vite bundle
 npm run build
+
+# Run fast deterministic smoke suite (~11s locally)
+npm run test:smoke
+
+# Run full comprehensive test suite (all 228 tests)
 npm test
+
+# Run visual QA capture when touching UI or 3D visuals
+npm run test:visual
 ```
 
-Inspect visual appearance and responsiveness on desktop and mobile viewports before opening a PR.
+Inspect visual appearance and responsiveness on desktop and mobile viewports before opening a PR. Green tests never replace human visual review.
 
 ### 5. Open Pull Request to `develop`
 
@@ -73,9 +82,15 @@ git push github feat/course-<slug>-visual
 
 Open a Pull Request on GitHub with base: `develop` (never `main`).
 
+GitHub Actions automatically executes the fast `verify` workflow (~1.5–2 minutes on CI, running `build` and `test:smoke`).
+For sensitive changes (shared rendering lifecycle, backend, download manager, or CI configuration), add the `run-full-ci` label to the GitHub PR. This triggers the complete 228-test suite (`full-verify`).
+*Note on manual dispatch*: The manual "Run workflow" UI button (`workflow_dispatch`) registers only when a workflow file exists on the repository's default branch (`main`). Label-based triggering (`run-full-ci`) is the operational opt-in mechanism on `develop`.
+
 ---
 
 ## Integration & Mirroring to Gitea
+
+Gitea is a passive Git mirror without GitHub Actions. GitHub Actions is the authoritative CI environment. Never merge independently on Gitea.
 
 Once a PR is reviewed, validated, and merged into `develop` on GitHub:
 
@@ -115,8 +130,9 @@ Both remotes must report the identical commit SHA.
 
 When all upcoming course features are verified on `develop`:
 1. Open PR on GitHub: `develop` -> `main`.
-2. Validate automated CI and end-to-end user checks.
-3. Obtain explicit repository owner sign-off.
-4. Merge PR with merge commit on GitHub.
-5. Mirror released `main` to Gitea (`git push origin main`).
-6. Deploy production via documented operational procedures.
+2. Automated full CI suite (`full-verify` workflow running all 228 tests) executes and must pass completely.
+3. Perform end-to-end user checks, visual inspection, and download validation.
+4. Obtain explicit repository owner sign-off.
+5. Merge PR with merge commit on GitHub.
+6. Mirror released `main` to Gitea (`git push origin main`).
+7. Deploy production via documented operational procedures.

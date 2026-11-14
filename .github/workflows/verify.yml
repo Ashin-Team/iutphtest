@@ -9,8 +9,16 @@ on:
     branches:
       - develop
 
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
+    name: verify
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -31,14 +39,17 @@ jobs:
       - name: Build project
         run: npm run build
 
-      - name: Run test suite
-        run: npm test
+      - name: Verify smoke test suite selection
+        run: node scripts/verify-smoke-selection.js
+
+      - name: Run fast smoke test suite
+        run: npm run test:smoke
 
       - name: Upload test artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-artifacts
+          name: playwright-smoke-artifacts
           path: |
             test-results/
             playwright-report/

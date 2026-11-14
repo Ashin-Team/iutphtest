@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 // 1. Mandatory Scientific Aerodynamic & Mathematical Tests (Section 26)
 // ============================================================================
 
-test("flight physics pure aerodynamic model verifies dynamic pressure, quadratic velocity scaling, density, normalized pressure integral, and non-saturating gauge", async ({
+test("flight physics pure aerodynamic model verifies dynamic pressure, quadratic velocity scaling, density, normalized pressure integral, and non-saturating gauge @smoke", async ({
   page,
 }) => {
   await page.goto("/library.html?course=lab-advanced-physics");

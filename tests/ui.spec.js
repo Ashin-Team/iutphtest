@@ -22,7 +22,8 @@ test("archive artwork outage leaves reduced-motion navigation and search usable"
 
 for (const width of [320, 360, 375, 390, 520, 600, 700, 768, 1024, 1440, 1920]) {
   for (const name of ["index", "library"]) {
-    test(`${name}: RTL and layout at ${width}px`, async (
+    const isSmoke = (width === 360) || (width === 1440 && name === "index");
+    test(`${name}: RTL and layout at ${width}px${isSmoke ? " @smoke" : ""}`, async (
       { page },
       testInfo,
     ) => {
@@ -207,7 +208,7 @@ test("collection directory scales from one to four RTL columns", async ({
   }
 });
 
-test("navigation, filters, Persian search, empty state and safe downloads", async ({
+test("navigation, filters, Persian search, empty state and safe downloads @smoke", async ({
   page,
 }, testInfo) => {
   await page.goto("/index.html");
@@ -305,7 +306,7 @@ test("all 11 courses render usable course detail pages with correct counts", asy
   }
 });
 
-test("bare /library.html behaves according to compatibility adapter decision without dead ends", async ({ page }) => {
+test("bare /library.html behaves according to compatibility adapter decision without dead ends @smoke", async ({ page }) => {
   await page.goto("/library.html");
   // Compatibility adapter renders full archive with 86 resources and clear heading
   await expect(page.locator(".resource")).toHaveCount(86);
@@ -322,7 +323,7 @@ test("invalid course slug shows friendly recovery path", async ({ page }) => {
   await expect(page).toHaveURL(/\/(index\.html)?#courses$/);
 });
 
-test("global search queries courses and resources with character normalization", async ({ page }) => {
+test("global search queries courses and resources with character normalization @smoke", async ({ page }) => {
   await page.goto("/index.html");
 
   // Search for Michelson using Arabic kaf "مایكلسون"
