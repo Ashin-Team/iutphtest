@@ -9,7 +9,10 @@
     "start": "node dist-server/server/index.js",
     "verify:iutbox": "node dist-server/scripts/verify-iutbox.js",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:full": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:visual": "playwright test tests/visual-qa.spec.js"
   },
   "dependencies": {
     "@fontsource/estedad": "^5.2.0",

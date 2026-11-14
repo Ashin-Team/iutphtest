@@ -54,14 +54,23 @@ git merge github/develop
 
 ### 4. Local Quality Gate
 
-Run build and automated test suite:
+Run build, smoke checks, and full automated test suite:
 
 ```bash
+# Build TypeScript and Vite bundle
 npm run build
+
+# Run fast deterministic smoke suite (~11s locally)
+npm run test:smoke
+
+# Run full comprehensive test suite (all 228 tests)
 npm test
+
+# Run visual QA capture when touching UI or 3D visuals
+npm run test:visual
 ```
 
-Inspect visual appearance and responsiveness on desktop and mobile viewports before opening a PR.
+Inspect visual appearance and responsiveness on desktop and mobile viewports before opening a PR. Green tests never replace human visual review.
 
 ### 5. Open Pull Request to `develop`
 
@@ -72,6 +81,9 @@ git push github feat/course-<slug>-visual
 ```
 
 Open a Pull Request on GitHub with base: `develop` (never `main`).
+
+GitHub Actions automatically executes the fast `verify` workflow (~2–3 minutes on CI, running `build` and `test:smoke`).
+For shared architecture or rendering changes, manually trigger **Full Verification** via the GitHub Actions tab (`workflow_dispatch`).
 
 ---
 
@@ -115,8 +127,9 @@ Both remotes must report the identical commit SHA.
 
 When all upcoming course features are verified on `develop`:
 1. Open PR on GitHub: `develop` -> `main`.
-2. Validate automated CI and end-to-end user checks.
-3. Obtain explicit repository owner sign-off.
-4. Merge PR with merge commit on GitHub.
-5. Mirror released `main` to Gitea (`git push origin main`).
-6. Deploy production via documented operational procedures.
+2. Automated full CI suite (`full-verify` workflow running all 228 tests) executes and must pass completely.
+3. Perform end-to-end user checks, visual inspection, and download validation.
+4. Obtain explicit repository owner sign-off.
+5. Merge PR with merge commit on GitHub.
+6. Mirror released `main` to Gitea (`git push origin main`).
+7. Deploy production via documented operational procedures.

@@ -36,13 +36,56 @@
 - Preserve reduced-motion support (`prefers-reduced-motion`), static WebGL fallback, responsive camera framing, and instantaneous access to course resources.
 - Do not introduce decorative tag clouds, generic AI-generated filler UI, unrelated 3D models, or speculative descriptions of course materials.
 
-# Validation Before PR / Integration
-- Run `npm ci` where needed, `npm run build`, and `npm test` before requesting review or integration.
-- Use existing local/mock WebDAV fixtures for testing; never require or leak live IUTBox credentials or secrets for test runs.
-- Visually inspect both desktop and mobile viewports when adding or adjusting UI or Three.js visual components.
+# Tiered Quality Gate & Validation Steps
+
+### 1. Pre-PR / Feature Local Review (Author / Agent Gate)
+- Run `npm ci` where needed.
+- `npm run build`: compile TypeScript and Vite production assets.
+- `npm test`: execute the FULL Playwright suite (all 228 tests, unchanged semantics).
+- `npm run test:visual`: capture visual QA screenshots when touching UI or 3D visuals.
+- Inspect desktop and mobile screenshots manually; green automated tests never replace human visual review.
+- Never require or leak live IUTBox credentials or secrets for test runs; use existing mock WebDAV fixtures.
 - Verify that all 11 course routes remain accessible, navigation and search function correctly, the catalog count remains 86, and the download contract is intact.
-- Accurately report which tests ran and any skips or failures; never claim a test passed without observing the actual output.
+- Accurately report which tests ran and any skips or failures; never claim a test passed without observing actual output.
 - Every feature PR must explicitly describe changed files, scope, shared-file impact, test evidence, and visual assessment if relevant.
+
+### 2. GitHub PR targeting develop (Automated Fast Quality Gate)
+- Workflow: `.github/workflows/verify.yml` (check name: `verify`).
+- Executes: `npm ci`, `npx playwright install --with-deps chromium`, `npm run build`, `node scripts/verify-smoke-selection.js`, `npm run test:smoke`.
+- Fast signal (~2–3 minutes) on critical build, catalog integrity (86 items), security/URL rejection, WebDAV parser, download iframe contract, navigation, RTL, and hero fallback/invariant checks.
+- Does NOT execute the full 58-test visual QA screenshot battery by default.
+- Passing smoke CI indicates basic build and critical checks passed; it does not replace local full validation or owner visual inspection.
+
+### 3. GitHub develop Push (Automated Integration Confirmation)
+- Workflow: `.github/workflows/verify.yml` (check name: `verify`).
+- Lightweight automated build and smoke confirmation on merged `develop`.
+
+### 4. GitHub Manual Full Verification (Opt-In Dispatch Gate)
+- Workflow: `.github/workflows/full-verify.yml` (check name: `full-verify`).
+- Trigger: In GitHub Actions UI -> **Full Verification** -> click **Run workflow** (select target branch).
+- Runs complete `npm test` across all 228 tests in a GitHub runner environment.
+- Strongly recommended before merging changes to shared rendering lifecycle, downloader, backend, CSS, CI config, or complex 3D apparatus.
+
+### 5. Release PR targeting main (Release Gate)
+- Workflow: `.github/workflows/full-verify.yml` automatically triggers for PRs targeting `main`.
+- Mandatory full test suite (`npm test`) gating the release.
+- Production release requires full suite pass, visual inspection, download review, and explicit owner sign-off.
+
+### 6. Future Course Hero Test Selection Policy
+- Every new course hero gets a dedicated scientific/geometry test file (e.g. `tests/<slug>.spec.js`).
+- Broad responsive viewport matrices and screenshot captures belong to FULL / Visual QA.
+- At most ONE genuinely critical, fast, deterministic smoke assertion may be tagged `@smoke`.
+- Never tag all newly introduced hero tests as `@smoke` by default.
+- Shared security, catalog, and download contracts remain in mandatory smoke.
+- Smoke suite test count must remain stable and discoverable (enforced by `scripts/verify-smoke-selection.js`).
+
+# Validation Before PR / Integration
+- Run `npm run build`, `npm run test:smoke`, and `npm test` before requesting review or integration.
+- Copyable test commands:
+  - `npm run test:smoke` (fast deterministic smoke checks)
+  - `npm test` or `npm run test:full` (complete 228-test comprehensive suite)
+  - `npm run test:visual` (visual-qa 58 screenshot battery)
+  - `npm run build` (full TypeScript & Vite production build)
 
 # Agent Workflow / Safety
 - Always begin by reviewing `AGENTS.md`, `DESIGN.md`, `docs/branching.md`, and relevant source files before beginning work. Use installed workspace skills where applicable.

@@ -18,7 +18,7 @@ test("pointer displacement stays bounded and returns to the original position", 
   expect(result[3]).toBe(0);
 });
 
-test("ideal dipole field is finite and has correct axial and equatorial directions", async ({ page }) => {
+test("ideal dipole field is finite and has correct axial and equatorial directions @smoke", async ({ page }) => {
   await page.goto("/");
   const result = await page.evaluate(async () => {
     const { DipoleFieldModel } = await import("/src/hero/field.ts");
@@ -35,7 +35,7 @@ test("ideal dipole field is finite and has correct axial and equatorial directio
   await expect(page.locator(".hero-canvas")).toHaveAttribute("tabindex", "-1");
 });
 
-test("failed WebGL keeps the borderless fallback and resource links available", async ({ page }) => {
+test("failed WebGL keeps the borderless fallback and resource links available @smoke", async ({ page }) => {
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (kind, ...args) {

@@ -57,7 +57,7 @@ function buildMockMultiStatusXml(token = SAMPLE_TOKEN) {
 </d:multistatus>`;
 }
 
-test("browser download flow: verified buttons trigger native download via hidden iframe while keeping top-level page on /library.html and disabled buttons stay disabled", async ({
+test("browser download flow: verified buttons trigger native download via hidden iframe while keeping top-level page on /library.html and disabled buttons stay disabled @smoke", async ({
   browser,
 }) => {
   let failHeadCheck = false;

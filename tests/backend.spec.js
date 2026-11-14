@@ -21,7 +21,7 @@ import { collections } from "../dist-server/collections.js";
 
 const SAMPLE_TOKEN = "TestShareToken123";
 
-test("config validation enforces HTTPS, valid Nextcloud share format, and rejects unsafe URLs", async () => {
+test("config validation enforces HTTPS, valid Nextcloud share format, and rejects unsafe URLs @smoke", async () => {
   const parsedEnv = parseDotEnvContent(`
     # Comment line
     HOST=127.0.0.1
@@ -64,7 +64,7 @@ test("config validation enforces HTTPS, valid Nextcloud share format, and reject
   expect(badPath.ok).toBe(false);
 });
 
-test("curated catalog data model strictly verifies all 86 files, 11 courses, byte sum, formats, and absence of legacy items", async () => {
+test("curated catalog data model strictly verifies all 86 files, 11 courses, byte sum, formats, and absence of legacy items @smoke", async () => {
   // 1. Exact counts
   expect(resources).toHaveLength(86);
   expect(collections).toHaveLength(11);
@@ -182,7 +182,7 @@ test("curated catalog data model strictly verifies all 86 files, 11 courses, byt
   }
 });
 
-test("WebDAV Multi-Status parser and matcher handle nested 4-level paths, non-PDF types, and reject malicious paths", async () => {
+test("WebDAV Multi-Status parser and matcher handle nested 4-level paths, non-PDF types, and reject malicious paths @smoke", async () => {
   const share = validateShareUrl(
     `https://iutbox.iut.ac.ir/index.php/s/${SAMPLE_TOKEN}`,
     { cacheTtlSeconds: 600, requestTimeoutMs: 5000 },
@@ -432,7 +432,7 @@ test("discoverShareResources handles Depth: infinity 403 fallback to Depth: 1 fo
   expect(modernLabManual?.sizeBytes).toBe(3528844);
 });
 
-test("Backend HTTP API endpoints: /api/health, /api/resources, /api/download/:id/check, /api/download/:id, caching, and upstream error handling", async () => {
+test("Backend HTTP API endpoints: /api/health, /api/resources, /api/download/:id/check, /api/download/:id, caching, and upstream error handling @smoke", async () => {
   let upstreamFail = false;
   let propfindCount = 0;
   let headCheckCount = 0;
