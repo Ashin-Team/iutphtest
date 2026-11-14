@@ -4,23 +4,29 @@ on:
   pull_request:
     branches:
       - main
+      - develop
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
   workflow_dispatch:
-    inputs:
-      scope:
-        description: 'Verification scope (full suite)'
-        required: false
-        default: 'full'
 
 permissions:
   contents: read
 
 concurrency:
   group: full-verify-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   full-verify:
     name: full-verify
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.base.ref == 'main' ||
+      (github.event.pull_request.base.ref == 'develop' &&
+       contains(github.event.pull_request.labels.*.name, 'run-full-ci'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

@@ -14,7 +14,7 @@
   - `github`: GitHub (`https://github.com/Ashin-Team/iutphtest.git`), authoritative integration and PR destination.
   - `origin`: Gitea (`https://git.ashinteam.ir/GayMan/iutphtest.git`), synchronized mirror.
   - Never reverse or confuse these remotes.
-- Integration workflow: perform merge/integration only ONCE in GitHub, then push the identical resulting commit SHA to Gitea (`origin`). Never merge the same PR independently twice on both platforms.
+- Integration workflow: perform merge/integration only ONCE in GitHub, then push the identical resulting commit SHA to Gitea (`origin`) via fast-forward push. Gitea is a passive mirror without Actions; GitHub Actions is the authoritative CI environment. Never merge independently on Gitea.
 - Prohibited actions: NO force push or history rewriting of shared branches (`main`, `develop`). Never delete branches without explicit user instruction.
 - Reference documentation: see `docs/branching.md` for full branching procedures.
 
@@ -60,15 +60,20 @@
 - Workflow: `.github/workflows/verify.yml` (check name: `verify`).
 - Lightweight automated build and smoke confirmation on merged `develop`.
 
-### 4. GitHub Manual Full Verification (Opt-In Dispatch Gate)
+### 4. GitHub Full Verification (Opt-In Label on develop PRs)
 - Workflow: `.github/workflows/full-verify.yml` (check name: `full-verify`).
-- Trigger: In GitHub Actions UI -> **Full Verification** -> click **Run workflow** (select target branch).
-- Runs complete `npm test` across all 228 tests in a GitHub runner environment.
+- Trigger on develop PR: Attach the `run-full-ci` label to the PR on GitHub.
+  - Automatically executes the complete 228-test suite (`npm test`) on GitHub Actions.
+  - Every new commit pushed to a labeled PR (`synchronize`) re-triggers full verification against the latest HEAD.
+  - Reopening a labeled PR also re-triggers full verification.
+  - Removing or omitting the label skips the full suite, preserving fast routine feedback (~1.5–2 min).
+  - *Note on workflow_dispatch*: GitHub Actions manual "Run workflow" UI button registers only when the workflow file exists on the repository's default branch (`main`). Until an authorized release brings `full-verify.yml` to `main`, the `run-full-ci` PR label is the operational opt-in mechanism on develop.
 - Strongly recommended before merging changes to shared rendering lifecycle, downloader, backend, CSS, CI config, or complex 3D apparatus.
 
 ### 5. Release PR targeting main (Release Gate)
-- Workflow: `.github/workflows/full-verify.yml` automatically triggers for PRs targeting `main`.
+- Workflow: `.github/workflows/full-verify.yml` automatically triggers for PRs targeting `main` without requiring any label.
 - Mandatory full test suite (`npm test`) gating the release.
+- *Note on branch protection*: An Actions workflow trigger does not by itself enforce merge blocking; repository branch protection or ruleset configuration requiring `full-verify` is necessary for automated blocking.
 - Production release requires full suite pass, visual inspection, download review, and explicit owner sign-off.
 
 ### 6. Future Course Hero Test Selection Policy

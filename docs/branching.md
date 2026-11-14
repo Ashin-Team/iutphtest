@@ -82,12 +82,15 @@ git push github feat/course-<slug>-visual
 
 Open a Pull Request on GitHub with base: `develop` (never `main`).
 
-GitHub Actions automatically executes the fast `verify` workflow (~2–3 minutes on CI, running `build` and `test:smoke`).
-For shared architecture or rendering changes, manually trigger **Full Verification** via the GitHub Actions tab (`workflow_dispatch`).
+GitHub Actions automatically executes the fast `verify` workflow (~1.5–2 minutes on CI, running `build` and `test:smoke`).
+For sensitive changes (shared rendering lifecycle, backend, download manager, or CI configuration), add the `run-full-ci` label to the GitHub PR. This triggers the complete 228-test suite (`full-verify`).
+*Note on manual dispatch*: The manual "Run workflow" UI button (`workflow_dispatch`) registers only when a workflow file exists on the repository's default branch (`main`). Label-based triggering (`run-full-ci`) is the operational opt-in mechanism on `develop`.
 
 ---
 
 ## Integration & Mirroring to Gitea
+
+Gitea is a passive Git mirror without GitHub Actions. GitHub Actions is the authoritative CI environment. Never merge independently on Gitea.
 
 Once a PR is reviewed, validated, and merged into `develop` on GitHub:
 
