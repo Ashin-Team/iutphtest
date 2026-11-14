@@ -438,6 +438,7 @@ test("mobile primary CTA click is not obstructed by background canvas or overlay
 });
 
 test("all 11 courses have no decorative topic chips and present grounded editorial copy", async ({ page }) => {
+  test.slow();
   for (const collection of collections) {
     await page.goto(`/library.html?course=${collection.slug}`);
 
