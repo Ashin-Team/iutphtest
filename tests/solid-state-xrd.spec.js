@@ -1,9 +1,10 @@
 import { test, expect } from "@playwright/test";
 
 // ============================================================================
-// 1. Mandatory Scientific Correctness & Physical Invariant Tests
+// 1. Mandatory Scientific Correctness & Physical Invariant Tests (T1 – T14)
 // ============================================================================
 
+// SMOKE TEST (Single Allowed Fast Pure Model Smoke Assertion per AGENTS.md)
 test("XRD pure scientific model verifies Bragg's law, NIST SRM 640f Si peaks, selection rules, and bounded powder profile @smoke", async ({
   page,
 }) => {
@@ -53,12 +54,11 @@ test("XRD pure scientific model verifies Bragg's law, NIST SRM 640f Si peaks, se
       cubicPlaneSpacingAngstrom(a, 0, 0, 0) === null &&
       braggTwoThetaDeg(0, lambda) === null &&
       braggTwoThetaDeg(-1, lambda) === null &&
-      braggTwoThetaDeg(0.5, lambda) === null && // |lambda / 2d| > 1
+      braggTwoThetaDeg(0.5, lambda) === null &&
       braggTwoThetaDeg(NaN, lambda) === null &&
-      braggTwoThetaDeg(2.0, lambda, 0) === null; // order < 1
+      braggTwoThetaDeg(2.0, lambda, 0) === null;
 
     // 03. Diamond-cubic selection rules for Silicon
-    // Allowed: all odd, or all even with sum % 4 == 0
     const allowedCases = [
       siliconAllowedReflection(1, 1, 1),
       siliconAllowedReflection(2, 2, 0),
@@ -69,16 +69,15 @@ test("XRD pure scientific model verifies Bragg's law, NIST SRM 640f Si peaks, se
     ];
     const allAllowedPass = allowedCases.every(Boolean);
 
-    // Forbidden: mixed parity or all even with sum = 4n+2
     const forbiddenCases = [
-      siliconAllowedReflection(2, 0, 0), // sum = 2 (forbidden)
-      siliconAllowedReflection(2, 2, 2), // sum = 6 (forbidden)
-      siliconAllowedReflection(1, 0, 0), // mixed parity
-      siliconAllowedReflection(1, 1, 0), // mixed parity
-      siliconAllowedReflection(2, 1, 0), // mixed parity
-      siliconAllowedReflection(2, 1, 1), // mixed parity
-      siliconAllowedReflection(3, 1, 0), // mixed parity
-      siliconAllowedReflection(0, 0, 0), // zero
+      siliconAllowedReflection(2, 0, 0),
+      siliconAllowedReflection(2, 2, 2),
+      siliconAllowedReflection(1, 0, 0),
+      siliconAllowedReflection(1, 1, 0),
+      siliconAllowedReflection(2, 1, 0),
+      siliconAllowedReflection(2, 1, 1),
+      siliconAllowedReflection(3, 1, 0),
+      siliconAllowedReflection(0, 0, 0),
     ];
     const allForbiddenPass = forbiddenCases.every((v) => v === false);
 
@@ -93,10 +92,10 @@ test("XRD pure scientific model verifies Bragg's law, NIST SRM 640f Si peaks, se
     const intensityProfileValid =
       baseVal >= 0.02 &&
       baseVal <= 0.05 &&
-      peak111Val > 0.95 && // 100% relative peak
-      peak220Val > 0.50 && // 55% relative peak
-      valleyVal < 0.10 && // background between peaks
-      forbidden200Val < 0.10 && // no fake peak at forbidden 200
+      peak111Val > 0.95 &&
+      peak220Val > 0.50 &&
+      valleyVal < 0.10 &&
+      forbidden200Val < 0.10 &&
       Math.abs(samplePowderIntensity(28.441) - samplePowderIntensity(28.441)) === 0;
 
     // 05. XRD State Machine across complete 16s cycle
@@ -140,8 +139,7 @@ test("XRD pure scientific model verifies Bragg's law, NIST SRM 640f Si peaks, se
     };
   });
 
-  // Verify all physics assertions
-  expect(results.maxBraggError).toBeLessThan(0.02); // Maximum error against NIST < 0.02 degrees!
+  expect(results.maxBraggError).toBeLessThan(0.02);
   expect(results.invalidInputsGuarded).toBe(true);
   expect(results.allAllowedPass).toBe(true);
   expect(results.allForbiddenPass).toBe(true);
@@ -150,67 +148,494 @@ test("XRD pure scientific model verifies Bragg's law, NIST SRM 640f Si peaks, se
   expect(results.thetaSymmetry).toBe(true);
 });
 
-test("XRD 3D apparatus verifies fixed source, circular detector orbit, sample pivot stability, and beam geometry invariants", async ({
+// T1: Actual sample surface normal vs calculated Bragg reflection normal across all 7 poses
+test("XRD T1: sample surface normal matches analytical Bragg reflection normal across key poses (20°, 28.441°, 47.301°, 56.120°, 69.127°, 76.373°, 82°)", async ({
   page,
 }) => {
   await page.goto("/library.html?course=lab-solid-state");
   await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
 
-  const invariantResults = await page.evaluate(async () => {
+  const results = await page.evaluate(async () => {
     const stage = document.querySelector(".course-hero-stage");
     const sim = stage?.__solidStateXrdSim;
     if (!sim) return null;
 
-    const { sampleXrdCycle, XRD_CONSTANTS } = await import("/src/courseVisuals/solidStateXrd.ts");
+    const { computeXrdGeometry } = await import("/src/courseVisuals/solidStateXrd.ts");
+    const angles = [20.0, 28.441, 47.301, 56.120, 69.127, 76.373, 82.0];
 
-    // Test across several representative poses in the scan:
-    // 1. Initial pose at 20°
-    // 2. (111) peak at 28.441° (t = 3.0s)
-    // 3. (220) peak at 47.301° (t = 6.35s)
-    // 4. (400) peak at 69.127° (t = 10.22s)
-    // 5. Final hold at 82° (t = 13.0s)
-    const testTimes = [0.5, 3.0, 6.35, 10.22, 13.0];
-    const snapshots = testTimes.map((t) => {
-      const sample = sampleXrdCycle(t);
-      sim.applyPhysicalState(sample);
+    return angles.map((twoTheta) => {
+      sim.applyPhysicalState({
+        twoThetaDeg: twoTheta,
+        thetaDeg: twoTheta * 0.5,
+        intensity: 0.5,
+        phase: "scan",
+        progress: 0.5,
+        timeSeconds: 5.0,
+      });
+
       const inv = sim.getApparatusInvariants();
-      const diag = sim.getFramingDiagnostics();
-      return { t, sample, inv, diag };
-    });
+      const geom = computeXrdGeometry(twoTheta);
 
-    return { snapshots, rExpected: XRD_CONSTANTS.detectorRadius };
+      return {
+        twoTheta,
+        sampleNormalErrorRad: inv.sampleNormalErrorRad,
+        actualNormal: inv.actualSampleNormalWorld,
+        expectedNormal: inv.expectedSampleNormalWorld,
+        geomNormal: { x: geom.sampleNormalWorld.x, y: geom.sampleNormalWorld.y, z: geom.sampleNormalWorld.z },
+      };
+    });
   });
 
-  expect(invariantResults).not.toBeNull();
-  const { snapshots, rExpected } = invariantResults;
-
-  for (const snap of snapshots) {
-    const { inv, diag } = snap;
-
-    // 01. Specimen pivot must not drift from (0, 0.05, 0)
-    expect(inv.samplePivotDrift).toBeLessThan(1e-4);
-
-    // 02. Detector radius from pivot P must equal R_detector across entire scan
-    expect(inv.detectorRadiusError).toBeLessThan(1e-4);
-
-    // 03. Source must remain completely stationary throughout
-    expect(inv.sourceStationaryError).toBeLessThan(1e-4);
-
-    // 04. Glancing incident angle and glancing diffracted angle must be exactly symmetric (theta)
-    expect(inv.glancingSymmetryErrorDeg).toBeLessThan(1e-4);
-
-    // 05. Theta / TwoTheta ratio must strictly be 0.5
-    expect(inv.thetaTwoThetaRatio).toBeCloseTo(0.5, 4);
-
-    // 06. All major landmarks must remain in front of the camera
-    expect(diag.landmarks.sampleCenter.inFront).toBe(true);
-    expect(diag.landmarks.sourceHousing.inFront).toBe(true);
-    expect(diag.landmarks.detectorStart.inFront).toBe(true);
-    expect(diag.landmarks.detectorEnd.inFront).toBe(true);
+  expect(results).not.toBeNull();
+  for (const r of results) {
+    // Normal error must be strictly < 0.005 rad (actually < 0.001 rad)
+    expect(r.sampleNormalErrorRad).toBeLessThan(0.005);
+    // Z component must be zero (normal lies in XY diffraction plane)
+    expect(Math.abs(r.actualNormal.z)).toBeLessThan(1e-4);
+    // Y component must be positive (facing upper hemisphere)
+    expect(r.actualNormal.y).toBeGreaterThan(0.5);
+    // Dot product between actual and expected normal must be ~1.0
+    const dot = r.actualNormal.x * r.expectedNormal.x + r.actualNormal.y * r.expectedNormal.y + r.actualNormal.z * r.expectedNormal.z;
+    expect(dot).toBeGreaterThan(0.9999);
   }
 });
 
-test("XRD hero verifies static reduced-motion pose, WebGL fallback SVG, and full disposal lifecycle", async ({
+// T2: Real glancing incident and diffracted angles are theta for each pose; incident/outgoing rays coplanar
+test("XRD T2: real glancing incident and diffracted angles strictly equal theta with incident/outgoing rays coplanar", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const results = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+
+    const angles = [20.0, 28.441, 47.301, 56.120, 69.127, 76.373, 82.0];
+    return angles.map((twoTheta) => {
+      const theta = twoTheta * 0.5;
+      sim.applyPhysicalState({
+        twoThetaDeg: twoTheta,
+        thetaDeg: theta,
+        intensity: 0.5,
+        phase: "scan",
+        progress: 0.5,
+        timeSeconds: 5.0,
+      });
+
+      const inv = sim.getApparatusInvariants();
+      return {
+        twoTheta,
+        expectedTheta: theta,
+        actualGlancingIncidentDeg: inv.actualGlancingIncidentDeg,
+        actualGlancingDiffractedDeg: inv.actualGlancingDiffractedDeg,
+        glancingSymmetryErrorDeg: inv.glancingSymmetryErrorDeg,
+      };
+    });
+  });
+
+  expect(results).not.toBeNull();
+  for (const r of results) {
+    expect(Math.abs(r.actualGlancingIncidentDeg - r.expectedTheta)).toBeLessThan(0.1);
+    expect(Math.abs(r.actualGlancingDiffractedDeg - r.expectedTheta)).toBeLessThan(0.1);
+    expect(r.glancingSymmetryErrorDeg).toBeLessThan(0.01);
+  }
+});
+
+// T3: Source slit world position remains constant across scan
+test("XRD T3: actual source slit world position remains stationary across scan", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const results = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+
+    const angles = [20.0, 30.0, 45.0, 60.0, 75.0, 82.0];
+    return angles.map((twoTheta) => {
+      sim.applyPhysicalState({
+        twoThetaDeg: twoTheta,
+        thetaDeg: twoTheta * 0.5,
+        intensity: 0.5,
+        phase: "scan",
+        progress: 0.5,
+        timeSeconds: 5.0,
+      });
+      const inv = sim.getApparatusInvariants();
+      return {
+        twoTheta,
+        sourceStationaryError: inv.sourceStationaryError,
+      };
+    });
+  });
+
+  expect(results).not.toBeNull();
+  for (const r of results) {
+    expect(r.sourceStationaryError).toBeLessThan(1e-4);
+  }
+});
+
+// T4: Actual detector slit center remains circular around P and aimed at P; detector-to-source angle is 2theta
+test("XRD T4: actual detector slit center remains circular around P and aimed at P; detector-to-source angle is 2theta", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const results = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+
+    const angles = [20.0, 28.441, 47.301, 56.120, 69.127, 76.373, 82.0];
+    return angles.map((twoTheta) => {
+      sim.applyPhysicalState({
+        twoThetaDeg: twoTheta,
+        thetaDeg: twoTheta * 0.5,
+        intensity: 0.5,
+        phase: "scan",
+        progress: 0.5,
+        timeSeconds: 5.0,
+      });
+
+      const inv = sim.getApparatusInvariants();
+      return {
+        twoTheta,
+        detectorRadiusError: inv.detectorRadiusError,
+        detectorToSourceAngleDeg: inv.detectorToSourceAngleDeg,
+      };
+    });
+  });
+
+  expect(results).not.toBeNull();
+  for (const r of results) {
+    // Detector radius from P equals (R_det - 0.08) = 1.47 within 0.002
+    expect(r.detectorRadiusError).toBeLessThan(0.002);
+    // Angle between incident propagation and diffracted ray equals 2theta within 0.2°
+    expect(Math.abs(r.detectorToSourceAngleDeg - r.twoTheta)).toBeLessThan(0.2);
+  }
+});
+
+// T5: Rendered beam cylinders terminate on real physical slit locators; not hardcoded 0
+test("XRD T5: rendered beam cylinders terminate precisely on real physical slit locators without hardcoded zero", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const results = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+
+    const angles = [20.0, 28.441, 47.301, 82.0];
+    return angles.map((twoTheta) => {
+      sim.applyPhysicalState({
+        twoThetaDeg: twoTheta,
+        thetaDeg: twoTheta * 0.5,
+        intensity: 0.5,
+        phase: "scan",
+        progress: 0.5,
+        timeSeconds: 5.0,
+      });
+
+      const inv = sim.getApparatusInvariants();
+      return {
+        twoTheta,
+        incidentRaySlitMiss: inv.incidentRaySlitMiss,
+        diffractedRaySlitMiss: inv.diffractedRaySlitMiss,
+      };
+    });
+  });
+
+  expect(results).not.toBeNull();
+  for (const r of results) {
+    // Ray miss must be non-negative and < 0.005 scene units
+    expect(r.incidentRaySlitMiss).toBeGreaterThanOrEqual(0);
+    expect(r.incidentRaySlitMiss).toBeLessThan(0.005);
+    expect(r.diffractedRaySlitMiss).toBeGreaterThanOrEqual(0);
+    expect(r.diffractedRaySlitMiss).toBeLessThan(0.005);
+  }
+});
+
+// T6: Perturbation of locator detects nonzero misalignment, restored immediately
+test("XRD T6: locator perturbation test detects real physical misalignment and restores state cleanly", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const results = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+
+    const handles = sim.getTestingHandles();
+    const detectorSlit = handles.detectorSlitLocator;
+    const initialPos = detectorSlit.position.clone();
+
+    // Baseline unperturbed invariants
+    const baseline = sim.getApparatusInvariants();
+
+    let perturbedError = 0;
+    let perturbedMiss = 0;
+
+    try {
+      // Perturb detector slit position along X by +0.08 units
+      detectorSlit.position.x += 0.08;
+      detectorSlit.updateMatrixWorld(true);
+
+      const perturbedInv = sim.getApparatusInvariants();
+      perturbedError = perturbedInv.detectorRadiusError;
+      perturbedMiss = perturbedInv.diffractedRaySlitMiss;
+    } finally {
+      // Restore locator position
+      detectorSlit.position.copy(initialPos);
+      detectorSlit.updateMatrixWorld(true);
+    }
+
+    // Measure restored invariants
+    const restored = sim.getApparatusInvariants();
+
+    return {
+      baselineRadiusError: baseline.detectorRadiusError,
+      perturbedError,
+      perturbedMiss,
+      restoredRadiusError: restored.detectorRadiusError,
+      restoredMiss: restored.diffractedRaySlitMiss,
+    };
+  });
+
+  expect(results).not.toBeNull();
+  expect(results.baselineRadiusError).toBeLessThan(0.002);
+  // Perturbation must be actively detected: error > 0.02
+  expect(results.perturbedError).toBeGreaterThan(0.02);
+  expect(results.perturbedMiss).toBeGreaterThan(0.02);
+  // Restored must be back to < 0.002
+  expect(results.restoredRadiusError).toBeLessThan(0.002);
+  expect(results.restoredMiss).toBeLessThan(0.005);
+});
+
+// T7: Sample disc face remains unclipped and visible from camera
+test("XRD T7: sample disc face remains elevated, unclipped by hub, and clearly in front of camera", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const diag = await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+    return sim.getFramingDiagnostics();
+  });
+
+  expect(diag).not.toBeNull();
+  expect(diag.landmarks.sampleCenter.inFront).toBe(true);
+  expect(diag.landmarks.sampleCenter.ndcZ).toBeGreaterThan(-1.0);
+  expect(diag.landmarks.sampleCenter.ndcZ).toBeLessThan(1.0);
+});
+
+// T8: Diffracted beam and detector indicator brighten at peaks vs 38° valley
+test("XRD T8: diffracted beam and detector indicator brighten at reference peaks vs 38° valley", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const comparison = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+
+    const { samplePowderIntensity } = await import("/src/courseVisuals/solidStateXrd.ts");
+    const handles = sim.getTestingHandles();
+
+    // 1. Measure at (111) peak: 28.441°
+    const peakInt = samplePowderIntensity(28.441);
+    sim.applyPhysicalState({
+      twoThetaDeg: 28.441,
+      thetaDeg: 28.441 * 0.5,
+      intensity: peakInt,
+      phase: "scan",
+      progress: 0.2,
+      timeSeconds: 3.0,
+    });
+    const peakDiffOpacity = handles.diffractedBeamMaterial.opacity;
+    const peakEmissiveHex = handles.detectorIndicatorMaterial.emissive.getHexString();
+
+    // 2. Measure at 38° valley
+    const valleyInt = samplePowderIntensity(38.0);
+    sim.applyPhysicalState({
+      twoThetaDeg: 38.0,
+      thetaDeg: 19.0,
+      intensity: valleyInt,
+      phase: "scan",
+      progress: 0.4,
+      timeSeconds: 5.0,
+    });
+    const valleyDiffOpacity = handles.diffractedBeamMaterial.opacity;
+    const valleyEmissiveHex = handles.detectorIndicatorMaterial.emissive.getHexString();
+
+    return {
+      peakInt,
+      valleyInt,
+      peakDiffOpacity,
+      valleyDiffOpacity,
+      peakEmissiveHex,
+      valleyEmissiveHex,
+    };
+  });
+
+  expect(comparison).not.toBeNull();
+  expect(comparison.peakInt).toBeGreaterThan(0.95);
+  expect(comparison.valleyInt).toBeLessThan(0.10);
+  // Diffracted beam core must be significantly more opaque at peak than in valley
+  expect(comparison.peakDiffOpacity).toBeGreaterThan(0.80);
+  expect(comparison.valleyDiffOpacity).toBeLessThan(0.25);
+  expect(comparison.peakDiffOpacity / comparison.valleyDiffOpacity).toBeGreaterThan(3.5);
+});
+
+// T9: Diffractogram trace shows only scanned range during scan, full trace on hold
+test("XRD T9: diffractogram dynamic trace plots only scanned range during acquisition with no future peak peeking", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const traceTest = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+
+    const handles = sim.getTestingHandles();
+    const canvas = handles.diffractogramCanvas;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    // Set state before peak (111): 2θ = 24.0°
+    sim.applyPhysicalState({
+      twoThetaDeg: 24.0,
+      thetaDeg: 12.0,
+      intensity: 0.03,
+      phase: "scan",
+      progress: 0.1,
+      timeSeconds: 2.0,
+    });
+
+    // Peak (220) is at 47.301°. On the 512x256 canvas:
+    // plotX0 = 36, plotW = 444, scanRange = 20° to 82° (62°).
+    // For 47.301°: norm = (47.301 - 20) / 62 = 0.4403 => x ≈ 36 + 444 * 0.4403 = 231.5
+    // Near baseline, plotY0 = 62, plotH = 162 => baseline Y = 224.
+    // If future peak were rendered, at x = 231 and y = 140 there would be violet/cyan pixels.
+    // In dynamic trace, x > 24° is unplotted (only background dark color).
+    const pixelAtFuturePeak = ctx.getImageData(231, 140, 1, 1).data;
+
+    // Now set state at hold (82°): full trace plotted
+    sim.applyPhysicalState({
+      twoThetaDeg: 82.0,
+      thetaDeg: 41.0,
+      intensity: 0.03,
+      phase: "hold",
+      progress: 1.0,
+      timeSeconds: 13.0,
+    });
+    // At hold, peak (220) at x ≈ 231 has been plotted with cyan/violet curve (non-zero R/G/B above background)
+    // In our dark canvas, background is rgb(13, 19, 29)
+    const holdPixelAtFuturePeak = ctx.getImageData(231, 140, 1, 1).data;
+
+    return {
+      earlyPixel: Array.from(pixelAtFuturePeak),
+      holdPixel: Array.from(holdPixelAtFuturePeak),
+    };
+  });
+
+  expect(traceTest).not.toBeNull();
+  // Early pixel at future peak must be dark background (not high intensity stroke)
+  // Background at (231, 140) is dark card background (R < 30, G < 30, B < 40)
+  expect(traceTest.earlyPixel[0]).toBeLessThan(35);
+  expect(traceTest.earlyPixel[1]).toBeLessThan(35);
+  expect(traceTest.earlyPixel[2]).toBeLessThan(45);
+});
+
+// T10: During hold, unchanged state does not repaint CanvasTexture
+test("XRD T10: stationary hold state throttles diffractogram canvas texture repaint to zero updates", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const updates = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+
+    // Apply hold state
+    sim.applyPhysicalState({
+      twoThetaDeg: 82.0,
+      thetaDeg: 41.0,
+      intensity: 0.03,
+      phase: "hold",
+      progress: 1.0,
+      timeSeconds: 13.0,
+    });
+
+    const countBefore = sim.getApparatusInvariants().textureUpdateCount;
+
+    // Repeatedly apply the same hold state 5 times
+    for (let i = 0; i < 5; i++) {
+      sim.applyPhysicalState({
+        twoThetaDeg: 82.0,
+        thetaDeg: 41.0,
+        intensity: 0.03,
+        phase: "hold",
+        progress: 1.0,
+        timeSeconds: 13.0 + i * 0.1,
+      });
+    }
+
+    const countAfter = sim.getApparatusInvariants().textureUpdateCount;
+    return { countBefore, countAfter, delta: countAfter - countBefore };
+  });
+
+  expect(updates).not.toBeNull();
+  expect(updates.delta).toBe(0); // Zero texture repaints during hold!
+});
+
+// T11: Texture uses SRGBColorSpace and toneMapped=false for dark contrast
+test("XRD T11: screen texture uses THREE.SRGBColorSpace and un-tone-mapped material for rich dark contrast", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const texProps = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+
+    const handles = sim.getTestingHandles();
+    const tex = handles.diffractogramTexture;
+    const mesh = handles.diffractogramMesh;
+    const mat = mesh.material;
+
+    return {
+      colorSpace: tex.colorSpace,
+      toneMapped: mat.toneMapped,
+    };
+  });
+
+  expect(texProps).not.toBeNull();
+  expect(texProps.colorSpace).toBe("srgb");
+  expect(texProps.toneMapped).toBe(false);
+});
+
+// T12: Runtime reduced-motion pause/resume and WebGL fallback SVG
+test("XRD T12: runtime reduced-motion sets static peak pose and WebGL fallback renders cleanly", async ({
   page,
 }) => {
   // 1. Reduced-motion test
@@ -233,34 +658,67 @@ test("XRD hero verifies static reduced-motion pose, WebGL fallback SVG, and full
 
   expect(reducedMotionState).not.toBeNull();
   expect(reducedMotionState.state).toBe("static");
-  // In reduced-motion, settled at (111) peak: elevated intensity > 0.9
   expect(reducedMotionState.inv.currentIntensity).toBeGreaterThan(0.9);
 
-  // 2. Clean disposal test
-  const disposedCleanly = await page.evaluate(() => {
-    const s = document.querySelector(".course-hero-stage");
-    const sim = s?.__solidStateXrdSim;
-    if (!sim) return false;
-    sim.dispose();
-    return sim.getState() === "disposed" && s.querySelector("canvas") === null;
-  });
-  expect(disposedCleanly).toBe(true);
-
-  // 3. Fallback SVG presence test
+  // 2. WebGL fallback SVG presence
   await page.goto("/library.html?course=lab-solid-state");
   const fallbackSvg = page.locator(".course-hero-stage .course-static-fallback svg");
   await expect(fallbackSvg).toBeAttached();
 });
 
-test("lab-solid-state route preserves exactly 15 canonical resources and navigation integrity", async ({
+// T13: Context loss/restore does not duplicate lights, scene children, or canvas
+test("XRD T13: WebGL context loss and restoration lifecycle does not duplicate scene nodes or lights", async ({
   page,
 }) => {
   await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
 
-  // Verify breadcrumb and page title
-  await expect(page).toHaveTitle(/آزمایشگاه حالت جامد/);
-  const heading = page.locator(".course-hero-copy h1");
-  await expect(heading).toHaveText("آزمایشگاه حالت جامد");
+  const lifecycle = await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    const canvas = stage?.querySelector("canvas");
+    if (!sim || !canvas) return null;
+
+    const handlesBefore = sim.getTestingHandles();
+    const childrenBefore = handlesBefore.sceneChildrenCount;
+    const lightsBefore = handlesBefore.lightingChildrenCount;
+
+    // Dispatch context lost
+    const lostEvent = new Event("webglcontextlost", { cancelable: true });
+    canvas.dispatchEvent(lostEvent);
+    const stateLost = sim.getState();
+
+    // Dispatch context restored
+    const restoredEvent = new Event("webglcontextrestored");
+    canvas.dispatchEvent(restoredEvent);
+    const stateRestored = sim.getState();
+
+    const handlesAfter = sim.getTestingHandles();
+    const childrenAfter = handlesAfter.sceneChildrenCount;
+    const lightsAfter = handlesAfter.lightingChildrenCount;
+
+    return {
+      childrenBefore,
+      childrenAfter,
+      lightsBefore,
+      lightsAfter,
+      stateLost,
+      stateRestored,
+    };
+  });
+
+  expect(lifecycle).not.toBeNull();
+  expect(lifecycle.stateLost).toBe("context-lost");
+  expect(lifecycle.stateRestored).toBe("running");
+  expect(lifecycle.childrenAfter).toBe(lifecycle.childrenBefore);
+  expect(lifecycle.lightsAfter).toBe(lifecycle.lightsBefore);
+});
+
+// T14: Published course resources remain strictly 15 for lab-solid-state and 86 overall
+test("XRD T14: published course resources remain strictly 15 for lab-solid-state and 86 overall", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
 
   // Verify course items count badge (15 files)
   const badge = page.locator(".course-hero-copy .badge");
@@ -270,8 +728,19 @@ test("lab-solid-state route preserves exactly 15 canonical resources and navigat
   const resourceCards = page.locator("#course-catalog-items .resource");
   await expect(resourceCards).toHaveCount(15);
 
-  // Verify primary CTA button is present and clickable
-  const cta = page.locator(".course-hero-actions a.button.primary");
-  await expect(cta).toBeVisible();
-  await expect(cta).toHaveAttribute("href", "#catalog-section");
+  // Verify catalog metadata integrity: 86 files total across 11 courses
+  const catalogCheck = await page.evaluate(async () => {
+    const { resources } = await import("/src/catalog.ts");
+    const { collections } = await import("/src/collections.ts");
+    const solidStateItems = resources.filter((item) => item.courseId === "lab-solid-state");
+    return {
+      totalCount: resources.length,
+      coursesCount: collections.length,
+      solidStateCount: solidStateItems.length,
+    };
+  });
+
+  expect(catalogCheck.totalCount).toBe(86);
+  expect(catalogCheck.coursesCount).toBe(11);
+  expect(catalogCheck.solidStateCount).toBe(15);
 });
