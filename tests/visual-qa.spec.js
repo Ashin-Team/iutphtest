@@ -717,3 +717,116 @@ test("QA 54: capture Physics 2 Induction state: webgl-fallback", async ({ page }
   await page.waitForTimeout(300);
   await captureInduction(page, "lab2-state-webgl-fallback.png");
 });
+
+// ============================================================================
+// Solid State Physics Lab XRD Diffraction Hero Captures (QA 55 – QA 65)
+// ============================================================================
+
+async function captureXrd(page, filename) {
+  const filePath = path.join(outDir, filename);
+  await page.screenshot({ path: filePath, fullPage: false });
+}
+
+test("QA 55: capture Solid State XRD desktop initial frame (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(400);
+  await captureXrd(page, "solid-state-desktop-initial.png");
+});
+
+test("QA 56: capture Solid State XRD desktop 1366x768", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(400);
+  await captureXrd(page, "solid-state-desktop-1366.png");
+});
+
+test("QA 57: capture Solid State XRD desktop 1024x768", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(400);
+  await captureXrd(page, "solid-state-desktop-1024.png");
+});
+
+test("QA 58: capture Solid State XRD tablet (768x1024)", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(400);
+  await captureXrd(page, "solid-state-tablet.png");
+});
+
+test("QA 59: capture Solid State XRD mobile 360x800", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(400);
+  await captureXrd(page, "solid-state-mobile-360.png");
+});
+
+test("QA 60: capture Solid State XRD mobile 390x844", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(400);
+  await captureXrd(page, "solid-state-mobile-390.png");
+});
+
+test("QA 61: capture Solid State XRD mobile 320x700", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(400);
+  await captureXrd(page, "solid-state-mobile-320.png");
+});
+
+test("QA 62: capture Solid State XRD (111) peak state at 28.441° (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__solidStateXrdSim?.setTimeOverride(3.0); // 28.441°
+  });
+  await page.waitForTimeout(400);
+  await captureXrd(page, "solid-state-peak-111.png");
+});
+
+test("QA 63: capture Solid State XRD (220) peak state at 47.301° (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__solidStateXrdSim?.setTimeOverride(6.35); // 47.301°
+  });
+  await page.waitForTimeout(400);
+  await captureXrd(page, "solid-state-peak-220.png");
+});
+
+test("QA 64: capture Solid State XRD reduced-motion static frame (1440x900)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(400);
+  await captureXrd(page, "solid-state-reduced-motion.png");
+});
+
+test("QA 65: capture Solid State XRD WebGL failure fallback SVG (1440x900)", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = function (type) {
+      if (type.includes("webgl")) return null;
+      return null;
+    };
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-solid-state");
+  const fallback = page.locator(".course-static-fallback");
+  await expect(fallback).toBeVisible();
+  await page.waitForTimeout(300);
+  await captureXrd(page, "solid-state-webgl-fallback.png");
+});
