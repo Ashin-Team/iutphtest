@@ -411,7 +411,20 @@ export interface XrdApparatusInvariants {
   actualGlancingDiffractedDeg?: number;
   detectorToSourceAngleDeg?: number;
   textureUpdateCount?: number;
+  actualSourceRadius?: number;
+  actualDetectorRadius?: number;
+  radiusMismatch?: number;
+  cableUpdateCount?: number;
 }
+
+export const XRD_CHART_LAYOUT = {
+  canvasWidth: 512,
+  canvasHeight: 256,
+  chartLeft: 45,
+  chartRight: 512 - 30, // 482
+  chartTop: 72,
+  chartBottom: 256 - 45, // 211
+} as const;
 
 // 3D Arc Curve for circular goniometer tracks
 class ArcCurve3 extends THREE.Curve<THREE.Vector3> {
@@ -504,6 +517,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
   private boundContextLost = (e: Event) => this.handleContextLost(e);
   private boundContextRestored = () => this.handleContextRestored();
   private boundPointerMove = (e: MouseEvent) => this.handlePointerMove(e);
+  private boundPointerLeave = () => this.handlePointerLeave();
 
   // Pointer Parallax
   private pointerTargetX = 0;
@@ -527,6 +541,9 @@ export class SolidStateXrdScene implements CourseVisualScene {
   private lastDrawnPhase: XrdScanPhase = "initial";
   private lastDrawnMaxRecordedAngleDeg = -1;
   public textureRepaintCount = 0;
+  private lastCableAngleDeg = -999;
+  private lastCablePhase: XrdScanPhase = "initial";
+  public cableUpdateCount = 0;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -943,7 +960,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     this.samplePivotGroup.add(hub);
 
     // Machined specimen slide carrier stage (local XZ plane, normal local +Y)
-    const slideGeo = new THREE.BoxGeometry(0.32, 0.020, 0.22);
+    const slideGeo = new THREE.BoxGeometry(0.34, 0.022, 0.24);
     this.disposables.push(slideGeo);
     const slideMat = new THREE.MeshStandardMaterial({
       color: 0x2d3a4d,
@@ -952,11 +969,11 @@ export class SolidStateXrdScene implements CourseVisualScene {
     });
     this.disposables.push(slideMat);
     const slideMesh = new THREE.Mesh(slideGeo, slideMat);
-    slideMesh.position.set(0, -0.015, 0);
+    slideMesh.position.set(0, -0.016, 0);
     this.samplePivotGroup.add(slideMesh);
 
     // Specimen mounting rim cup
-    const puckRimGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.022, 32);
+    const puckRimGeo = new THREE.CylinderGeometry(0.165, 0.165, 0.022, 32);
     this.disposables.push(puckRimGeo);
     const puckRim = new THREE.Mesh(puckRimGeo, steelSatinMaterial);
     puckRim.position.set(0, -0.011, 0);
@@ -965,12 +982,12 @@ export class SolidStateXrdScene implements CourseVisualScene {
     // Specimen powder disk (tactile pressed silicon powder bed)
     // The top flat face is situated precisely at local y = 0.000 (the ray intercept P).
     // Cylinder axis is local +Y, so surface normal is (0, 1, 0).
-    const powderGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.020, 32);
+    const powderGeo = new THREE.CylinderGeometry(0.145, 0.145, 0.020, 32);
     this.disposables.push(powderGeo);
     const powderMat = new THREE.MeshStandardMaterial({
-      color: 0x94a6bb,
-      roughness: 0.72,
-      metalness: 0.26,
+      color: 0x8a9eb4,
+      roughness: 0.80,
+      metalness: 0.14,
     });
     this.disposables.push(powderMat);
     this.samplePuckMesh = new THREE.Mesh(powderGeo, powderMat);
@@ -981,16 +998,16 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const notchGeo = new THREE.BoxGeometry(0.04, 0.006, 0.012);
     this.disposables.push(notchGeo);
     const notch = new THREE.Mesh(notchGeo, brassAccentMaterial);
-    notch.position.set(0.145, 0, 0);
+    notch.position.set(0.16, 0, 0);
     this.samplePivotGroup.add(notch);
 
     // Local diffraction interaction spot on powder surface (glows at Bragg peaks)
-    const spotGeo = new THREE.CylinderGeometry(0.026, 0.026, 0.002, 16);
+    const spotGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.002, 16);
     this.disposables.push(spotGeo);
     this.interactionSpotMaterial = new THREE.MeshBasicMaterial({
       color: 0x56d8f5,
       transparent: true,
-      opacity: 0.0,
+      opacity: 0.05,
     });
     this.disposables.push(this.interactionSpotMaterial);
     this.interactionSpotMesh = new THREE.Mesh(spotGeo, this.interactionSpotMaterial);
@@ -1006,23 +1023,45 @@ export class SolidStateXrdScene implements CourseVisualScene {
     // ------------------------------------------------------------------------
     // E. Detector Arm & Instrument Head Assembly (Sweeping 2θ around P)
     // ------------------------------------------------------------------------
-    // Sleek radial arm pivoting at P along +X local axis
-    const armLength = XRD_CONSTANTS.detectorRadius;
-    const armBeamGeo = new THREE.BoxGeometry(armLength - 0.20, 0.06, 0.08);
+    // Physical arm is mounted behind the diffraction plane in -Z (z = -0.14)
+    // leaving the optical diffracted ray along +X at Z = 0 completely unoccluded.
+    const armLength = XRD_CONSTANTS.detectorRadius; // 1.55
+    const armBeamGeo = new THREE.BoxGeometry(armLength - 0.12, 0.055, 0.07);
     this.disposables.push(armBeamGeo);
     const armBeam = new THREE.Mesh(armBeamGeo, steelSatinMaterial);
-    armBeam.position.set(armLength * 0.5, 0, 0);
+    armBeam.position.set(armLength * 0.5 + 0.04, -0.025, -0.14);
     this.detectorArmGroup.add(armBeam);
 
-    // Counterweight block on opposite side (-X local axis)
+    // Rigid structural inner bracket connecting pivot bearing to offset arm
+    const innerBracketGeo = new THREE.BoxGeometry(0.08, 0.045, 0.16);
+    this.disposables.push(innerBracketGeo);
+    const innerBracket = new THREE.Mesh(innerBracketGeo, darkAlloyMaterial);
+    innerBracket.position.set(0.18, -0.035, -0.07);
+    this.detectorArmGroup.add(innerBracket);
+
+    // Rigid structural outer bracket connecting offset arm to detector head
+    const outerBracketGeo = new THREE.BoxGeometry(0.12, 0.05, 0.16);
+    this.disposables.push(outerBracketGeo);
+    const outerBracket = new THREE.Mesh(outerBracketGeo, steelSatinMaterial);
+    outerBracket.position.set(1.57, -0.02, -0.07);
+    this.detectorArmGroup.add(outerBracket);
+
+    // Counterweight block on opposite side (-X local axis, offset in -Z)
     const counterweightGeo = new THREE.BoxGeometry(0.36, 0.10, 0.10);
     this.disposables.push(counterweightGeo);
     const counterweight = new THREE.Mesh(counterweightGeo, darkAlloyMaterial);
-    counterweight.position.set(-0.30, 0, 0);
+    counterweight.position.set(-0.30, -0.02, -0.14);
     this.detectorArmGroup.add(counterweight);
 
-    // Detector head instrument housing (mounted at arm tip x = R_detector)
-    this.detectorHeadGroup.position.set(armLength, 0, 0);
+    // Counterweight mounting strut connecting to pivot
+    const cwStrutGeo = new THREE.BoxGeometry(0.08, 0.05, 0.16);
+    this.disposables.push(cwStrutGeo);
+    const cwStrut = new THREE.Mesh(cwStrutGeo, darkAlloyMaterial);
+    cwStrut.position.set(-0.16, -0.02, -0.07);
+    this.detectorArmGroup.add(cwStrut);
+
+    // Detector head instrument housing (mounted at x = R + 0.08 = 1.63, so receiving slit at x = -0.08 sits at R = 1.55)
+    this.detectorHeadGroup.position.set(armLength + 0.08, 0, 0);
 
     const detBoxGeo = new THREE.BoxGeometry(0.32, 0.18, 0.16);
     this.disposables.push(detBoxGeo);
@@ -1038,7 +1077,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     detCollar.position.set(-0.02, 0, 0);
     this.detectorHeadGroup.add(detCollar);
 
-    // Receiving Soller slit entrance aperture (aperture face points inward toward P at x = -0.08)
+    // Receiving Soller slit entrance aperture (aperture face points inward toward P at local x = -0.08)
     const recSlitGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.03, 16);
     this.disposables.push(recSlitGeo);
     const recSlit = new THREE.Mesh(recSlitGeo, darkAlloyMaterial);
@@ -1046,7 +1085,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     recSlit.position.set(-0.08, 0, 0);
     this.detectorHeadGroup.add(recSlit);
 
-    // Physical detector slit locator (at receiving aperture face, distance R_detector - 0.08 from P)
+    // Physical detector slit locator (at receiving aperture face, distance R_detector = 1.55 from P)
     this.detectorSlitLocator = new THREE.Object3D();
     this.detectorSlitLocator.name = "detectorSlitLocator";
     this.detectorSlitLocator.position.set(-0.08, 0, 0);
@@ -1085,7 +1124,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     this.incidentBeamMaterial = new THREE.MeshBasicMaterial({
       color: 0x82d8ff,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.36,
     });
     this.disposables.push(this.incidentBeamMaterial);
 
@@ -1103,7 +1142,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     this.incidentHaloMaterial = new THREE.MeshBasicMaterial({
       color: 0x56d8f5,
       transparent: true,
-      opacity: 0.06,
+      opacity: 0.08,
     });
     this.disposables.push(this.incidentHaloMaterial);
     this.incidentHaloMesh = new THREE.Mesh(incHaloGeo, this.incidentHaloMaterial);
@@ -1112,14 +1151,14 @@ export class SolidStateXrdScene implements CourseVisualScene {
     this.beamGlowGroup.add(this.incidentHaloMesh);
 
     // 2. Dynamic Diffracted Beam: from sample surface at P to receiving slit aperture
-    // Exactly spans distance from P (x=0) to detector entrance (x = R_detector - 0.08)
-    const diffDist = XRD_CONSTANTS.detectorRadius - 0.08;
+    // Exactly spans distance from P (x=0) to detector entrance (x = R_detector = 1.55)
+    const diffDist = XRD_CONSTANTS.detectorRadius;
     const diffBeamGeo = new THREE.CylinderGeometry(0.010, 0.010, diffDist, 16);
     this.disposables.push(diffBeamGeo);
     this.diffractedBeamMaterial = new THREE.MeshBasicMaterial({
       color: 0xb3a9ff,
       transparent: true,
-      opacity: 0.12,
+      opacity: 0.10,
     });
     this.disposables.push(this.diffractedBeamMaterial);
 
@@ -1134,8 +1173,13 @@ export class SolidStateXrdScene implements CourseVisualScene {
     this.diffractedHaloMaterial = new THREE.MeshBasicMaterial({
       color: 0xb3a9ff,
       transparent: true,
-      opacity: 0.04,
+      opacity: 0.03,
     });
+    this.disposables.push(this.diffractedHaloMaterial);
+    this.diffractedHaloMesh = new THREE.Mesh(diffHaloGeo, this.diffractedHaloMaterial);
+    this.diffractedHaloMesh.position.set(diffDist * 0.5, 0, 0);
+    this.diffractedHaloMesh.rotation.z = -Math.PI / 2;
+    this.detectorArmGroup.add(this.diffractedHaloMesh);
     this.disposables.push(this.diffractedHaloMaterial);
     this.diffractedHaloMesh = new THREE.Mesh(diffHaloGeo, this.diffractedHaloMaterial);
     this.diffractedHaloMesh.position.set(diffDist * 0.5, 0, 0);
@@ -1186,6 +1230,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
 
   private updateDynamicCable(): void {
     if (!this.signalCableGeo || !this.cableDetGlandLocator || !this.cableBaseGlandLocator) return;
+    this.cableUpdateCount++;
 
     this.scene.updateMatrixWorld(true);
 
@@ -1375,24 +1420,24 @@ export class SolidStateXrdScene implements CourseVisualScene {
     ctx.strokeRect(12, 12, w - 24, h - 24);
 
     // Header readout bar: non-overlapping reserved columns
-    ctx.font = "bold 20px Vazirmatn, Estedad, Tahoma, sans-serif";
+    ctx.font = "bold 22px Vazirmatn, Estedad, Tahoma, sans-serif";
     ctx.fillStyle = "#56d8f5"; // Ice Cyan
     const angleText = `2θ = ${currentTwoThetaDeg.toFixed(1)}°`;
     ctx.fillText(angleText, 24, 38);
 
     ctx.font = "14px Vazirmatn, Tahoma, sans-serif";
     ctx.fillStyle = "#7894ad";
-    ctx.fillText(`θ = ${(currentTwoThetaDeg * 0.5).toFixed(1)}°`, 165, 38);
+    ctx.fillText(`θ = ${(currentTwoThetaDeg * 0.5).toFixed(1)}°`, 170, 38);
 
     // Active Bragg reflection banner if near a peak
     let nearPeak = false;
     for (const peak of SILICON_REFERENCE_PEAKS) {
-      if (Math.abs(currentTwoThetaDeg - peak.twoThetaDeg) <= 1.4 * XRD_CONSTANTS.peakSigmaDeg) {
-        ctx.fillStyle = "rgba(179, 169, 255, 0.18)";
-        ctx.fillRect(348, 18, 140, 26);
+      if (Math.abs(currentTwoThetaDeg - peak.twoThetaDeg) <= 1.5 * XRD_CONSTANTS.peakSigmaDeg) {
+        ctx.fillStyle = "rgba(179, 169, 255, 0.20)";
+        ctx.fillRect(348, 16, 140, 28);
         ctx.strokeStyle = "#b3a9ff";
         ctx.lineWidth = 1;
-        ctx.strokeRect(348, 18, 140, 26);
+        ctx.strokeRect(348, 16, 140, 28);
 
         ctx.fillStyle = "#e2dcff"; // Soft Violet
         ctx.font = "bold 13px Vazirmatn, Tahoma, sans-serif";
@@ -1407,7 +1452,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     if (!nearPeak) {
       ctx.font = "12px Vazirmatn, Tahoma, sans-serif";
       ctx.fillStyle = "#5f768c";
-      ctx.fillText("θ–2θ Bragg–Brentano", 350, 36);
+      ctx.fillText("θ–2θ Bragg–Brentano", 350, 35);
     }
 
     // Sub-bar status text
@@ -1423,11 +1468,11 @@ export class SolidStateXrdScene implements CourseVisualScene {
             : "آماده‌به‌کار • گونیومتر براگ–برنتانو";
     ctx.fillText(statusText, 24, 56);
 
-    // Chart Area Boundaries
-    const chartLeft = 45;
-    const chartRight = w - 30;
-    const chartTop = 72;
-    const chartBottom = h - 45;
+    // Chart Area Boundaries using shared layout specification
+    const chartLeft = XRD_CHART_LAYOUT.chartLeft;
+    const chartRight = XRD_CHART_LAYOUT.chartRight;
+    const chartTop = XRD_CHART_LAYOUT.chartTop;
+    const chartBottom = XRD_CHART_LAYOUT.chartBottom;
     const chartW = chartRight - chartLeft;
     const chartH = chartBottom - chartTop;
 
@@ -1484,10 +1529,10 @@ export class SolidStateXrdScene implements CourseVisualScene {
 
     // Draw the accumulated diffraction intensity trace
     // During scan, plot only up to currentTwoThetaDeg (no future peak peek!)
-    // During hold or return, plot full acquired range
+    // High-resolution sampling: step <= 0.08° gives ~775 points across 62°, yielding smooth Gaussian peaks
     const maxAcquiredDeg = phase === "scan" ? currentTwoThetaDeg : maxRecordedTwoThetaDeg;
     const plotMaxDeg = Math.min(maxDeg, Math.max(minDeg, maxAcquiredDeg));
-    const numPoints = Math.max(10, Math.floor(((plotMaxDeg - minDeg) / spanDeg) * 160));
+    const numPoints = Math.max(10, Math.ceil(((plotMaxDeg - minDeg) / 0.08)));
 
     ctx.strokeStyle = "#56d8f5";
     ctx.lineWidth = 2.4;
@@ -1636,6 +1681,8 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const heroParent = this.container.closest(".course-hero") as HTMLElement | null;
     const targetEl = heroParent || this.container;
     targetEl.addEventListener("mousemove", this.boundPointerMove, { passive: true });
+    targetEl.addEventListener("pointerleave", this.boundPointerLeave);
+    targetEl.addEventListener("mouseleave", this.boundPointerLeave);
   }
 
   private handleResize(): void {
@@ -1682,6 +1729,11 @@ export class SolidStateXrdScene implements CourseVisualScene {
     // Subtle perturbation: max ±0.08 scene units camera shift (~1.0° yaw/pitch)
     this.pointerTargetX = Math.max(-1, Math.min(1, nx)) * 0.08;
     this.pointerTargetY = Math.max(-1, Math.min(1, ny)) * 0.06;
+  }
+
+  private handlePointerLeave(): void {
+    this.pointerTargetX = 0;
+    this.pointerTargetY = 0;
   }
 
   private handleContextLost(e: Event): void {
@@ -1792,50 +1844,56 @@ export class SolidStateXrdScene implements CourseVisualScene {
     // Sample plane angle is φ_in + θ.
     // In our local coordinate frame, local 0 aligns with +X.
     // Specimen holder orientation angle:
-    const sampleHeadingRad = XRD_CONSTANTS.phiInRad + thetaRad;
+    const sampleHeadingRad = XRD_CONSTANTS.phiInRad + normalizedSample.thetaRad;
     this.samplePivotGroup.rotation.z = sampleHeadingRad;
 
     // 2. Detector Arm Orbit (2θ):
     // Detector sweeps circular arc at scattering angle φ_out = φ_in + 2θ.
-    const detectorHeadingRad = XRD_CONSTANTS.phiInRad + twoThetaRad;
+    const detectorHeadingRad = XRD_CONSTANTS.phiInRad + normalizedSample.twoThetaRad;
     this.detectorArmGroup.rotation.z = detectorHeadingRad;
 
     // 3. Dynamic Optical Beam & Indicator Intensity:
     // Tied deterministically to computed diffraction intensity I(2θ)
-    const peakGlow = Math.max(0, (intensity - XRD_CONSTANTS.baselineIntensity) / (1.0 - XRD_CONSTANTS.baselineIntensity));
+    const peakGlow = Math.max(0, (normalizedSample.intensity - XRD_CONSTANTS.baselineIntensity) / (1.0 - XRD_CONSTANTS.baselineIntensity));
+
+    // Incident beam guide stays steady and independent of diffraction peak counts (constant X-ray tube emission)
+    this.incidentBeamMaterial.opacity = 0.36;
+    this.incidentHaloMaterial.opacity = 0.08;
 
     // Diffracted beam guide opacity increases near Bragg peaks
-    this.diffractedBeamMaterial.opacity = 0.12 + 0.70 * peakGlow;
-    this.diffractedHaloMaterial.opacity = 0.04 + 0.30 * peakGlow;
-
-    // Incident beam guide stays restrained
-    this.incidentBeamMaterial.opacity = 0.32 + 0.18 * peakGlow;
-    this.incidentHaloMaterial.opacity = 0.06 + 0.14 * peakGlow;
+    this.diffractedBeamMaterial.opacity = 0.10 + 0.75 * peakGlow;
+    this.diffractedHaloMaterial.opacity = 0.03 + 0.32 * peakGlow;
 
     // Detector instrument head status ring glows proportionally to measured counts
-    this.detectorIndicatorMaterial.emissiveIntensity = 0.10 + 1.20 * peakGlow;
+    this.detectorIndicatorMaterial.emissiveIntensity = 0.08 + 1.25 * peakGlow;
 
     // Specimen surface interaction spot illuminates at Bragg peaks
-    this.interactionSpotMaterial.opacity = 0.0 + 0.65 * peakGlow;
+    this.interactionSpotMaterial.opacity = 0.05 + 0.85 * peakGlow;
 
-    // 4. Update Dynamic Signal Cable Conduit
-    this.updateDynamicCable();
+    // 4. Update Dynamic Signal Cable Conduit (throttled to angle changes >= 0.05° or phase change)
+    const cableMotionThreshold = Math.abs(normalizedSample.twoThetaDeg - this.lastCableAngleDeg) >= 0.05;
+    const cablePhaseChanged = normalizedSample.phase !== this.lastCablePhase;
+    if (cableMotionThreshold || cablePhaseChanged) {
+      this.updateDynamicCable();
+      this.lastCableAngleDeg = normalizedSample.twoThetaDeg;
+      this.lastCablePhase = normalizedSample.phase;
+    }
 
     // 5. Update In-Chassis Diffractogram Canvas Texture (throttled to 0.1° increments or phase changes)
-    const angleChanged = Math.abs(sample.twoThetaDeg - this.lastDrawnAngleDeg) >= 0.1;
-    const phaseChanged = sample.phase !== this.lastDrawnPhase;
-    const profileChanged = Math.abs(sample.chartMaxRecordedAngleDeg - this.lastDrawnMaxRecordedAngleDeg) >= 0.1;
+    const angleChanged = Math.abs(normalizedSample.twoThetaDeg - this.lastDrawnAngleDeg) >= 0.1;
+    const phaseChanged = normalizedSample.phase !== this.lastDrawnPhase;
+    const profileChanged = Math.abs(normalizedSample.chartMaxRecordedAngleDeg - this.lastDrawnMaxRecordedAngleDeg) >= 0.1;
 
     if (angleChanged || phaseChanged || profileChanged) {
       this.renderDiffractogramTexture(
-        sample.twoThetaDeg,
-        sample.chartMaxRecordedAngleDeg,
-        sample.intensity,
-        sample.phase,
+        normalizedSample.twoThetaDeg,
+        normalizedSample.chartMaxRecordedAngleDeg,
+        normalizedSample.intensity,
+        normalizedSample.phase,
       );
-      this.lastDrawnAngleDeg = sample.twoThetaDeg;
-      this.lastDrawnPhase = sample.phase;
-      this.lastDrawnMaxRecordedAngleDeg = sample.chartMaxRecordedAngleDeg;
+      this.lastDrawnAngleDeg = normalizedSample.twoThetaDeg;
+      this.lastDrawnPhase = normalizedSample.phase;
+      this.lastDrawnMaxRecordedAngleDeg = normalizedSample.chartMaxRecordedAngleDeg;
       this.textureRepaintCount++;
     }
   }
@@ -1950,6 +2008,37 @@ export class SolidStateXrdScene implements CourseVisualScene {
     };
   }
 
+  public checkSampleVisibility(): { facePosY: number; hitSamplePuck: boolean; inFront: boolean; ndcZ: number } {
+    this.scene.updateMatrixWorld(true);
+    this.camera.updateMatrixWorld(true);
+
+    const facePosWorld = new THREE.Vector3();
+    this.sampleFaceLocator.getWorldPosition(facePosWorld);
+
+    const raycaster = new THREE.Raycaster();
+    const camPos = new THREE.Vector3();
+    this.camera.getWorldPosition(camPos);
+    const dir = facePosWorld.clone().sub(camPos).normalize();
+    raycaster.set(camPos, dir);
+
+    const intersects = raycaster
+      .intersectObjects(this.scene.children, true)
+      .filter((hit) => {
+        const mat = (hit.object as THREE.Mesh).material as THREE.Material | undefined;
+        return mat && !mat.transparent;
+      });
+
+    const hitSamplePuck = intersects.some((hit) => hit.object === this.samplePuckMesh);
+    const diag = this.getFramingDiagnostics();
+
+    return {
+      facePosY: facePosWorld.y,
+      hitSamplePuck,
+      inFront: diag.landmarks.sampleCenter.inFront,
+      ndcZ: diag.landmarks.sampleCenter.ndcZ ?? 0,
+    };
+  }
+
   public getApparatusInvariants(): XrdApparatusInvariants {
     this.scene.updateMatrixWorld(true);
 
@@ -1960,16 +2049,20 @@ export class SolidStateXrdScene implements CourseVisualScene {
     this.sampleFaceLocator.getWorldPosition(samplePosWorld);
     const samplePivotDrift = samplePosWorld.distanceTo(this.pivotWorld);
 
-    // 2. Detector distance from P
-    const detectorSlitWorld = new THREE.Vector3();
-    this.detectorSlitLocator.getWorldPosition(detectorSlitWorld);
-    const currentDetectorRadius = detectorSlitWorld.distanceTo(this.pivotWorld);
-    const expectedRadius = XRD_CONSTANTS.detectorRadius - 0.08;
-    const detectorRadiusError = Math.abs(currentDetectorRadius - expectedRadius);
-
-    // 3. Source stationary error
+    // 2. Source and Detector Radii from P (Bragg-Brentano parafocusing geometry)
     const sourceSlitWorld = new THREE.Vector3();
     this.sourceSlitLocator.getWorldPosition(sourceSlitWorld);
+    const actualSourceRadius = sourceSlitWorld.distanceTo(this.pivotWorld);
+
+    const detectorSlitWorld = new THREE.Vector3();
+    this.detectorSlitLocator.getWorldPosition(detectorSlitWorld);
+    const actualDetectorRadius = detectorSlitWorld.distanceTo(this.pivotWorld);
+
+    const radiusMismatch = Math.abs(actualSourceRadius - actualDetectorRadius);
+    const expectedRadius = XRD_CONSTANTS.detectorRadius; // 1.55
+    const detectorRadiusError = Math.abs(actualDetectorRadius - expectedRadius);
+
+    // 3. Source stationary error
     const sourceStationaryError = sourceSlitWorld.distanceTo(this.initialSourceSlitWorld);
 
     // 4. Sample Surface Normal Alignment
@@ -2009,7 +2102,8 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const diffMeshQuat = new THREE.Quaternion();
     this.diffractedBeamMesh.getWorldQuaternion(diffMeshQuat);
     const diffMeshAxis = new THREE.Vector3(0, 1, 0).applyQuaternion(diffMeshQuat).normalize();
-    const diffHalfLen = (XRD_CONSTANTS.detectorRadius - 0.08) * 0.5;
+    const diffDist = XRD_CONSTANTS.detectorRadius;
+    const diffHalfLen = diffDist * 0.5;
     const diffMeshStart = diffMeshWorldCenter.clone().addScaledVector(diffMeshAxis, -diffHalfLen);
     const diffMeshEnd = diffMeshWorldCenter.clone().addScaledVector(diffMeshAxis, diffHalfLen);
     const diffStartMiss = diffMeshStart.distanceTo(samplePosWorld);
@@ -2045,6 +2139,10 @@ export class SolidStateXrdScene implements CourseVisualScene {
       actualGlancingDiffractedDeg,
       detectorToSourceAngleDeg,
       textureUpdateCount: this.textureRepaintCount,
+      actualSourceRadius,
+      actualDetectorRadius,
+      radiusMismatch,
+      cableUpdateCount: this.cableUpdateCount,
     };
   }
 
@@ -2053,14 +2151,22 @@ export class SolidStateXrdScene implements CourseVisualScene {
       sampleFaceLocator: this.sampleFaceLocator,
       detectorSlitLocator: this.detectorSlitLocator,
       sourceSlitLocator: this.sourceSlitLocator,
+      samplePuckMesh: this.samplePuckMesh,
       diffractogramTexture: this.diffractogramTexture,
       diffractogramCanvas: this.diffractogramCanvas,
       diffractogramMesh: this.diffractogramMesh,
       incidentBeamMaterial: this.incidentBeamMaterial,
+      incidentHaloMaterial: this.incidentHaloMaterial,
       diffractedBeamMaterial: this.diffractedBeamMaterial,
+      diffractedHaloMaterial: this.diffractedHaloMaterial,
       detectorIndicatorMaterial: this.detectorIndicatorMaterial,
+      detectorHeadGroup: this.detectorHeadGroup,
+      detectorArmGroup: this.detectorArmGroup,
       sceneChildrenCount: this.scene.children.length,
       lightingChildrenCount: this.lightingGroup.children.length,
+      camera: this.camera,
+      scene: this.scene,
+      renderer: this.renderer,
     };
   }
 
@@ -2097,6 +2203,8 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const heroParent = this.container.closest(".course-hero") as HTMLElement | null;
     const targetEl = heroParent || this.container;
     targetEl.removeEventListener("mousemove", this.boundPointerMove);
+    targetEl.removeEventListener("pointerleave", this.boundPointerLeave);
+    targetEl.removeEventListener("mouseleave", this.boundPointerLeave);
 
     if (this.canvas) {
       this.canvas.removeEventListener("webglcontextlost", this.boundContextLost);

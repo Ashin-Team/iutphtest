@@ -450,7 +450,7 @@ const SOLID_STATE_XRD_FALLBACK_SVG = `
           <stop offset="0%" stop-color="#56d8f5" stop-opacity="0.8" />
           <stop offset="100%" stop-color="#56d8f5" stop-opacity="0.3" />
         </linearGradient>
-        <linearGradient id="xrd-diffracted-beam" x1="0" y1="1" x2="1" y2="0">
+        <linearGradient id="xrd-diffracted-beam" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stop-color="#b3a9ff" stop-opacity="0.3" />
           <stop offset="100%" stop-color="#b3a9ff" stop-opacity="0.85" />
         </linearGradient>
@@ -469,47 +469,49 @@ const SOLID_STATE_XRD_FALLBACK_SVG = `
       <path d="M 140 235 A 125 125 0 0 1 340 70" fill="none" stroke="#334458" stroke-width="8" stroke-linecap="round" />
       <path d="M 140 235 A 125 125 0 0 1 340 70" fill="none" stroke="#56d8f5" stroke-width="1.5" stroke-dasharray="3 7" opacity="0.6" />
 
-      <!-- Fixed X-Ray Source Assembly (Left-Upper, angled down toward center) -->
-      <g transform="translate(115, 80) rotate(35)">
+      <!-- Fixed X-Ray Source Assembly (Left-Upper, angled down at 35° toward P) -->
+      <g transform="translate(100, 54) rotate(35)">
         <rect x="-35" y="-16" width="70" height="32" rx="4" fill="url(#xrd-chassis)" stroke="#56d8f5" stroke-width="1.4" />
         <!-- Cooling Fins -->
         <line x1="-20" y1="-20" x2="-20" y2="20" stroke="#42556f" stroke-width="2.5" />
         <line x1="-8" y1="-20" x2="-8" y2="20" stroke="#42556f" stroke-width="2.5" />
         <line x1="4" y1="-20" x2="4" y2="20" stroke="#42556f" stroke-width="2.5" />
-        <!-- Collimator Snout & Primary Slit -->
-        <polygon points="35,-10 55,-6 55,6 35,10" fill="#202b3a" stroke="#485c78" stroke-width="1.2" />
-        <rect x="55" y="-5" width="4" height="10" fill="#080e18" stroke="#56d8f5" stroke-width="0.8" />
+        <!-- Collimator Snout & Primary Slit (ends at r = 110 => slit at 140, 82) -->
+        <polygon points="35,-10 50,-6 50,6 35,10" fill="#202b3a" stroke="#485c78" stroke-width="1.2" />
+        <rect x="50" y="-5" width="4" height="10" fill="#080e18" stroke="#56d8f5" stroke-width="0.8" />
         <!-- Status Indicator -->
         <circle cx="-25" cy="-9" r="3.5" fill="#df7a28" />
       </g>
-      <text x="95" y="42" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">چشمه پرتو ایکس (مسیر ثابت)</text>
+      <text x="95" y="32" fill="#a0c4e8" font-size="11" text-anchor="middle" font-family="sans-serif">چشمه پرتو ایکس (مسیر تابش)</text>
 
-      <!-- Incident Beam Ray (from source slit at ~ (165, 115) to center (230, 145)) -->
-      <line x1="165" y1="115" x2="230" y2="145" stroke="url(#xrd-incident-beam)" stroke-width="2.5" stroke-linecap="round" />
+      <!-- Incident Beam Ray (from source slit at (140, 82) to specimen pivot (230, 145), R = 110) -->
+      <line x1="140" y1="82" x2="230" y2="145" stroke="url(#xrd-incident-beam)" stroke-width="2.5" stroke-linecap="round" />
 
-      <!-- Center Specimen Puck (Center = 230, 145, rotated at θ) -->
-      <g transform="translate(230, 145) rotate(14)">
-        <ellipse cx="0" cy="0" rx="22" ry="7" fill="#263445" stroke="#7a92ad" stroke-width="1.5" />
-        <ellipse cx="0" cy="0" rx="17" ry="5" fill="#3a495b" stroke="#56d8f5" stroke-width="0.8" />
+      <!-- Center Specimen Puck at P(230, 145), rotated by θ = 14.2° (heading = 20.8°) -->
+      <g transform="translate(230, 145) rotate(20.8)">
+        <ellipse cx="0" cy="0" rx="24" ry="7" fill="#263445" stroke="#7a92ad" stroke-width="1.5" />
+        <ellipse cx="0" cy="0" rx="19" ry="5" fill="#3a495b" stroke="#56d8f5" stroke-width="0.8" />
+        <!-- Orientation datum notch -->
+        <rect x="19" y="-2" width="4" height="4" fill="#d4af37" />
       </g>
       <circle cx="230" cy="145" r="3" fill="#d4af37" />
-      <text x="230" y="172" fill="#a0c4e8" font-size="10" text-anchor="middle" font-family="sans-serif">نمونه پودری (زاویه θ)</text>
+      <text x="230" y="174" fill="#a0c4e8" font-size="10" text-anchor="middle" font-family="sans-serif">نمونه پودری سیلیسیم (زاویه θ)</text>
 
-      <!-- Diffracted Beam Ray (from center (230, 145) to detector slit at ~ (332, 107)) -->
-      <line x1="230" y1="145" x2="332" y2="107" stroke="url(#xrd-diffracted-beam)" stroke-width="2.5" stroke-linecap="round" />
+      <!-- Diffracted Beam Ray (from P(230, 145) to receiving slit at (339, 158), R = 110, 2θ = 28.4°) -->
+      <line x1="230" y1="145" x2="339" y2="158" stroke="url(#xrd-diffracted-beam)" stroke-width="2.5" stroke-linecap="round" />
 
-      <!-- Moving Detector Arm and Head (Sweeping 2θ = 28.4° / (111) peak) -->
-      <g transform="translate(230, 145) rotate(-21)">
-        <!-- Radial Arm -->
-        <line x1="0" y1="0" x2="115" y2="0" stroke="#52657d" stroke-width="4" />
+      <!-- Moving Detector Arm and Head (Sweeping 2θ = 28.4° / (111) peak, heading = 6.6°) -->
+      <g transform="translate(230, 145) rotate(6.6)">
+        <!-- Radial Support Arm (mechanically offset behind beam) -->
+        <line x1="0" y1="6" x2="110" y2="6" stroke="#42556f" stroke-width="4.5" />
         <!-- Counterweight -->
-        <rect x="-30" y="-7" width="24" height="14" rx="2" fill="#1b2535" stroke="#3a4c62" stroke-width="1" />
-        <!-- Detector Head at r = 115 -->
-        <rect x="115" y="-14" width="34" height="28" rx="4" fill="url(#xrd-chassis)" stroke="#b3a9ff" stroke-width="1.4" />
-        <!-- Receiving Slit facing sample -->
-        <rect x="107" y="-7" width="8" height="14" rx="1.5" fill="#121822" stroke="#56d8f5" stroke-width="1" />
+        <rect x="-32" y="-1" width="24" height="14" rx="2" fill="#1b2535" stroke="#3a4c62" stroke-width="1" />
+        <!-- Detector Head at r = 110 -->
+        <rect x="110" y="-13" width="34" height="28" rx="4" fill="url(#xrd-chassis)" stroke="#b3a9ff" stroke-width="1.4" />
+        <!-- Receiving Slit facing sample at r = 110 -->
+        <rect x="104" y="-6" width="6" height="12" rx="1" fill="#121822" stroke="#56d8f5" stroke-width="1" />
         <!-- Detector Active Indicator -->
-        <circle cx="132" cy="0" r="4.5" fill="#56d8f5" />
+        <circle cx="127" cy="1" r="4.5" fill="#56d8f5" />
       </g>
       <text x="375" y="85" fill="#b3a9ff" font-size="11" text-anchor="middle" font-family="sans-serif">حسگر پراش (زاویه ۲θ)</text>
 
@@ -517,9 +519,9 @@ const SOLID_STATE_XRD_FALLBACK_SVG = `
       <rect x="340" y="160" width="145" height="65" rx="4" fill="#0b1018" stroke="#2a384c" stroke-width="1.2" />
       <line x1="340" y1="178" x2="485" y2="178" stroke="#1c2838" stroke-width="1" />
       <text x="348" y="173" fill="#56d8f5" font-size="9" font-weight="bold" font-family="sans-serif">۲θ = ۲۸٫۴° (۱۱۱)</text>
-      <!-- Trace Curve with peaks -->
+      <!-- Trace Curve with Silicon peaks -->
       <path d="M 350 216 L 368 216 Q 374 216 376 186 Q 378 216 385 216 L 415 216 Q 420 216 422 196 Q 424 216 435 216 L 448 216 Q 452 216 454 204 Q 456 216 475 216" fill="none" stroke="#56d8f5" stroke-width="1.6" />
-      <text x="412" y="222" fill="#788fa6" font-size="8" text-anchor="middle" font-family="sans-serif">پراش‌پرتونگاشت Si</text>
+      <text x="412" y="222" fill="#788fa6" font-size="8" text-anchor="middle" font-family="sans-serif">پراش‌پرتونگاشت Si (قله ۱۱۱)</text>
     </svg>
   </div>
 `;

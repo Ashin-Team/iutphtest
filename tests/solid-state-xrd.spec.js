@@ -279,8 +279,8 @@ test("XRD T3: actual source slit world position remains stationary across scan",
   }
 });
 
-// T4: Actual detector slit center remains circular around P and aimed at P; detector-to-source angle is 2theta
-test("XRD T4: actual detector slit center remains circular around P and aimed at P; detector-to-source angle is 2theta", async ({
+// T4: Actual detector slit center remains circular around P and aimed at P; radii equal 1.55
+test("XRD T4: actual detector slit center remains circular around P and aimed at P; radii equal 1.55", async ({
   page,
 }) => {
   await page.goto("/library.html?course=lab-solid-state");
@@ -291,7 +291,7 @@ test("XRD T4: actual detector slit center remains circular around P and aimed at
     const sim = stage?.__solidStateXrdSim;
     if (!sim) return null;
 
-    const angles = [20.0, 28.441, 47.301, 56.120, 69.127, 76.373, 82.0];
+    const angles = [20.0, 28.441, 38.0, 47.301, 56.120, 69.127, 76.373, 82.0];
     return angles.map((twoTheta) => {
       sim.applyPhysicalState({
         twoThetaDeg: twoTheta,
@@ -305,6 +305,9 @@ test("XRD T4: actual detector slit center remains circular around P and aimed at
       const inv = sim.getApparatusInvariants();
       return {
         twoTheta,
+        actualSourceRadius: inv.actualSourceRadius,
+        actualDetectorRadius: inv.actualDetectorRadius,
+        radiusMismatch: inv.radiusMismatch,
         detectorRadiusError: inv.detectorRadiusError,
         detectorToSourceAngleDeg: inv.detectorToSourceAngleDeg,
       };
@@ -313,8 +316,11 @@ test("XRD T4: actual detector slit center remains circular around P and aimed at
 
   expect(results).not.toBeNull();
   for (const r of results) {
-    // Detector radius from P equals (R_det - 0.08) = 1.47 within 0.002
-    expect(r.detectorRadiusError).toBeLessThan(0.002);
+    // Both source and detector receiving slit radii strictly equal 1.55 within 0.001
+    expect(r.detectorRadiusError).toBeLessThan(0.001);
+    expect(Math.abs(r.actualSourceRadius - 1.55)).toBeLessThan(0.001);
+    expect(Math.abs(r.actualDetectorRadius - 1.55)).toBeLessThan(0.001);
+    expect(r.radiusMismatch).toBeLessThan(0.001);
     // Angle between incident propagation and diffracted ray equals 2theta within 0.2°
     expect(Math.abs(r.detectorToSourceAngleDeg - r.twoTheta)).toBeLessThan(0.2);
   }
@@ -421,27 +427,31 @@ test("XRD T6: locator perturbation test detects real physical misalignment and r
 });
 
 // T7: Sample disc face remains unclipped and visible from camera
-test("XRD T7: sample disc face remains elevated, unclipped by hub, and clearly in front of camera", async ({
+test("XRD T7: sample disc face remains elevated, unclipped by hub, and clearly visible to camera raycast", async ({
   page,
 }) => {
   await page.goto("/library.html?course=lab-solid-state");
   await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
 
-  const diag = await page.evaluate(() => {
+  const sampleVisibility = await page.evaluate(() => {
     const stage = document.querySelector(".course-hero-stage");
     const sim = stage?.__solidStateXrdSim;
     if (!sim) return null;
-    return sim.getFramingDiagnostics();
+    return sim.checkSampleVisibility();
   });
 
-  expect(diag).not.toBeNull();
-  expect(diag.landmarks.sampleCenter.inFront).toBe(true);
-  expect(diag.landmarks.sampleCenter.ndcZ).toBeGreaterThan(-1.0);
-  expect(diag.landmarks.sampleCenter.ndcZ).toBeLessThan(1.0);
+  expect(sampleVisibility).not.toBeNull();
+  // Physical elevation of sample face is precisely at y = 0.05 (the intersection ray height P)
+  expect(Math.abs(sampleVisibility.facePosY - 0.05)).toBeLessThan(0.002);
+  expect(sampleVisibility.inFront).toBe(true);
+  expect(sampleVisibility.ndcZ).toBeGreaterThan(-1.0);
+  expect(sampleVisibility.ndcZ).toBeLessThan(1.0);
+  // Sample puck is intersected by the camera ray and not occluded by central hub or arm
+  expect(sampleVisibility.hitSamplePuck).toBe(true);
 });
 
-// T8: Diffracted beam and detector indicator brighten at peaks vs 38° valley
-test("XRD T8: diffracted beam and detector indicator brighten at reference peaks vs 38° valley", async ({
+// T8: Incident beam steady, diffracted beam and detector indicator brighten at peaks vs 38° valley
+test("XRD T8: incident beam remains steady while diffracted beam and detector indicator brighten at peaks vs 38° valley", async ({
   page,
 }) => {
   await page.goto("/library.html?course=lab-solid-state");
@@ -465,8 +475,11 @@ test("XRD T8: diffracted beam and detector indicator brighten at reference peaks
       progress: 0.2,
       timeSeconds: 3.0,
     });
+    const peakIncOpacity = handles.incidentBeamMaterial.opacity;
+    const peakIncHaloOpacity = handles.incidentHaloMaterial.opacity;
     const peakDiffOpacity = handles.diffractedBeamMaterial.opacity;
-    const peakEmissiveHex = handles.detectorIndicatorMaterial.emissive.getHexString();
+    const peakDiffHaloOpacity = handles.diffractedHaloMaterial.opacity;
+    const peakEmissiveIntensity = handles.detectorIndicatorMaterial.emissiveIntensity;
 
     // 2. Measure at 38° valley
     const valleyInt = samplePowderIntensity(38.0);
@@ -478,26 +491,45 @@ test("XRD T8: diffracted beam and detector indicator brighten at reference peaks
       progress: 0.4,
       timeSeconds: 5.0,
     });
+    const valleyIncOpacity = handles.incidentBeamMaterial.opacity;
+    const valleyIncHaloOpacity = handles.incidentHaloMaterial.opacity;
     const valleyDiffOpacity = handles.diffractedBeamMaterial.opacity;
-    const valleyEmissiveHex = handles.detectorIndicatorMaterial.emissive.getHexString();
+    const valleyDiffHaloOpacity = handles.diffractedHaloMaterial.opacity;
+    const valleyEmissiveIntensity = handles.detectorIndicatorMaterial.emissiveIntensity;
 
     return {
       peakInt,
       valleyInt,
+      peakIncOpacity,
+      valleyIncOpacity,
+      peakIncHaloOpacity,
+      valleyIncHaloOpacity,
       peakDiffOpacity,
       valleyDiffOpacity,
-      peakEmissiveHex,
-      valleyEmissiveHex,
+      peakDiffHaloOpacity,
+      valleyDiffHaloOpacity,
+      peakEmissiveIntensity,
+      valleyEmissiveIntensity,
     };
   });
 
   expect(comparison).not.toBeNull();
   expect(comparison.peakInt).toBeGreaterThan(0.95);
   expect(comparison.valleyInt).toBeLessThan(0.10);
-  // Diffracted beam core must be significantly more opaque at peak than in valley
+
+  // Incident beam opacity is constant (independent of diffraction peak)
+  expect(Math.abs(comparison.peakIncOpacity - comparison.valleyIncOpacity)).toBeLessThan(0.001);
+  expect(comparison.peakIncOpacity).toBeCloseTo(0.36, 2);
+  expect(Math.abs(comparison.peakIncHaloOpacity - comparison.valleyIncHaloOpacity)).toBeLessThan(0.001);
+  expect(comparison.peakIncHaloOpacity).toBeCloseTo(0.08, 2);
+
+  // Diffracted beam core is significantly more opaque at peak than in valley (> 4x increase)
   expect(comparison.peakDiffOpacity).toBeGreaterThan(0.80);
-  expect(comparison.valleyDiffOpacity).toBeLessThan(0.25);
-  expect(comparison.peakDiffOpacity / comparison.valleyDiffOpacity).toBeGreaterThan(3.5);
+  expect(comparison.valleyDiffOpacity).toBeLessThan(0.15);
+  expect(comparison.peakDiffOpacity / comparison.valleyDiffOpacity).toBeGreaterThan(5.0);
+
+  // Detector indicator emissive intensity increases > 5x at peak
+  expect(comparison.peakEmissiveIntensity / comparison.valleyEmissiveIntensity).toBeGreaterThan(5.0);
 });
 
 // T9: Diffractogram trace shows only scanned range during scan, full trace on hold
@@ -512,6 +544,7 @@ test("XRD T9: diffractogram dynamic trace plots only scanned range during acquis
     const sim = stage?.__solidStateXrdSim;
     if (!sim) return null;
 
+    const { XRD_CHART_LAYOUT, XRD_CONSTANTS } = await import("/src/courseVisuals/solidStateXrd.ts");
     const handles = sim.getTestingHandles();
     const canvas = handles.diffractogramCanvas;
     const ctx = canvas.getContext("2d");
@@ -527,13 +560,20 @@ test("XRD T9: diffractogram dynamic trace plots only scanned range during acquis
       timeSeconds: 2.0,
     });
 
-    // Peak (220) is at 47.301°. On the 512x256 canvas:
-    // plotX0 = 36, plotW = 444, scanRange = 20° to 82° (62°).
-    // For 47.301°: norm = (47.301 - 20) / 62 = 0.4403 => x ≈ 36 + 444 * 0.4403 = 231.5
-    // Near baseline, plotY0 = 62, plotH = 162 => baseline Y = 224.
-    // If future peak were rendered, at x = 231 and y = 140 there would be violet/cyan pixels.
-    // In dynamic trace, x > 24° is unplotted (only background dark color).
-    const pixelAtFuturePeak = ctx.getImageData(231, 140, 1, 1).data;
+    // Peak (220) is at 47.301°.
+    // On the canvas with XRD_CHART_LAYOUT:
+    // chartLeft = 45, chartW = 482 - 45 = 437.
+    // norm = (47.301 - 20) / 62 = 0.44034 => x = 45 + 437 * 0.44034 = 237.4
+    // Peak height is near y = 145 (above baseline y = 211).
+    const checkX = Math.round(
+      XRD_CHART_LAYOUT.chartLeft +
+        ((47.301 - XRD_CONSTANTS.scanMinTwoThetaDeg) /
+          (XRD_CONSTANTS.scanMaxTwoThetaDeg - XRD_CONSTANTS.scanMinTwoThetaDeg)) *
+          (XRD_CHART_LAYOUT.chartRight - XRD_CHART_LAYOUT.chartLeft),
+    );
+    const checkY = 145;
+
+    const pixelAtFuturePeak = ctx.getImageData(checkX, checkY, 1, 1).data;
 
     // Now set state at hold (82°): full trace plotted
     sim.applyPhysicalState({
@@ -544,19 +584,18 @@ test("XRD T9: diffractogram dynamic trace plots only scanned range during acquis
       progress: 1.0,
       timeSeconds: 13.0,
     });
-    // At hold, peak (220) at x ≈ 231 has been plotted with cyan/violet curve (non-zero R/G/B above background)
-    // In our dark canvas, background is rgb(13, 19, 29)
-    const holdPixelAtFuturePeak = ctx.getImageData(231, 140, 1, 1).data;
+    const holdPixelAtPeak = ctx.getImageData(checkX, checkY, 1, 1).data;
 
     return {
+      checkX,
+      checkY,
       earlyPixel: Array.from(pixelAtFuturePeak),
-      holdPixel: Array.from(holdPixelAtFuturePeak),
+      holdPixel: Array.from(holdPixelAtPeak),
     };
   });
 
   expect(traceTest).not.toBeNull();
-  // Early pixel at future peak must be dark background (not high intensity stroke)
-  // Background at (231, 140) is dark card background (R < 30, G < 30, B < 40)
+  // Early pixel at future peak must be dark background (not plotted yet)
   expect(traceTest.earlyPixel[0]).toBeLessThan(35);
   expect(traceTest.earlyPixel[1]).toBeLessThan(35);
   expect(traceTest.earlyPixel[2]).toBeLessThan(45);
@@ -666,14 +705,14 @@ test("XRD T12: runtime reduced-motion sets static peak pose and WebGL fallback r
   await expect(fallbackSvg).toBeAttached();
 });
 
-// T13: Context loss/restore does not duplicate lights, scene children, or canvas
+// T13: WebGL context loss and restoration lifecycle does not duplicate scene nodes or lights
 test("XRD T13: WebGL context loss and restoration lifecycle does not duplicate scene nodes or lights", async ({
   page,
 }) => {
   await page.goto("/library.html?course=lab-solid-state");
   await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
 
-  const lifecycle = await page.evaluate(() => {
+  const lifecycle = await page.evaluate(async () => {
     const stage = document.querySelector(".course-hero-stage");
     const sim = stage?.__solidStateXrdSim;
     const canvas = stage?.querySelector("canvas");
@@ -683,25 +722,28 @@ test("XRD T13: WebGL context loss and restoration lifecycle does not duplicate s
     const childrenBefore = handlesBefore.sceneChildrenCount;
     const lightsBefore = handlesBefore.lightingChildrenCount;
 
-    // Dispatch context lost
+    // Dispatch synchronous context lost event
     const lostEvent = new Event("webglcontextlost", { cancelable: true });
     canvas.dispatchEvent(lostEvent);
     const stateLost = sim.getState();
 
-    // Dispatch context restored
+    // Dispatch synchronous context restored event
     const restoredEvent = new Event("webglcontextrestored");
     canvas.dispatchEvent(restoredEvent);
     const stateRestored = sim.getState();
 
     const handlesAfter = sim.getTestingHandles();
-    const childrenAfter = handlesAfter.sceneChildrenCount;
-    const lightsAfter = handlesAfter.lightingChildrenCount;
+
+    // Also inspect real WEBGL_lose_context extension availability
+    const gl = handlesBefore.renderer?.getContext?.();
+    const hasGpuExtension = !!gl?.getExtension?.("WEBGL_lose_context");
 
     return {
+      hasGpuExtension,
       childrenBefore,
-      childrenAfter,
+      childrenAfter: handlesAfter.sceneChildrenCount,
       lightsBefore,
-      lightsAfter,
+      lightsAfter: handlesAfter.lightingChildrenCount,
       stateLost,
       stateRestored,
     };
