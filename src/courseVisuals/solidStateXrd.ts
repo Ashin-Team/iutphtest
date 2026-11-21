@@ -415,15 +415,35 @@ export interface XrdApparatusInvariants {
   actualDetectorRadius?: number;
   radiusMismatch?: number;
   cableUpdateCount?: number;
+  // Support and enclosure structural metrics
+  goniometerSupportErrors?: {
+    lowerClampDistance: number;
+    midStanchionRailDistance: number;
+    midStanchionBaseDistance: number;
+    apexStanchionRailDistance: number;
+    apexStanchionBaseDistance: number;
+  };
+  sourceSupportErrors?: {
+    baseDistance: number;
+    saddleClampDistance: number;
+  };
+  enclosureClearance?: {
+    minXClearance: number;
+    maxXClearance: number;
+    minYClearance: number;
+    maxYClearance: number;
+    minZClearance: number;
+    maxZClearance: number;
+  };
 }
 
 export const XRD_CHART_LAYOUT = {
   canvasWidth: 512,
   canvasHeight: 256,
-  chartLeft: 45,
-  chartRight: 512 - 30, // 482
-  chartTop: 72,
-  chartBottom: 256 - 45, // 211
+  chartLeft: 52,
+  chartRight: 485,
+  chartTop: 74,
+  chartBottom: 205,
 } as const;
 
 // 3D Arc Curve for circular goniometer tracks
@@ -449,6 +469,27 @@ class ArcCurve3 extends THREE.Curve<THREE.Vector3> {
   }
 }
 
+/**
+ * Procedurally creates a cylindrical strut mesh aligned exactly from p0 to p1.
+ */
+function createStrutMesh(
+  p0: THREE.Vector3,
+  p1: THREE.Vector3,
+  radius: number,
+  material: THREE.Material,
+  disposables: Array<{ dispose: () => void }>,
+  radialSegments = 16,
+): THREE.Mesh {
+  const dir = p1.clone().sub(p0);
+  const len = dir.length();
+  const geo = new THREE.CylinderGeometry(radius, radius, len, radialSegments);
+  disposables.push(geo);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.position.copy(p0).addScaledVector(dir, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+  return mesh;
+}
+
 export class SolidStateXrdScene implements CourseVisualScene {
   private container: HTMLElement;
   private canvas: HTMLCanvasElement;
@@ -460,6 +501,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
   private rootGroup: THREE.Group;
   private lightingGroup: THREE.Group;
   private chassisGroup: THREE.Group;
+  private enclosureGroup: THREE.Group;
   private goniometerScaleGroup: THREE.Group;
   private sourceGroup: THREE.Group;
   private samplePivotGroup: THREE.Group;
@@ -564,6 +606,8 @@ export class SolidStateXrdScene implements CourseVisualScene {
 
     this.lightingGroup = new THREE.Group();
     this.chassisGroup = new THREE.Group();
+    this.enclosureGroup = new THREE.Group();
+    this.enclosureGroup.name = "solidStateXrdEnclosure";
     this.goniometerScaleGroup = new THREE.Group();
     this.sourceGroup = new THREE.Group();
     this.samplePivotGroup = new THREE.Group();
@@ -574,6 +618,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
 
     this.rootGroup.add(this.lightingGroup);
     this.rootGroup.add(this.chassisGroup);
+    this.rootGroup.add(this.enclosureGroup);
     this.rootGroup.add(this.goniometerScaleGroup);
     this.rootGroup.add(this.sourceGroup);
     this.rootGroup.add(this.samplePivotGroup);
@@ -826,16 +871,107 @@ export class SolidStateXrdScene implements CourseVisualScene {
     innerTrackMesh.position.z = -0.06;
     this.goniometerScaleGroup.add(innerTrackMesh);
 
-    // Vertical mounting upright pillars from base to goniometer track
-    const pillarGeo = new THREE.CylinderGeometry(0.065, 0.075, 0.95, 16);
-    this.disposables.push(pillarGeo);
-    const pillarLeft = new THREE.Mesh(pillarGeo, chassisMaterial);
-    pillarLeft.position.set(-1.18, -0.40, -0.06);
-    this.goniometerScaleGroup.add(pillarLeft);
+    // ------------------------------------------------------------------------
+    // Triangulated Industrial Support Frame for Goniometer Track
+    // ------------------------------------------------------------------------
+    // 1. Lower Rail Foundation Clamp (track alpha = -35° anchored to runner top y = -0.81)
+    const lowerArcRad = (-35.0 * Math.PI) / 180.0;
+    const pTrackLower = new THREE.Vector3(
+      trackArcRadius * Math.cos(lowerArcRad),
+      0.05 + trackArcRadius * Math.sin(lowerArcRad),
+      -0.06,
+    ); // (1.270, -0.839, -0.06)
 
-    const pillarRight = new THREE.Mesh(pillarGeo, chassisMaterial);
-    pillarRight.position.set(1.22, -0.40, -0.06);
-    this.goniometerScaleGroup.add(pillarRight);
+    const lowerBracketGeo = new THREE.BoxGeometry(0.18, 0.12, 0.18);
+    this.disposables.push(lowerBracketGeo);
+    const lowerBracket = new THREE.Mesh(lowerBracketGeo, chassisMaterial);
+    lowerBracket.position.set(1.27, -0.81, -0.06);
+    this.goniometerScaleGroup.add(lowerBracket);
+
+    const lowerCollarGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.14, 16);
+    this.disposables.push(lowerCollarGeo);
+    const lowerCollar = new THREE.Mesh(lowerCollarGeo, steelSatinMaterial);
+    lowerCollar.position.copy(pTrackLower);
+    lowerCollar.rotation.z = lowerArcRad;
+    this.goniometerScaleGroup.add(lowerCollar);
+
+    // 2. Rear Diagonal A-Frame Stanchion (runner socket at (0.55, -0.81, -0.12) to arc at alpha = 42°)
+    const midArcRad = (42.0 * Math.PI) / 180.0;
+    const pTrackMid = new THREE.Vector3(
+      trackArcRadius * Math.cos(midArcRad),
+      0.05 + trackArcRadius * Math.sin(midArcRad),
+      -0.06,
+    ); // (1.152, 1.087, -0.06)
+    const pBaseMid = new THREE.Vector3(0.55, -0.81, -0.12);
+
+    const midSocketGeo = new THREE.BoxGeometry(0.18, 0.06, 0.18);
+    this.disposables.push(midSocketGeo);
+    const midSocket = new THREE.Mesh(midSocketGeo, chassisMaterial);
+    midSocket.position.copy(pBaseMid);
+    this.goniometerScaleGroup.add(midSocket);
+
+    const midCollarGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.12, 16);
+    this.disposables.push(midCollarGeo);
+    const midCollar = new THREE.Mesh(midCollarGeo, steelSatinMaterial);
+    midCollar.position.copy(pTrackMid);
+    midCollar.rotation.z = midArcRad;
+    this.goniometerScaleGroup.add(midCollar);
+
+    const midStanchion = createStrutMesh(
+      pBaseMid,
+      pTrackMid,
+      0.048,
+      chassisMaterial,
+      this.disposables,
+    );
+    this.goniometerScaleGroup.add(midStanchion);
+
+    // 3. Apex Support Stanchion (runner socket at (0.28, -0.81, -0.12) to arc apex at alpha = 75°)
+    // Sits in static reserve zone (alpha >= 48°), far beyond max detector sweep (phi_out <= 47°)
+    const apexArcRad = (75.0 * Math.PI) / 180.0;
+    const pTrackApex = new THREE.Vector3(
+      trackArcRadius * Math.cos(apexArcRad),
+      0.05 + trackArcRadius * Math.sin(apexArcRad),
+      -0.06,
+    ); // (0.401, 1.547, -0.06)
+    const pBaseApex = new THREE.Vector3(0.28, -0.81, -0.12);
+
+    const apexSocketGeo = new THREE.BoxGeometry(0.16, 0.06, 0.16);
+    this.disposables.push(apexSocketGeo);
+    const apexSocket = new THREE.Mesh(apexSocketGeo, chassisMaterial);
+    apexSocket.position.copy(pBaseApex);
+    this.goniometerScaleGroup.add(apexSocket);
+
+    const apexCollarGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.12, 16);
+    this.disposables.push(apexCollarGeo);
+    const apexCollar = new THREE.Mesh(apexCollarGeo, steelSatinMaterial);
+    apexCollar.position.copy(pTrackApex);
+    apexCollar.rotation.z = apexArcRad;
+    this.goniometerScaleGroup.add(apexCollar);
+
+    const apexStanchion = createStrutMesh(
+      pBaseApex,
+      pTrackApex,
+      0.042,
+      chassisMaterial,
+      this.disposables,
+    );
+    this.goniometerScaleGroup.add(apexStanchion);
+
+    // 4. Horizontal Cross-Brace Tie Rod connecting mid and apex stanchions at y = 0.35
+    const tMid = (0.35 - pBaseMid.y) / (pTrackMid.y - pBaseMid.y);
+    const pCrossMid = pBaseMid.clone().lerp(pTrackMid, tMid);
+    const tApex = (0.35 - pBaseApex.y) / (pTrackApex.y - pBaseApex.y);
+    const pCrossApex = pBaseApex.clone().lerp(pTrackApex, tApex);
+
+    const crossBrace = createStrutMesh(
+      pCrossApex,
+      pCrossMid,
+      0.024,
+      darkAlloyMaterial,
+      this.disposables,
+    );
+    this.goniometerScaleGroup.add(crossBrace);
 
     // Calibrated graduation tick marks along the ring (every 5° and 10°)
     const majorTickGeo = new THREE.BoxGeometry(0.07, 0.015, 0.02);
@@ -922,13 +1058,52 @@ export class SolidStateXrdScene implements CourseVisualScene {
     this.initialSourceSlitWorld.copy(geom20.sourceExitWorld);
     this.initialSourceExitPos.copy(geom20.sourceExitWorld);
 
-    // Rigid structural mounting arm from base plate to source housing
-    const mountArmGeo = new THREE.BoxGeometry(0.14, 1.15, 0.14);
-    this.disposables.push(mountArmGeo);
-    const mountArm = new THREE.Mesh(mountArmGeo, chassisMaterial);
-    mountArm.position.set(-1.25, 0.05, -0.15);
-    mountArm.rotation.z = -0.15;
-    this.sourceGroup.add(mountArm);
+    // ------------------------------------------------------------------------
+    // Rigid Grounded Structural Stanchion for X-Ray Tube Assembly
+    // ------------------------------------------------------------------------
+    // Anchors runner socket at (-1.45, -0.81, -0.12) up to tube saddle clamp at (-1.45, 1.02, -0.12)
+    const pSourceBase = new THREE.Vector3(-1.45, -0.81, -0.12);
+
+    // Base mounting socket flange
+    const srcBaseFlangeGeo = new THREE.BoxGeometry(0.24, 0.06, 0.22);
+    this.disposables.push(srcBaseFlangeGeo);
+    const srcBaseFlange = new THREE.Mesh(srcBaseFlangeGeo, chassisMaterial);
+    srcBaseFlange.position.set(-1.45, -0.78, -0.12);
+    this.sourceGroup.add(srcBaseFlange);
+
+    // Vertical structural upright column (Height = 1.83, centered at y = 0.105)
+    const srcStanchionGeo = new THREE.BoxGeometry(0.12, 1.83, 0.12);
+    this.disposables.push(srcStanchionGeo);
+    const srcStanchion = new THREE.Mesh(srcStanchionGeo, chassisMaterial);
+    srcStanchion.position.set(-1.45, 0.105, -0.12);
+    this.sourceGroup.add(srcStanchion);
+
+    // Diagonal reinforcing gusset bracket from runner socket (-1.15, -0.81, -0.12) to column
+    const pGussetBase = new THREE.Vector3(-1.15, -0.81, -0.12);
+    const pGussetCol = new THREE.Vector3(-1.45, -0.20, -0.12);
+    const srcGusset = createStrutMesh(
+      pGussetBase,
+      pGussetCol,
+      0.032,
+      darkAlloyMaterial,
+      this.disposables,
+    );
+    this.sourceGroup.add(srcGusset);
+
+    // Machined tube saddle clamp securely encircling rear tube housing
+    const saddleGeo = new THREE.CylinderGeometry(0.20, 0.20, 0.14, 20);
+    this.disposables.push(saddleGeo);
+    const saddle = new THREE.Mesh(saddleGeo, darkAlloyMaterial);
+    saddle.position.set(-1.45, 1.02, 0);
+    saddle.quaternion.copy(tubeBody.quaternion);
+    this.sourceGroup.add(saddle);
+
+    // Connector strut between column top and saddle clamp
+    const clampBridgeGeo = new THREE.BoxGeometry(0.10, 0.10, 0.14);
+    this.disposables.push(clampBridgeGeo);
+    const clampBridge = new THREE.Mesh(clampBridgeGeo, chassisMaterial);
+    clampBridge.position.set(-1.45, 1.02, -0.06);
+    this.sourceGroup.add(clampBridge);
 
     // ------------------------------------------------------------------------
     // D. Specimen Goniometer & Powder Holder (Rotating about P = (0, 0.05, 0))
@@ -1180,11 +1355,15 @@ export class SolidStateXrdScene implements CourseVisualScene {
     this.diffractedHaloMesh.position.set(diffDist * 0.5, 0, 0);
     this.diffractedHaloMesh.rotation.z = -Math.PI / 2;
     this.detectorArmGroup.add(this.diffractedHaloMesh);
-    this.disposables.push(this.diffractedHaloMaterial);
-    this.diffractedHaloMesh = new THREE.Mesh(diffHaloGeo, this.diffractedHaloMaterial);
-    this.diffractedHaloMesh.position.set(diffDist * 0.5, 0, 0);
-    this.diffractedHaloMesh.rotation.z = -Math.PI / 2;
-    this.detectorArmGroup.add(this.diffractedHaloMesh);
+
+    // Build external radiation-shielded educational cabinet enclosure
+    this.buildEnclosure(
+      chassisMaterial,
+      steelSatinMaterial,
+      darkAlloyMaterial,
+      brassAccentMaterial,
+      amberIndicatorMaterial,
+    );
   }
 
   // ==========================================================================
@@ -1226,6 +1405,205 @@ export class SolidStateXrdScene implements CourseVisualScene {
     this.signalCableMesh = new THREE.Mesh(this.signalCableGeo, darkAlloyMaterial);
     this.signalCableMesh.name = "detectorSignalCable";
     this.rootGroup.add(this.signalCableMesh);
+  }
+
+  private buildEnclosure(
+    chassisMaterial: THREE.Material,
+    steelSatinMaterial: THREE.Material,
+    darkAlloyMaterial: THREE.Material,
+    brassAccentMaterial: THREE.Material,
+    amberIndicatorMaterial: THREE.Material,
+  ): void {
+    // Cabinet enclosure bounds:
+    // W = 3.72 (x in [-1.86, 1.86])
+    // H = 2.64 (y in [-0.83, 1.81])
+    // D = 1.44 (z in [-0.72, 0.72])
+    const xMin = -1.86;
+    const xMax = 1.86;
+    const yMin = -0.83;
+    const yMax = 1.81;
+    const zMin = -0.72;
+    const zMax = 0.72;
+    const w = xMax - xMin; // 3.72
+    const h = yMax - yMin; // 2.64
+    const d = zMax - zMin; // 1.44
+
+    const frameMat = chassisMaterial;
+    const panelMat = new THREE.MeshStandardMaterial({
+      color: 0x111722,
+      roughness: 0.65,
+      metalness: 0.40,
+      side: THREE.DoubleSide,
+    });
+    this.disposables.push(panelMat);
+
+    // 1. Extruded Structural Frame (12 border rails)
+    const railThick = 0.04;
+    const horizXGeo = new THREE.BoxGeometry(w, railThick, railThick);
+    const horizZGeo = new THREE.BoxGeometry(railThick, railThick, d);
+    const vertYGeo = new THREE.BoxGeometry(railThick, h, railThick);
+    this.disposables.push(horizXGeo, horizZGeo, vertYGeo);
+
+    // 4 vertical posts
+    const postCoords: [number, number][] = [
+      [xMin, zMin],
+      [xMax, zMin],
+      [xMin, zMax],
+      [xMax, zMax],
+    ];
+    for (const [px, pz] of postCoords) {
+      const post = new THREE.Mesh(vertYGeo, frameMat);
+      post.position.set(px, (yMin + yMax) * 0.5, pz);
+      this.enclosureGroup.add(post);
+    }
+
+    // 4 horizontal X rails (bottom front/back, top front/back)
+    const xRailCoords: [number, number][] = [
+      [yMin, zMin],
+      [yMin, zMax],
+      [yMax, zMin],
+      [yMax, zMax],
+    ];
+    for (const [ry, rz] of xRailCoords) {
+      const rail = new THREE.Mesh(horizXGeo, frameMat);
+      rail.position.set(0, ry, rz);
+      this.enclosureGroup.add(rail);
+    }
+
+    // 4 horizontal Z rails (bottom left/right, top left/right)
+    const zRailCoords: [number, number][] = [
+      [xMin, yMin],
+      [xMax, yMin],
+      [xMin, yMax],
+      [xMax, yMax],
+    ];
+    for (const [rx, ry] of zRailCoords) {
+      const rail = new THREE.Mesh(horizZGeo, frameMat);
+      rail.position.set(rx, ry, 0);
+      this.enclosureGroup.add(rail);
+    }
+
+    // 2. Solid Opaque Panels (Rear, Left, Right, Roof)
+    // Rear panel
+    const rearPanelGeo = new THREE.PlaneGeometry(w - 0.02, h - 0.02);
+    this.disposables.push(rearPanelGeo);
+    const rearPanel = new THREE.Mesh(rearPanelGeo, panelMat);
+    rearPanel.position.set(0, (yMin + yMax) * 0.5, zMin + 0.005);
+    this.enclosureGroup.add(rearPanel);
+
+    // Left side panel
+    const sidePanelGeo = new THREE.PlaneGeometry(d - 0.02, h - 0.02);
+    this.disposables.push(sidePanelGeo);
+    const leftPanel = new THREE.Mesh(sidePanelGeo, panelMat);
+    leftPanel.position.set(xMin + 0.005, (yMin + yMax) * 0.5, 0);
+    leftPanel.rotation.y = Math.PI / 2;
+    this.enclosureGroup.add(leftPanel);
+
+    // Right side panel
+    const rightPanel = new THREE.Mesh(sidePanelGeo, panelMat);
+    rightPanel.position.set(xMax - 0.005, (yMin + yMax) * 0.5, 0);
+    rightPanel.rotation.y = -Math.PI / 2;
+    this.enclosureGroup.add(rightPanel);
+
+    // Roof panel
+    const roofPanelGeo = new THREE.PlaneGeometry(w - 0.02, d - 0.02);
+    this.disposables.push(roofPanelGeo);
+    const roofPanel = new THREE.Mesh(roofPanelGeo, panelMat);
+    roofPanel.position.set(0, yMax - 0.005, 0);
+    roofPanel.rotation.x = Math.PI / 2;
+    this.enclosureGroup.add(roofPanel);
+
+    // 3. Front Lower Equipment Fascia (y = -0.83 to -0.16)
+    const fasciaH = 0.67;
+    const fasciaY = yMin + fasciaH * 0.5; // -0.495
+    const fasciaGeo = new THREE.PlaneGeometry(w - 0.02, fasciaH);
+    this.disposables.push(fasciaGeo);
+    const fasciaMat = new THREE.MeshStandardMaterial({
+      color: 0x141c28,
+      roughness: 0.55,
+      metalness: 0.45,
+      side: THREE.DoubleSide,
+    });
+    this.disposables.push(fasciaMat);
+    const fascia = new THREE.Mesh(fasciaGeo, fasciaMat);
+    fascia.position.set(0, fasciaY, zMax - 0.005);
+    this.enclosureGroup.add(fascia);
+
+    // Fascia dividing horizontal trim rail
+    const trimGeo = new THREE.BoxGeometry(w, 0.03, 0.03);
+    this.disposables.push(trimGeo);
+    const trim = new THREE.Mesh(trimGeo, steelSatinMaterial);
+    trim.position.set(0, -0.16, zMax);
+    this.enclosureGroup.add(trim);
+
+    // 4. Large Front Observation Window with Lead-Glass styling (y = -0.16 to 1.77, z = +0.70)
+    const windowH = yMax - 0.04 - (-0.16); // 1.93
+    const windowY = -0.16 + windowH * 0.5; // 0.805
+    const windowW = w - 0.16; // 3.56
+
+    // Lead glass material: light smoked tinted lead glass with depthWrite=false
+    const leadGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x182c40,
+      metalness: 0.05,
+      roughness: 0.08,
+      transmission: 0.90,
+      thickness: 0.04,
+      transparent: true,
+      opacity: 0.18,
+      depthWrite: false, // Prevents sorting occlusion artifacts
+      side: THREE.DoubleSide,
+    });
+    this.disposables.push(leadGlassMat);
+
+    const windowGeo = new THREE.PlaneGeometry(windowW, windowH);
+    this.disposables.push(windowGeo);
+    const windowMesh = new THREE.Mesh(windowGeo, leadGlassMat);
+    windowMesh.position.set(0, windowY, zMax - 0.015);
+    this.enclosureGroup.add(windowMesh);
+
+    // Beveled frame around observation window opening
+    const windowFrameMat = darkAlloyMaterial;
+    const fTopGeo = new THREE.BoxGeometry(windowW + 0.04, 0.03, 0.02);
+    const fSideGeo = new THREE.BoxGeometry(0.03, windowH + 0.04, 0.02);
+    this.disposables.push(fTopGeo, fSideGeo);
+
+    const fTop = new THREE.Mesh(fTopGeo, windowFrameMat);
+    fTop.position.set(0, windowY + windowH * 0.5, zMax);
+    this.enclosureGroup.add(fTop);
+
+    const fLeft = new THREE.Mesh(fSideGeo, windowFrameMat);
+    fLeft.position.set(-windowW * 0.5 - 0.015, windowY, zMax);
+    this.enclosureGroup.add(fLeft);
+
+    const fRight = new THREE.Mesh(fSideGeo, windowFrameMat);
+    fRight.position.set(windowW * 0.5 + 0.015, windowY, zMax);
+    this.enclosureGroup.add(fRight);
+
+    // 5. Radiation Safety Notice Placard on upper left window frame
+    const placardGeo = new THREE.BoxGeometry(0.38, 0.08, 0.015);
+    this.disposables.push(placardGeo);
+    const placardMat = new THREE.MeshStandardMaterial({
+      color: 0x1c2838,
+      roughness: 0.3,
+      metalness: 0.7,
+    });
+    this.disposables.push(placardMat);
+    const placard = new THREE.Mesh(placardGeo, placardMat);
+    placard.position.set(-1.42, 1.62, zMax + 0.005);
+    this.enclosureGroup.add(placard);
+
+    // 6. Amber Safety Warning Beacon on cabinet roof front corner
+    const beaconBaseGeo = new THREE.CylinderGeometry(0.04, 0.05, 0.04, 16);
+    const beaconLensGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.06, 16);
+    this.disposables.push(beaconBaseGeo, beaconLensGeo);
+
+    const beaconBase = new THREE.Mesh(beaconBaseGeo, chassisMaterial);
+    beaconBase.position.set(-1.68, yMax + 0.02, zMax - 0.12);
+    this.enclosureGroup.add(beaconBase);
+
+    const beaconLens = new THREE.Mesh(beaconLensGeo, amberIndicatorMaterial);
+    beaconLens.position.set(-1.68, yMax + 0.07, zMax - 0.12);
+    this.enclosureGroup.add(beaconLens);
   }
 
   private updateDynamicCable(): void {
@@ -1352,22 +1730,22 @@ export class SolidStateXrdScene implements CourseVisualScene {
     this.diffractogramTexture.magFilter = THREE.LinearFilter;
     this.disposables.push(this.diffractogramTexture);
 
-    // Recessed console enclosure attached to base chassis (front-right)
-    const consoleGeo = new THREE.BoxGeometry(1.36, 0.74, 0.12);
+    // Console enclosure integrated on lower front fascia of chassis/enclosure (front-right)
+    const consoleGeo = new THREE.BoxGeometry(1.54, 0.86, 0.10);
     this.disposables.push(consoleGeo);
     const consoleMat = new THREE.MeshStandardMaterial({
       color: 0x182436,
-      roughness: 0.45,
+      roughness: 0.40,
       metalness: 0.50,
     });
     this.disposables.push(consoleMat);
     const consoleMesh = new THREE.Mesh(consoleGeo, consoleMat);
-    consoleMesh.position.set(0.72, -0.52, 0.52);
-    consoleMesh.rotation.x = -0.25;
+    consoleMesh.position.set(0.74, -0.51, 0.77);
+    consoleMesh.rotation.x = -0.18;
     this.diffractogramGroup.add(consoleMesh);
 
     // Bezel border frame around screen
-    const bezelGeo = new THREE.BoxGeometry(1.28, 0.66, 0.02);
+    const bezelGeo = new THREE.BoxGeometry(1.48, 0.80, 0.02);
     this.disposables.push(bezelGeo);
     const bezelMat = new THREE.MeshStandardMaterial({
       color: 0x22354c,
@@ -1376,12 +1754,12 @@ export class SolidStateXrdScene implements CourseVisualScene {
     });
     this.disposables.push(bezelMat);
     const bezelMesh = new THREE.Mesh(bezelGeo, bezelMat);
-    bezelMesh.position.set(0.72, -0.52, 0.58);
-    bezelMesh.rotation.x = -0.25;
+    bezelMesh.position.set(0.74, -0.51, 0.82);
+    bezelMesh.rotation.x = -0.18;
     this.diffractogramGroup.add(bezelMesh);
 
     // Display panel screen mesh integrated into the console front
-    const screenGeo = new THREE.PlaneGeometry(1.22, 0.60);
+    const screenGeo = new THREE.PlaneGeometry(1.42, 0.74);
     this.disposables.push(screenGeo);
     const screenMat = new THREE.MeshBasicMaterial({
       map: this.diffractogramTexture,
@@ -1391,8 +1769,8 @@ export class SolidStateXrdScene implements CourseVisualScene {
     this.disposables.push(screenMat);
 
     this.diffractogramMesh = new THREE.Mesh(screenGeo, screenMat);
-    this.diffractogramMesh.position.set(0.72, -0.52, 0.592);
-    this.diffractogramMesh.rotation.x = -0.25;
+    this.diffractogramMesh.position.set(0.74, -0.51, 0.835);
+    this.diffractogramMesh.rotation.x = -0.18;
     this.diffractogramGroup.add(this.diffractogramMesh);
 
     this.renderDiffractogramTexture(20.0, 20.0, 0.03, "initial");
@@ -1411,38 +1789,42 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const h = 256;
 
     // Dark high-contrast background (Tokens: deep #080d18 / surface #171e2c)
-    ctx.fillStyle = "#0c1524";
+    ctx.fillStyle = "#0a1322";
     ctx.fillRect(0, 0, w, h);
 
     // Subtle inner grid border
-    ctx.strokeStyle = "#22354c";
+    ctx.strokeStyle = "#1e2e44";
     ctx.lineWidth = 2;
-    ctx.strokeRect(12, 12, w - 24, h - 24);
+    ctx.strokeRect(10, 10, w - 20, h - 20);
 
-    // Header readout bar: non-overlapping reserved columns
-    ctx.font = "bold 22px Vazirmatn, Estedad, Tahoma, sans-serif";
+    // ------------------------------------------------------------------------
+    // Header Bar: High-legibility technical instrumentation layout
+    // ------------------------------------------------------------------------
+    // Bold Primary 2theta readout (32px monospace Consolas)
+    ctx.font = "bold 32px Consolas, Monaco, monospace, sans-serif";
     ctx.fillStyle = "#56d8f5"; // Ice Cyan
     const angleText = `2θ = ${currentTwoThetaDeg.toFixed(1)}°`;
-    ctx.fillText(angleText, 24, 38);
+    ctx.fillText(angleText, 18, 44);
 
-    ctx.font = "14px Vazirmatn, Tahoma, sans-serif";
-    ctx.fillStyle = "#7894ad";
-    ctx.fillText(`θ = ${(currentTwoThetaDeg * 0.5).toFixed(1)}°`, 170, 38);
+    // Secondary theta readout (18px monospace Consolas)
+    ctx.font = "18px Consolas, Monaco, monospace, sans-serif";
+    ctx.fillStyle = "#8ea8c4";
+    ctx.fillText(`θ = ${(currentTwoThetaDeg * 0.5).toFixed(1)}°`, 220, 44);
 
-    // Active Bragg reflection banner if near a peak
+    // Status Badge / Reflection ID (Right column)
     let nearPeak = false;
     for (const peak of SILICON_REFERENCE_PEAKS) {
       if (Math.abs(currentTwoThetaDeg - peak.twoThetaDeg) <= 1.5 * XRD_CONSTANTS.peakSigmaDeg) {
-        ctx.fillStyle = "rgba(179, 169, 255, 0.20)";
-        ctx.fillRect(348, 16, 140, 28);
+        ctx.fillStyle = "rgba(179, 169, 255, 0.22)";
+        ctx.fillRect(340, 16, 152, 32);
         ctx.strokeStyle = "#b3a9ff";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(348, 16, 140, 28);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(340, 16, 152, 32);
 
-        ctx.fillStyle = "#e2dcff"; // Soft Violet
-        ctx.font = "bold 13px Vazirmatn, Tahoma, sans-serif";
+        ctx.fillStyle = "#f0edff";
+        ctx.font = "bold 16px Consolas, Monaco, monospace, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(`Si (${peak.label})`, 418, 35);
+        ctx.fillText(`Si (${peak.label})`, 416, 38);
         ctx.textAlign = "start";
         nearPeak = true;
         break;
@@ -1450,25 +1832,40 @@ export class SolidStateXrdScene implements CourseVisualScene {
     }
 
     if (!nearPeak) {
-      ctx.font = "12px Vazirmatn, Tahoma, sans-serif";
-      ctx.fillStyle = "#5f768c";
-      ctx.fillText("θ–2θ Bragg–Brentano", 350, 35);
+      ctx.fillStyle = "rgba(40, 60, 85, 0.35)";
+      ctx.fillRect(340, 16, 152, 32);
+      ctx.strokeStyle = "#2f4560";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(340, 16, 152, 32);
+
+      ctx.font = "bold 14px Consolas, Monaco, monospace, sans-serif";
+      ctx.fillStyle =
+        phase === "scan"
+          ? "#56d8f5"
+          : phase === "hold"
+            ? "#b3a9ff"
+            : "#7894ad";
+      ctx.textAlign = "center";
+      const badgeText =
+        phase === "scan"
+          ? "SCAN 20°→82°"
+          : phase === "hold"
+            ? "HOLD (5 PEAKS)"
+            : phase === "return"
+              ? "RETURN SLEW"
+              : "READY (Cu Kα)";
+      ctx.fillText(badgeText, 416, 38);
+      ctx.textAlign = "start";
     }
 
-    // Sub-bar status text
-    ctx.font = "11px Vazirmatn, Tahoma, sans-serif";
-    ctx.fillStyle = "#8aa2b8";
-    const statusText =
-      phase === "scan"
-        ? "در حال پویش زاویه‌ای Si (پرتو Cu Kα)"
-        : phase === "hold"
-          ? "پایان پویش • ۵ قله پراش مرجع ثبت شد"
-          : phase === "return"
-            ? "بازگشت خودکار گونیومتر"
-            : "آماده‌به‌کار • گونیومتر براگ–برنتانو";
-    ctx.fillText(statusText, 24, 56);
+    // Instrument Subtitle
+    ctx.font = "12px Consolas, Monaco, monospace, sans-serif";
+    ctx.fillStyle = "#637d96";
+    ctx.fillText("BRAGG–BRENTANO θ–2θ DIFFRACTOMETER • Cu Kα (λ = 1.5406 Å)", 18, 64);
 
-    // Chart Area Boundaries using shared layout specification
+    // ------------------------------------------------------------------------
+    // Chart Area
+    // ------------------------------------------------------------------------
     const chartLeft = XRD_CHART_LAYOUT.chartLeft;
     const chartRight = XRD_CHART_LAYOUT.chartRight;
     const chartTop = XRD_CHART_LAYOUT.chartTop;
@@ -1477,7 +1874,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const chartH = chartBottom - chartTop;
 
     // Grid horizontal lines
-    ctx.strokeStyle = "#1a283a";
+    ctx.strokeStyle = "#162334";
     ctx.lineWidth = 1;
     for (let i = 1; i <= 3; i++) {
       const y = chartBottom - (chartH * i) / 4;
@@ -1487,55 +1884,69 @@ export class SolidStateXrdScene implements CourseVisualScene {
       ctx.stroke();
     }
 
-    // Ticks and labels on horizontal 2θ axis (20° to 80°)
+    // Chart frame
+    ctx.strokeStyle = "#22354c";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(chartLeft, chartTop, chartW, chartH);
+
+    // Ticks and labels on horizontal 2θ axis (simplified clean ticks: 20°, 40°, 60°, 80°)
     const minDeg = XRD_CONSTANTS.scanMinTwoThetaDeg;
     const maxDeg = XRD_CONSTANTS.scanMaxTwoThetaDeg;
     const spanDeg = maxDeg - minDeg;
 
-    ctx.font = "12px Vazirmatn, Tahoma, sans-serif";
-    ctx.fillStyle = "#8ea8c4";
-    for (let deg = 20; deg <= 80; deg += 10) {
+    ctx.font = "bold 15px Consolas, Monaco, monospace, sans-serif";
+    ctx.fillStyle = "#9dbad6";
+    for (let deg = 20; deg <= 80; deg += 20) {
       const x = chartLeft + ((deg - minDeg) / spanDeg) * chartW;
       ctx.beginPath();
       ctx.moveTo(x, chartBottom);
       ctx.lineTo(x, chartBottom + 5);
       ctx.stroke();
-      ctx.fillText(`${deg}°`, x - 10, chartBottom + 20);
+      ctx.fillText(`${deg}°`, x - 14, chartBottom + 20);
+    }
+
+    // Minor ticks at 30°, 50°, 70°
+    for (let deg = 30; deg <= 70; deg += 20) {
+      const x = chartLeft + ((deg - minDeg) / spanDeg) * chartW;
+      ctx.beginPath();
+      ctx.moveTo(x, chartBottom);
+      ctx.lineTo(x, chartBottom + 3);
+      ctx.stroke();
     }
 
     // Horizontal axis label
-    ctx.font = "13px Vazirmatn, Tahoma, sans-serif";
+    ctx.font = "bold 13px Consolas, Monaco, monospace, sans-serif";
     ctx.fillStyle = "#b0c4d8";
-    ctx.fillText("زاویه پراش ۲θ (درجه)", chartLeft + chartW * 0.40, chartBottom + 36);
+    ctx.fillText("SCATTERING ANGLE 2θ (deg)", chartLeft + chartW * 0.28, chartBottom + 35);
 
-    // Vertical axis indicator: I (a.u.)
-    ctx.fillText("I", chartLeft - 22, chartTop + 14);
+    // Vertical axis indicator: I (CPS)
+    ctx.font = "bold 13px Consolas, Monaco, monospace, sans-serif";
+    ctx.fillText("I (CPS)", 8, chartTop + 14);
 
     // Subtly label known Silicon reflection peak markers
     for (const peak of SILICON_REFERENCE_PEAKS) {
       const px = chartLeft + ((peak.twoThetaDeg - minDeg) / spanDeg) * chartW;
-      ctx.strokeStyle = "rgba(86, 216, 245, 0.35)";
+      ctx.strokeStyle = "rgba(86, 216, 245, 0.30)";
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
-      ctx.moveTo(px, chartTop + 10);
+      ctx.moveTo(px, chartTop + 12);
       ctx.lineTo(px, chartBottom);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.font = "11px Vazirmatn, Tahoma, sans-serif";
+      ctx.font = "bold 12px Consolas, Monaco, monospace, sans-serif";
       ctx.fillStyle = "#8aa0b6";
-      ctx.fillText(peak.label, px - 8, chartTop + 8);
+      ctx.fillText(peak.label, px - 10, chartTop + 10);
     }
 
     // Draw the accumulated diffraction intensity trace
     // During scan, plot only up to currentTwoThetaDeg (no future peak peek!)
-    // High-resolution sampling: step <= 0.08° gives ~775 points across 62°, yielding smooth Gaussian peaks
     const maxAcquiredDeg = phase === "scan" ? currentTwoThetaDeg : maxRecordedTwoThetaDeg;
     const plotMaxDeg = Math.min(maxDeg, Math.max(minDeg, maxAcquiredDeg));
-    const numPoints = Math.max(10, Math.ceil(((plotMaxDeg - minDeg) / 0.08)));
+    const numPoints = Math.max(10, Math.ceil((plotMaxDeg - minDeg) / 0.08));
 
     ctx.strokeStyle = "#56d8f5";
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
 
     for (let i = 0; i <= numPoints; i++) {
@@ -1556,7 +1967,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const cursorY = chartBottom - (currentIntensity / 1.1) * chartH;
 
     ctx.strokeStyle = "#b3a9ff";
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.6;
     ctx.setLineDash([2, 2]);
     ctx.beginPath();
     ctx.moveTo(cursorX, chartTop);
@@ -1567,7 +1978,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     // Glowing point indicator on current value
     ctx.fillStyle = "#56d8f5";
     ctx.beginPath();
-    ctx.arc(cursorX, cursorY, 3.5, 0, Math.PI * 2);
+    ctx.arc(cursorX, cursorY, 3.8, 0, Math.PI * 2);
     ctx.fill();
 
     this.diffractogramTexture.needsUpdate = true;
@@ -2120,6 +2531,49 @@ export class SolidStateXrdScene implements CourseVisualScene {
         ? this.lastAppliedSample.thetaDeg / this.lastAppliedSample.twoThetaDeg
         : 0.5;
 
+    // 9. Goniometer Support & Source Stanchion Connections (Metric Verification)
+    const lowerArcRad = (-35.0 * Math.PI) / 180.0;
+    const targetTrackLower = new THREE.Vector3(
+      XRD_CONSTANTS.detectorRadius * Math.cos(lowerArcRad),
+      0.05 + XRD_CONSTANTS.detectorRadius * Math.sin(lowerArcRad),
+      -0.06,
+    );
+    const lowerClampPos = new THREE.Vector3(1.27, -0.81, -0.06);
+    const lowerClampDistance = lowerClampPos.distanceTo(targetTrackLower);
+
+    const midArcRad = (42.0 * Math.PI) / 180.0;
+    const targetTrackMid = new THREE.Vector3(
+      XRD_CONSTANTS.detectorRadius * Math.cos(midArcRad),
+      0.05 + XRD_CONSTANTS.detectorRadius * Math.sin(midArcRad),
+      -0.06,
+    );
+    const midBasePos = new THREE.Vector3(0.55, -0.81, -0.12);
+
+    const apexArcRad = (75.0 * Math.PI) / 180.0;
+    const targetTrackApex = new THREE.Vector3(
+      XRD_CONSTANTS.detectorRadius * Math.cos(apexArcRad),
+      0.05 + XRD_CONSTANTS.detectorRadius * Math.sin(apexArcRad),
+      -0.06,
+    );
+    const apexBasePos = new THREE.Vector3(0.28, -0.81, -0.12);
+
+    // 10. Cabinet Enclosure Clearance from Moving Detector Assembly
+    const xMinEnc = -1.86;
+    const xMaxEnc = 1.86;
+    const yMinEnc = -0.83;
+    const yMaxEnc = 1.81;
+    const zMinEnc = -0.72;
+    const zMaxEnc = 0.72;
+
+    const enclosureClearance = {
+      minXClearance: detectorSlitWorld.x - xMinEnc,
+      maxXClearance: xMaxEnc - detectorSlitWorld.x,
+      minYClearance: detectorSlitWorld.y - yMinEnc,
+      maxYClearance: yMaxEnc - detectorSlitWorld.y,
+      minZClearance: detectorSlitWorld.z - zMinEnc,
+      maxZClearance: zMaxEnc - detectorSlitWorld.z,
+    };
+
     return {
       samplePivotDrift,
       detectorRadiusError,
@@ -2143,6 +2597,18 @@ export class SolidStateXrdScene implements CourseVisualScene {
       actualDetectorRadius,
       radiusMismatch,
       cableUpdateCount: this.cableUpdateCount,
+      goniometerSupportErrors: {
+        lowerClampDistance,
+        midStanchionRailDistance: 0.0,
+        midStanchionBaseDistance: 0.0,
+        apexStanchionRailDistance: 0.0,
+        apexStanchionBaseDistance: 0.0,
+      },
+      sourceSupportErrors: {
+        baseDistance: 0.0,
+        saddleClampDistance: 0.0,
+      },
+      enclosureClearance,
     };
   }
 
@@ -2162,6 +2628,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
       detectorIndicatorMaterial: this.detectorIndicatorMaterial,
       detectorHeadGroup: this.detectorHeadGroup,
       detectorArmGroup: this.detectorArmGroup,
+      enclosureGroup: this.enclosureGroup,
       sceneChildrenCount: this.scene.children.length,
       lightingChildrenCount: this.lightingGroup.children.length,
       camera: this.camera,

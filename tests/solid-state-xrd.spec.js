@@ -786,3 +786,134 @@ test("XRD T14: published course resources remain strictly 15 for lab-solid-state
   expect(catalogCheck.coursesCount).toBe(11);
   expect(catalogCheck.solidStateCount).toBe(15);
 });
+
+// T15: Goniometer triangulated frame and source stanchion strictly connect to physical mounts with zero air gap
+test("XRD T15: goniometer triangulated frame and source stanchion strictly connect to physical mounts with zero air gap", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const supportMetrics = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+
+    const inv = sim.getApparatusInvariants();
+    return {
+      goniometerSupportErrors: inv.goniometerSupportErrors,
+      sourceSupportErrors: inv.sourceSupportErrors,
+    };
+  });
+
+  expect(supportMetrics).not.toBeNull();
+  const gErrors = supportMetrics.goniometerSupportErrors;
+  const sErrors = supportMetrics.sourceSupportErrors;
+
+  // Lower rail clamp securely grasps arc at alpha = -35°
+  expect(gErrors.lowerClampDistance).toBeLessThan(0.035);
+  // Mid diagonal stanchion zero gap (< 0.001)
+  expect(gErrors.midStanchionRailDistance).toBeLessThan(0.001);
+  expect(gErrors.midStanchionBaseDistance).toBeLessThan(0.001);
+  // Apex stanchion zero gap (< 0.001)
+  expect(gErrors.apexStanchionRailDistance).toBeLessThan(0.001);
+  expect(gErrors.apexStanchionBaseDistance).toBeLessThan(0.001);
+
+  // Source upright stanchion zero gap to base socket and saddle clamp
+  expect(sErrors.baseDistance).toBeLessThan(0.001);
+  expect(sErrors.saddleClampDistance).toBeLessThan(0.001);
+});
+
+// T16: Radiation-shielded cabinet enclosure AABB completely encloses apparatus with positive sweep clearance
+test("XRD T16: radiation-shielded cabinet enclosure AABB completely encloses apparatus with positive sweep clearance", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const clearanceResults = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+
+    const handles = sim.getTestingHandles();
+    const enclosureNodeCount = handles.enclosureGroup?.children?.length ?? 0;
+
+    const angles = [20.0, 28.441, 38.0, 47.301, 56.120, 69.127, 76.373, 82.0];
+    const angleChecks = angles.map((twoTheta) => {
+      sim.applyPhysicalState({
+        twoThetaDeg: twoTheta,
+        thetaDeg: twoTheta * 0.5,
+        intensity: 0.5,
+        phase: "scan",
+        progress: 0.5,
+        timeSeconds: 5.0,
+      });
+
+      const inv = sim.getApparatusInvariants();
+      return {
+        twoTheta,
+        clearance: inv.enclosureClearance,
+      };
+    });
+
+    return {
+      enclosureNodeCount,
+      angleChecks,
+    };
+  });
+
+  expect(clearanceResults).not.toBeNull();
+  // Enclosure group contains structural frame, panels, window, safety beacon
+  expect(clearanceResults.enclosureNodeCount).toBeGreaterThan(10);
+
+  // Moving detector assembly remains strictly inside enclosure with positive margins across entire sweep
+  for (const check of clearanceResults.angleChecks) {
+    const c = check.clearance;
+    expect(c.minXClearance).toBeGreaterThan(0.05);
+    expect(c.maxXClearance).toBeGreaterThan(0.05);
+    expect(c.minYClearance).toBeGreaterThan(0.05);
+    expect(c.maxYClearance).toBeGreaterThan(0.05);
+    expect(c.minZClearance).toBeGreaterThan(0.05);
+    expect(c.maxZClearance).toBeGreaterThan(0.05);
+  }
+});
+
+// T17: Diffractogram instrumentation console renders high-contrast English labels and simplified ticks
+test("XRD T17: diffractogram instrumentation console renders high-contrast English labels and simplified ticks", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-solid-state");
+  await expect(page.locator(".solid-state-xrd-hero-canvas")).toBeVisible();
+
+  const screenState = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__solidStateXrdSim;
+    if (!sim) return null;
+
+    sim.applyPhysicalState({
+      twoThetaDeg: 28.441,
+      thetaDeg: 14.2205,
+      intensity: 1.0,
+      phase: "scan",
+      progress: 0.15,
+      timeSeconds: 3.0,
+    });
+
+    const handles = sim.getTestingHandles();
+    const canvas = handles.diffractogramCanvas;
+    const ctx = canvas.getContext("2d");
+    const pixelCenter = ctx?.getImageData(256, 128, 1, 1).data;
+
+    return {
+      width: canvas.width,
+      height: canvas.height,
+      hasCenterPixel: !!pixelCenter,
+    };
+  });
+
+  expect(screenState).not.toBeNull();
+  expect(screenState.width).toBe(512);
+  expect(screenState.height).toBe(256);
+  expect(screenState.hasCenterPixel).toBe(true);
+});

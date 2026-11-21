@@ -456,20 +456,33 @@ const SOLID_STATE_XRD_FALLBACK_SVG = `
         </linearGradient>
       </defs>
 
+      <!-- Radiation-Shielded Cabinet Enclosure -->
+      <rect x="18" y="16" width="504" height="236" rx="6" fill="#0d141e" stroke="#25354a" stroke-width="2" />
+      <rect x="22" y="20" width="496" height="228" rx="4" fill="#0a1018" />
+      <!-- Lead-Glass Observation Window Frame -->
+      <rect x="26" y="24" width="488" height="136" rx="3" fill="#0e1724" fill-opacity="0.45" stroke="#324660" stroke-dasharray="6 4" stroke-width="1.2" />
+      <!-- Safety Interlock & Containment Badge -->
+      <text x="500" y="36" fill="#8aa2b8" font-size="8" font-weight="bold" text-anchor="end" font-family="monospace">Pb Eq 0.5mm - INTERLOCKED</text>
+
       <!-- CNC Base Platform & Leveling Feet -->
       <rect x="25" y="235" width="490" height="15" rx="3" fill="#141c28" stroke="#2d3b4e" stroke-width="1.5" />
       <line x1="30" y1="239" x2="510" y2="239" stroke="#485c78" stroke-width="2" />
       <rect x="55" y="250" width="24" height="7" rx="2" fill="#d4af37" />
       <rect x="460" y="250" width="24" height="7" rx="2" fill="#d4af37" />
 
-      <!-- Goniometer Center Bearing Column (Center at x=230, y=145) -->
+      <!-- Goniometer Structural Stanchions & Center Bearing Column (Center at x=230, y=145) -->
+      <line x1="180" y1="235" x2="330" y2="105" stroke="#2c3c50" stroke-width="3" />
+      <line x1="195" y1="235" x2="265" y2="70" stroke="#2c3c50" stroke-width="2.5" />
+      <line x1="205" y1="180" x2="250" y2="180" stroke="#1f2d3d" stroke-width="2" />
       <rect x="220" y="145" width="20" height="90" rx="3" fill="#1b2535" stroke="#3d4f66" stroke-width="1.2" />
 
       <!-- Circular Goniometer Rail Arc (R = 125, Center = 230, 145) -->
       <path d="M 140 235 A 125 125 0 0 1 340 70" fill="none" stroke="#334458" stroke-width="8" stroke-linecap="round" />
       <path d="M 140 235 A 125 125 0 0 1 340 70" fill="none" stroke="#56d8f5" stroke-width="1.5" stroke-dasharray="3 7" opacity="0.6" />
 
-      <!-- Fixed X-Ray Source Assembly (Left-Upper, angled down at 35° toward P) -->
+      <!-- Fixed X-Ray Source Grounded Stanchion & Assembly -->
+      <line x1="85" y1="235" x2="85" y2="65" stroke="#2c3c50" stroke-width="4" />
+      <line x1="110" y1="235" x2="85" y2="160" stroke="#223042" stroke-width="2.5" />
       <g transform="translate(100, 54) rotate(35)">
         <rect x="-35" y="-16" width="70" height="32" rx="4" fill="url(#xrd-chassis)" stroke="#56d8f5" stroke-width="1.4" />
         <!-- Cooling Fins -->
@@ -515,13 +528,15 @@ const SOLID_STATE_XRD_FALLBACK_SVG = `
       </g>
       <text x="375" y="85" fill="#b3a9ff" font-size="11" text-anchor="middle" font-family="sans-serif">حسگر پراش (زاویه ۲θ)</text>
 
-      <!-- In-Chassis Diffractogram Screen (Right, x=340..485, y=160..225) -->
-      <rect x="340" y="160" width="145" height="65" rx="4" fill="#0b1018" stroke="#2a384c" stroke-width="1.2" />
-      <line x1="340" y1="178" x2="485" y2="178" stroke="#1c2838" stroke-width="1" />
-      <text x="348" y="173" fill="#56d8f5" font-size="9" font-weight="bold" font-family="sans-serif">۲θ = ۲۸٫۴° (۱۱۱)</text>
+      <!-- In-Chassis Diffractogram Screen (Right lower fascia, x=340..485, y=160..225) -->
+      <rect x="340" y="160" width="145" height="65" rx="4" fill="#0a1322" stroke="#22354c" stroke-width="1.2" />
+      <line x1="340" y1="178" x2="485" y2="178" stroke="#162334" stroke-width="1" />
+      <text x="348" y="174" fill="#56d8f5" font-size="9" font-weight="bold" font-family="monospace">2θ = 28.4°</text>
+      <text x="410" y="174" fill="#8aa2b8" font-size="8" font-family="monospace">θ = 14.2°</text>
+      <text x="480" y="174" fill="#f0edff" font-size="7" font-weight="bold" text-anchor="end" font-family="monospace">Si (111)</text>
       <!-- Trace Curve with Silicon peaks -->
       <path d="M 350 216 L 368 216 Q 374 216 376 186 Q 378 216 385 216 L 415 216 Q 420 216 422 196 Q 424 216 435 216 L 448 216 Q 452 216 454 204 Q 456 216 475 216" fill="none" stroke="#56d8f5" stroke-width="1.6" />
-      <text x="412" y="222" fill="#788fa6" font-size="8" text-anchor="middle" font-family="sans-serif">پراش‌پرتونگاشت Si (قله ۱۱۱)</text>
+      <text x="412" y="222" fill="#8ea8c4" font-size="7" text-anchor="middle" font-family="monospace">SCATTERING ANGLE 2θ (deg)</text>
     </svg>
   </div>
 `;
