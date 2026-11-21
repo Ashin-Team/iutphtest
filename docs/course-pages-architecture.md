@@ -1,14 +1,22 @@
-# Course Pages & 3D Optics Visualization Architecture
+# Course Pages & Scientific 3D Visualizations Architecture
+
+> **Freshness Marker:** Verified against `github/develop` at `dbda727640a67134c31b529cf0da800c1744c50f` on 2026-11-21 UTC.
 
 ## 1. Overview & System Purpose
 
-This document provides a factual, maintainer-grade reference for the reusable course presentation architecture, the physical 3D Optics Laboratory simulation, and the download management subsystem implemented in the IUT Physics Library (`Ashin-Team/iutphtest`).
+This document provides a factual, maintainer-grade reference for the reusable course presentation architecture, the six dedicated course-specific 3D scientific visualizations, and the download management subsystem implemented in the IUT Physics Library (`Ashin-Team/iutphtest`).
 
 ### Core Architecture Pillars
 
 1. **Reusable Course Presentation System (`src/coursePage.ts`):** A unified, non-blocking page engine powering dedicated detail views for all 11 curated courses (9 laboratory, 2 theory) defined in `src/collections.ts`.
-2. **Flagship 3D Optics Pilot (`src/courseVisuals/optics.ts`):** A physically coherent, borderless Three.js wave interference and Fraunhofer diffraction simulation for the Optics Laboratory (`lab-optics`, 17 published files).
-3. **Restrained Text-First Presentation & Grounded Editorial Copy (`src/coursePresentation.ts`):** Course hero copy is source-grounded in the curated resource catalog (`src/catalog.ts`), strictly describing available files and verified experiments rather than generic syllabus claims. Decorative topic chips (`.course-topics` / `.topic-pill`) have been completely eliminated. The 10 non-pilot courses use an elegant, restrained text-first layout (`visualKind: "text-only"`), completely eliminating speculative prose, synthetic artwork, and unverified mock visual scenes.
+2. **Dedicated 3D Scientific Visualizations (`src/courseVisuals/`):** Six courses feature dedicated, physically coherent, borderless Three.js simulations lazy-loaded via dynamic ES imports:
+   - `lab-optics` (`src/courseVisuals/optics.ts`): Young double-slit wave interference & Fraunhofer diffraction.
+   - `lab-physics-1` (`src/courseVisuals/physics1Projectile.ts`): Pasco ME-6825B ballistic projectile motion & photogates.
+   - `lab-physics-2` (`src/courseVisuals/physics2Induction.ts`): Faraday–Lenz electromagnetic induction, solenoid & galvanometer.
+   - `lab-physics-3` (`src/courseVisuals/physics3Expansion.ts`): Linear thermal expansion dilatometer & dial indicator gauge.
+   - `lab-advanced-physics` (`src/courseVisuals/advancedPhysicsFlight.ts`): Subsonic wind tunnel flight physics & aerodynamic balance.
+   - `lab-solid-state` (`src/courseVisuals/solidStateXrd.ts`): Bragg–Brentano powder X-ray diffractometer (XRD) & radiation cabinet.
+3. **Restrained Text-First Presentation & Grounded Editorial Copy (`src/coursePresentation.ts`):** Course hero copy is source-grounded in the curated resource catalog (`src/catalog.ts`), strictly describing available files and verified experiments rather than generic syllabus claims. Decorative topic chips (`.course-topics` / `.topic-pill`) have been completely eliminated. The 5 remaining courses (`lab-modern-physics`, `lab-chemistry`, `lab-nuclear-physics`, `modern-physics`, and `physics-3`) use an elegant, restrained text-first layout (`visualKind: "text-only"`), completely eliminating speculative prose, synthetic artwork, and unverified mock visual scenes.
 4. **Normalized Substring Search (`src/globalSearch.ts`):** Fast, deterministic substring search across courses and all 86 published resources with Arabic/Persian NFKC normalization, diacritic removal, and keyboard navigation (`Ctrl+K`, `Cmd+K`, `/`).
 5. **Centralized Download Manager (`src/downloadManager.ts`):** Centralized download verification, availability caching, hidden-iframe dispatch (`#download-frame`), and transient error recovery without full-page reloads.
 6. **Backward Compatibility Adapter (`src/main.ts`):** Preserves the bare `/library.html` route for existing bookmarks and automated tests, while steering primary homepage navigation cleanly toward educational collections (`#courses`).
@@ -22,7 +30,7 @@ This document provides a factual, maintainer-grade reference for the reusable co
 | URL Pattern | Engine | Purpose & Presentation |
 | :--- | :--- | :--- |
 | `/index.html` or `/` | `src/main.ts` | Homepage with original kinetic dipole hero, 11 educational collection cards, and global search. |
-| `/library.html?course=<slug>` | `src/coursePage.ts` | Dedicated course detail page. If `lab-optics`, mounts the 3D wave simulation; for the other 10 courses, renders a restrained text-first hero. |
+| `/library.html?course=<slug>` | `src/coursePage.ts` | Dedicated course detail page. If the course configures a `visualLoader` (the 6 3D courses), lazily mounts its respective 3D scientific visualization; for the other 5 courses, renders a restrained text-first hero. |
 | `/library.html` (bare) | `src/main.ts` | Backward-compatibility catalog displaying all 86 published resources across 11 courses. |
 | `/library.html?course=<invalid>` | `src/coursePage.ts` | Friendly Persian error boundary (`renderInvalidCourseError`) with a direct CTA returning to `#courses`. |
 | `/library.html?course=<slug>#resource-<id>` | `src/coursePage.ts` | Course deep link: scrolls directly to the target resource card and applies a temporary pulse highlight. |
@@ -58,19 +66,19 @@ The system catalogs exactly **11 courses** and **86 published resources** strict
 
 | # | Course Slug | Persian Title | Type | Level | Published Files | Hero Presentation |
 | :-: | :--- | :--- | :--- | :--- | :-: | :--- |
-| 1 | `lab-optics` | آزمایشگاه اپتیک | laboratory | کارشناسی | 17 | 3D Wave Interference Pilot (`3d-scene`) |
-| 2 | `lab-physics-1` | آزمایشگاه فیزیک پایه ۱ | laboratory | کارشناسی | 11 | 3D Projectile Motion Hero (`3d-scene`) |
-| 3 | `lab-physics-2` | آزمایشگاه فیزیک پایه ۲ | laboratory | کارشناسی | 10 | Restrained text-first (`text-only`) |
-| 4 | `lab-physics-3` | آزمایشگاه فیزیک ۳ | laboratory | کارشناسی | 2 | 3D Linear Thermal Expansion (`3d-scene`) |
-| 5 | `lab-advanced-physics` | آزمایشگاه فیزیک پیشرفته | laboratory | کارشناسی | 7 | Restrained text-first (`text-only`) |
-| 6 | `lab-solid-state` | آزمایشگاه حالت جامد | laboratory | کارشناسی | 15 | Restrained text-first (`text-only`) |
+| 1 | `lab-optics` | آزمایشگاه اپتیک | laboratory | کارشناسی | 17 | 3D Wave Interference Scene (`3d-scene`) |
+| 2 | `lab-physics-1` | آزمایشگاه فیزیک پایه ۱ | laboratory | کارشناسی | 11 | 3D Projectile Motion Scene (`3d-scene`) |
+| 3 | `lab-physics-2` | آزمایشگاه فیزیک پایه ۲ | laboratory | کارشناسی | 10 | 3D Faraday–Lenz Induction Scene (`3d-scene`) |
+| 4 | `lab-physics-3` | آزمایشگاه فیزیک پایه ۳ | laboratory | کارشناسی | 2 | 3D Linear Thermal Expansion Scene (`3d-scene`) |
+| 5 | `lab-advanced-physics` | آزمایشگاه فیزیک تکمیلی | laboratory | کارشناسی | 7 | 3D Flight Wind Tunnel Scene (`3d-scene`) |
+| 6 | `lab-solid-state` | آزمایشگاه حالت جامد | laboratory | کارشناسی | 15 | 3D Bragg–Brentano XRD Scene (`3d-scene`) |
 | 7 | `lab-modern-physics` | آزمایشگاه فیزیک جدید | laboratory | کارشناسی | 1 | Restrained text-first (`text-only`) |
-| 8 | `lab-chemistry` | آزمایشگاه شیمی عمومی | laboratory | کارشناسی | 14 | Restrained text-first (`text-only`) |
+| 8 | `lab-chemistry` | آزمایشگاه شیمی | laboratory | کارشناسی | 14 | Restrained text-first (`text-only`) |
 | 9 | `lab-nuclear-physics` | آزمایشگاه فیزیک هسته‌ای | laboratory | کارشناسی | 1 | Restrained text-first (`text-only`) |
 | 10 | `modern-physics` | فیزیک جدید | theory | کارشناسی | 7 | Restrained text-first (`text-only`) |
-| 11 | `physics-3` | فیزیک ۳ | theory | کارشناسی | 1 | Restrained text-first (`text-only`) |
+| 11 | `physics-3` | فیزیک پایه ۳ | theory | کارشناسی | 1 | Restrained text-first (`text-only`) |
 
-**Total Published Catalog Resources:** Exactly **86**.
+**Total Published Catalog Resources:** Exactly **86** (6 courses feature dedicated 3D scenes, 5 courses use restrained text-first layouts).
 
 ---
 
@@ -90,11 +98,14 @@ export interface CoursePresentation {
 ```
 
 - Decorative course-topic chips (`.course-topics` / `.topic-pill`) are completely eliminated from all course heroes; hero descriptions are concise, source-grounded statements of the actual indexed inventory.
-- Three laboratory courses configure `visualKind: "3d-scene"`:
+- Six courses configure `visualKind: "3d-scene"` with an explicit lazy `visualLoader` and custom static `fallbackSvg`:
   - `lab-optics`: Young's double-slit wave interference simulation (`src/courseVisuals/optics.ts`).
-  - `lab-physics-1`: Precision projectile launcher and ballistic trajectory simulation (`src/courseVisuals/physics1Projectile.ts`).
-  - `lab-physics-3`: Copper-rod linear thermal expansion dilatometer simulation (`src/courseVisuals/physics3Expansion.ts`).
-- The remaining 8 courses explicitly configure `visualKind: "text-only"` with no visual loader or synthetic graphic.
+  - `lab-physics-1`: Pasco ME-6825B projectile motion & photogates (`src/courseVisuals/physics1Projectile.ts`).
+  - `lab-physics-2`: Faraday–Lenz induction, moving magnet & galvanometer (`src/courseVisuals/physics2Induction.ts`).
+  - `lab-physics-3`: Linear thermal expansion dilatometer & dial gauge (`src/courseVisuals/physics3Expansion.ts`).
+  - `lab-advanced-physics`: Subsonic wind tunnel flight physics & aerodynamic balance (`src/courseVisuals/advancedPhysicsFlight.ts`).
+  - `lab-solid-state`: Bragg–Brentano powder X-ray diffractometer (XRD) (`src/courseVisuals/solidStateXrd.ts`).
+- The remaining 5 courses explicitly configure `visualKind: "text-only"` with no visual loader or synthetic graphic.
 
 ### 4.2 3D Visual Scene Interface (`src/courseVisuals/types.ts`)
 
@@ -123,18 +134,23 @@ To ensure optimal performance and prevent WebGL initialization from stalling use
 2. **Synchronous Catalog Render (`renderCatalog()`):** Resource cards and category filters are rendered immediately. Users can search, filter, and inspect files before any WebGL assets are evaluated.
 3. **Asynchronous Availability (`loadAvailability()`):** Centralized download availability is fetched in the background from `/api/resources` without blocking UI.
 4. **Lazy Visual Loading (`initHeroVisual()`):**
-   - If `visualKind === "3d-scene"`, dynamically imports `./courseVisuals/optics.js`.
-   - Checks `window.matchMedia("(prefers-reduced-motion: reduce)")`. If reduced motion is active, sets `state = "static"`, renders a single settled frame, and halts the animation loop.
-   - If WebGL initialization throws or the context cannot be created, catches error cleanly, unmounts the canvas, and reveals `.course-static-fallback` SVG without throwing or degrading page functionality.
+   - Retrieves the presentation via `getCoursePresentation(this.course.slug)`.
+   - If `pres.visualLoader` is defined, dynamically loads the course's visual module via `await pres.visualLoader()`.
+   - Calls `initCourseVisual(stage)` on the imported module to instantiate the `CourseVisualScene`.
+   - Checks `window.matchMedia("(prefers-reduced-motion: reduce)")`. If reduced motion is active, the scene transitions to `state = "static"`, renders a single settled frame, and halts the animation loop.
+   - If WebGL initialization throws or the context cannot be created, catches error cleanly, unmounts the canvas, sets `data-motion="static"`, and reveals `.course-static-fallback` SVG without throwing or degrading page functionality.
 
 ---
 
-## 6. Physical Model & Implementation of the Optics Simulation
+## 6. Physical Models & Implementations of Course Visualizations
 
-The 3D Optics simulation (`src/courseVisuals/optics.ts`) models a physical Young's double-slit wave interference apparatus on a machined steel optical bench, combining Fraunhofer single-slit diffraction envelopes with double-slit interference in the far-field approximation.
+All six course visual modules reside in `src/courseVisuals/<slug>.ts`, export an analytical scientific model and `initCourseVisual(container)`, implement `CourseVisualScene`, support `dispose()`, and degrade gracefully to static SVG fallbacks.
 
-### 6.1 Scientific Model & Apparatus Arrangement
+### 6.1 Optics Laboratory: Wave Interference & Fraunhofer Diffraction (`src/courseVisuals/optics.ts`)
 
+The Optics simulation models a physical Young's double-slit wave interference apparatus on a machined steel optical bench, combining Fraunhofer single-slit diffraction envelopes with double-slit interference in the far-field approximation.
+
+#### Scientific Model & Apparatus Arrangement
 The apparatus elements are arranged sequentially along the optical bench axis ($y = -0.6$, rail at $y = -1.8$):
 1. **Laser Emitter ($x = 3.2$):** A coherent monochromatic laser source rendered in false-colour cyan (`#56d8f5`) for high contrast and visual harmony with the departmental palette (distinguished from physical red 632.8 nm He-Ne emission).
 2. **Beam-Conditioning Optic ($x = 2.05$):** A precision brass mounting ring, holder post, and anti-reflective lens element serving as a schematic collimator / beam-expander stage that widens the beam into a coherent sheet spanning $z \in [-0.80, +0.80]$.
@@ -142,7 +158,6 @@ The apparatus elements are arranged sequentially along the optical bench axis ($
 4. **Observation Screen ($x = -3.20$):** Observation detector with analytical far-field fringe distribution.
 
 #### Mathematical Formulation
-
 1. **Fraunhofer Diffraction Factor (Single Slit):**
    For slit width $a$, wavelength $\lambda$, and angular position $\theta$:
    $$\beta = \frac{\pi a \sin\theta}{\lambda}, \quad \operatorname{sinc}(\beta) = \frac{\sin\beta}{\beta}$$
@@ -160,26 +175,120 @@ The apparatus elements are arranged sequentially along the optical bench axis ($
    - Second interference minimum: $\sin\theta_{\text{min}, 2} = 3\lambda / (2d) = 0.225 \implies z_{\text{min}, 2} \approx 1.016$ scene units.
    All destructive nulls and 3–5 bright fringe bands lie cleanly within the detector width ($[-1.2, +1.2]$).
 
-### 6.2 Key Scientific & Engineering Fixes
+- **Dedicated Tests:** `tests/optics.spec.js` (mathematical models, non-blocking render, geometry invariants, reduced motion, fallback SVG, GPU mesh inspection).
 
-- **Slit Geometry Invariants Aligned to Analytical Model:** The physical double-slit aperture width $a$ strictly derives from `OPTICS_CONSTANTS.slitWidth = 0.24` (fixing the prior $0.08$ visual discrepancy). Slit centers are symmetrically placed at $z = \pm d/2 = \pm 0.60$, yielding an exact central opaque divider width of $d - a = 0.96 \ge 0$ and outer wings of $0.48$, eliminating Z-fighting and geometry inversion.
-- **Incident Illumination Coherence:** Replaced the previous opaque mechanical slabs with a precision beam expander / collimator optic stage (featuring a brass mounting ring and subtle anti-reflective lens at $x = 2.05$). The expanded illumination forms a restrained, low-opacity coherent corridor spanning $z \in [-0.80, +0.80]$ that terminates cleanly at the barrier front surface ($x = 1.24$). Guided optical ray paths and thin planar wavefront lines trace coherent phase directly into both slit apertures without clipping through the opaque central divider.
-- **Outgoing Wavefront Coherence & Schematic Scaling:** Cylindrical wave arcs emerge with a shared phase reference directly from the two aperture coordinates $(x=1.20, z=\pm 0.60)$ and are focused cleanly toward the detector screen. Arc spacing is intentionally schematic and illustrative, explicitly dimensionless, and not optical scale (never mislabeled as literal 632.8 nm He-Ne laser wavelength), preserving educational legibility and preventing visual moiré artifacts.
-- **Detector Screen Visibility:** Open peripheral frame (top, bottom, side bars) leaving the detector screen face 100% visible from all camera angles without occlusion.
-- **Precomputed Texture Performance:** Pre-computes far-field Fraunhofer intensity distribution once onto a 2D offscreen canvas texture, eliminating per-frame pixel processing loops in `requestAnimationFrame`.
-- **PBR Materials & Lighting:** Balanced studio lighting across metallic/roughness PBR materials (optical rail, mounts, laser body, detector plate).
-- **Responsive Framing:** Dynamic aspect and width camera calculation on resize, preventing clipping or diorama-shrinking across mobile, tablet, and desktop viewports.
-- **State Synchronization & Lifecycle:** Canvas container exposes dynamic `data-motion` attribute (`running`, `static`, `paused`, `context-lost`, `disposed`) for accessibility and automated testing. Disconnects observers, cancels RAF, and disposes GPU resources on unmount.
-- **Lifecycle Cleanup on Disposal:** CoursePageView now cleanly unregisters window `popstate` listeners and clears pending anchor highlight timers in `dispose()`, preventing memory leaks and dangling DOM operations across page unmounts.
+---
+
+### 6.2 Physics Laboratory 1: Ballistic Projectile Motion (`src/courseVisuals/physics1Projectile.ts`)
+
+Simulates a physical ballistics workstation based on the Pasco ME-6825B projectile launcher, dual photogates, plumb-bob protractor, and carbon-paper impact pad.
+
+#### Scientific Model & Apparatus Arrangement
+1. **Steel Table Clamp & Vertical Stand Rod ($x = 52$):** Rigid bench mount with swivel collar and height adjustments.
+2. **Pasco Launcher Barrel:** Pivot assembly at launch angle $\theta$ (default 38°), cocking slots (Short, Medium, Long range), release trigger, and dual photogates for muzzle velocity measurement.
+3. **Ballistic Trajectory (Parabolic):**
+   - Launch velocity components: $v_{0x} = v_0 \cos\theta$, $v_{0y} = v_0 \sin\theta$
+   - Time to apex: $t_{\text{apex}} = \frac{v_0 \sin\theta}{g}$
+   - Apex height: $y_{\text{apex}} = y_0 + \frac{v_0^2 \sin^2\theta}{2g}$
+   - Total impact time: $t_{\text{impact}} = \frac{v_0 \sin\theta + \sqrt{v_0^2 \sin^2\theta + 2 g y_0}}{g}$
+   - Horizontal range: $R = v_0 \cos\theta \cdot t_{\text{impact}}$
+4. **Target Pad Assembly:** Carbon transfer paper over white recording paper on steel base plate at impact coordinate $R$, showing circular impact marks and metric crosshairs.
+5. **Stroboscopic Ghost Positions:** 4 intermediate trajectory points at fixed time offsets.
+
+- **Dedicated Tests:** `tests/physics1-projectile.spec.js` (parabolic math model, launch velocity solver, cycle sampling, 3D invariants, responsive framing).
+
+---
+
+### 6.3 Physics Laboratory 2: Faraday–Lenz Induction (`src/courseVisuals/physics2Induction.ts`)
+
+Simulates Faraday's and Lenz's laws of electromagnetic induction using a linear guide rail, permanent bar magnet, hollow copper solenoid, and a center-zero galvanometer.
+
+#### Scientific Model & Apparatus Arrangement
+1. **Permanent Bar Magnet:** Moving carriage on linear guide rail with distinct North (+X, red) and South (-X, blue) magnetic poles.
+2. **Magnetic Flux Linkage ($\Phi_B$):**
+   Modeled through the solenoid as a function of magnet position $x(t)$:
+   $$\Phi_B(x) = \frac{\Phi_0}{(1 + ((x - x_{\text{coil}})/w)^2)^{3/2}}$$
+3. **Induced Electromotive Force (EMF) & Lenz's Law:**
+   $$\mathcal{E} = -N \frac{d\Phi_B}{dt} = -N \frac{\partial \Phi_B}{\partial x} \frac{dx}{dt}$$
+   Current $I(t) = \mathcal{E}(t) / R_{\text{circuit}}$.
+4. **Center-Zero Galvanometer:** Dynamic pointer deflection angle directly proportional to induced current $I(t)$, deflecting in opposite directions during magnet approach and withdrawal.
+5. **Dynamic Flux Streamlines:** Field lines connecting magnet and coil brightening during motion.
+
+- **Dedicated Tests:** `tests/physics2-induction.spec.js`, `tests/physics2-responsive-framing.spec.js` (flux derivative, Lenz polarity, zero current at turnaround, galvanometer texture, mobile fit).
+
+---
+
+### 6.4 Physics Laboratory 3: Linear Thermal Expansion (`src/courseVisuals/physics3Expansion.ts`)
+
+Simulates a precision dilatometer measuring the linear thermal expansion coefficient ($\alpha$) of a copper rod enclosed in a steam jacket.
+
+#### Scientific Model & Apparatus Arrangement
+1. **Rigid Machine Rail with Dovetail Runners:** Fixed left clamp, leveling feet, and expansion guide.
+2. **Specimen Rod & Steam Jacket:** High-purity copper rod ($L_0 = 500\,\text{mm}$) inside a glass/metal steam jacket with cutaway viewing window and steam inlet/outlet ports.
+3. **Thermal Model & Dial Gauge:**
+   - Linear expansion: $\Delta L = \alpha \cdot L_0 \cdot \Delta T$
+   - Copper expansion coefficient: $\alpha = 1.68 \times 10^{-5}\,\text{K}^{-1}$
+   - Immersion thermometer tracking temperature from room temperature ($20^\circ\text{C}$) to steam equilibrium ($95^\circ\text{C}$).
+   - Dial indicator (0.01 mm resolution): Spring-loaded contact pin converting linear displacement $\Delta L$ into angular needle rotation:
+     $$\theta_{\text{dial}} = 2\pi \cdot \frac{\Delta L}{\text{pitch}}$$
+4. **Steam Vapor Plume:** Animated steam plume rising from exhaust port during active heating.
+
+- **Dedicated Tests:** `tests/physics3-expansion.spec.js` (linear expansion formula, dial angle calculations, thermal cycle phase transitions, responsive framing).
+
+---
+
+### 6.5 Advanced Physics Laboratory: Wind Tunnel Flight Physics (`src/courseVisuals/advancedPhysicsFlight.ts`)
+
+Simulates a subsonic closed-jet open-circuit educational wind tunnel investigating airfoil aerodynamics and boundary layer flow.
+
+#### Scientific Model & Apparatus Arrangement
+1. **Bellmouth Intake Nozzle & Flow Straightener:** Smooth contraction cone drawing ambient air into a rectangular transparent test section.
+2. **Cambered Airfoil Specimen (NACA 4-digit cross-section):**
+   - Pivot pin at quarter-chord ($c/4$) with protractor index setting angle of attack $\alpha \in [-5^\circ, +25^\circ]$.
+   - Dynamic pressure: $q = \frac{1}{2} \rho v^2$ (air density $\rho = 1.225\,\text{kg/m}^3$)
+   - Aerodynamic lift: $L = C_L(\alpha) \cdot q \cdot S$ (linear lift slope with stall modeling beyond $\alpha \approx 15^\circ$)
+   - Aerodynamic drag: $D = C_D(\alpha) \cdot q \cdot S$ (parabolic polar curve $C_D = C_{D0} + k C_L^2$)
+3. **Overhead Force Balance & Sector Meter:** Quadrant sector force balance measuring lift force $F_a$ with calibrated needle deflection.
+4. **Luminous Airflow Streamlines:** Dynamic particle streamlines illustrating acceleration over the upper suction surface and deceleration under the pressure surface.
+5. **Suction Fan & Conical Diffuser:** Downstream axial impeller fan with frame-rate-independent rotation.
+
+- **Dedicated Tests:** `tests/advanced-physics-flight.spec.js`, `tests/flight-responsive-framing.spec.js` (aerodynamic equations, pressure integrals, fan determinism, apparatus invariants, camera framing).
+
+---
+
+### 6.6 Solid State Physics Laboratory: Powder X-Ray Diffraction (`src/courseVisuals/solidStateXrd.ts`)
+
+Simulates a research-grade Bragg–Brentano ($\theta\text{–}2\theta$) powder X-ray diffractometer (XRD) enclosed in a lead-lined radiation safety cabinet.
+
+#### Scientific Model & Apparatus Arrangement
+1. **Radiation Shield Cabinet:** Aluminum structural framing, radiation interlock status, and dark lead-glass observation window ($Pb\,\text{Eq}\,0.5\,\text{mm}$).
+2. **Goniometer Assembly ($R = 125\,\text{mm}$):**
+   - Fixed X-ray source tube ($Cu\,K\alpha_1$, $\lambda = 1.54056\,\text{\AA}$) with primary collimator slit.
+   - Central motorized specimen stage rotating at angular speed $\theta$.
+   - Moving scintillation/semiconductor detector arm sweeping at angular speed $2\theta$.
+3. **Analytical Physics Model (Bragg's Law & Diamond Cubic Structure):**
+   - Interplanar spacing for cubic silicon lattice ($a = 5.43088\,\text{\AA}$):
+     $$d_{hkl} = \frac{a}{\sqrt{h^2 + k^2 + l^2}}$$
+   - Bragg diffraction condition:
+     $$\lambda = 2 d_{hkl} \sin\theta \implies 2\theta = 2 \arcsin\left(\frac{\lambda \sqrt{h^2 + k^2 + l^2}}{2 a}\right)$$
+   - Structure factor selection rules for diamond FCC lattice:
+     All $h,k,l$ must be all odd, or all even with $h+k+l = 4n$.
+   - Validated standard reference silicon peaks (NIST SRM 640f):
+     - $\text{Si}(111): 2\theta = 28.441^\circ$ (relative intensity 100%)
+     - $\text{Si}(220): 2\theta = 47.301^\circ$ (relative intensity 55%)
+     - $\text{Si}(311): 2\theta = 56.120^\circ$ (relative intensity 30%)
+4. **Real-Time Diffractogram Display:** On-chassis electronic CRT/LCD screen plotting measured intensity versus scattering angle $2\theta$ in synchrony with the goniometer sweep.
+
+- **Dedicated Tests:** `tests/solid-state-xrd.spec.js`, `tests/solid-state-xrd-responsive.spec.js` (Bragg's law, silicon reflection rules, NIST peak matching, goniometer kinematics, responsive framing).
 
 ---
 
 ## 7. Mobile Hero Integration & Whitespace Optimization
 
 On mobile viewports ($< 700\text{px}$):
-1. **Elimination of Dead Whitespace:** Removed contradictory `min-height: 380px/400px` constraints. The hero height is derived from content with a bounded stage (~$290\text{px}$), bringing the badge, title, and lead into natural proximity with the breadcrumb while eliminating the large empty dark void between the CTA and the resource catalog.
-2. **First-Fold Reachability:** The course catalog heading and first resource row appear on the first mobile screen fold ($y \le 600\text{px}$), with `scroll-margin-top: 24px` on `#catalog-section` for smooth anchor jumps.
-3. **Unified Composition:** The 3D canvas is embedded inside `.course-hero-lab-optics` behind a subtle linear top-to-bottom mask and balanced text scrim, eliminating detached stage boxes.
+1. **Elimination of Dead Whitespace:** Bounded hero stage heights (~$290\text{px}$ to $350\text{px}$) across all 3D courses and $280\text{px}$ for text-only heroes bring the badge, title, and lead into natural proximity with the breadcrumb while eliminating empty dark voids above the resource catalog.
+2. **First-Fold Reachability:** The course catalog heading and initial resource rows appear on the first mobile screen fold ($y \le 600\text{px}$), with `scroll-margin-top: 24px` on `#catalog-section` for smooth anchor jumps.
+3. **Unified Composition:** The 3D canvas is embedded inside `.course-hero-<slug>` behind a linear top-to-bottom mask (`linear-gradient(to bottom, #000 88%, transparent 100%)`) and balanced radial text scrim, eliminating detached stage boxes.
 4. **Adjacent Header Controls:** Semantic `.header-actions` flex container groups `#header-search-trigger` and `.mobile-nav-toggle` with a 10px visual gap, $\ge 44\text{px} \times 44\text{px}$ touch targets, and identical vertical centering at the end edge opposite the brand in Persian RTL.
 5. **Touch Safety:** Pointer hit-testing ensures all hero text, CTAs, and filter buttons are fully clickable ($\ge 44\text{px} \times 44\text{px}$).
 
@@ -201,25 +310,116 @@ The download architecture decouples file downloads from catalog rendering and re
 
 ## 9. Verification & Automated Test Suite
 
-All functionality is verified by Playwright tests running against production-built artifacts:
+The repository employs a **tiered validation strategy** balancing fast, deterministic remote CI with thorough local QA.
 
+### 9.1 Test Discovery vs. Execution
+
+Test counts should be derived dynamically via Playwright discovery tools rather than hardcoded into documentation:
 ```bash
-# Typecheck and build client and server
-npm run build
+# Discover all Playwright tests across repository
+npx playwright test --list
 
-# Run Playwright test suite
-npm test
+# Discover fast deterministic smoke tests (@smoke tag)
+npx playwright test --grep @smoke --list
+
+# Discover visual QA screenshot capture tests
+npx playwright test tests/visual-qa.spec.js --list
+
+# Validate smoke suite composition invariants
+node scripts/verify-smoke-selection.js
 ```
 
-### Test Suite Results
+### 9.2 Current Test Suite Inventory (as of `github/develop` commit `dbda727`)
 
-| Test File | Test Count | Status | Scope |
-| :--- | :-: | :-: | :--- |
-| `tests/optics.spec.js` | 12 | Passed | Math models (`sinc`, `diffraction`, `interference`), WebGL mount, non-blocking render, reduced motion, context loss recovery, fallback SVG, negative control, mobile bounds, physical aperture geometry & illumination invariants, incident planar guides replacing slabs, CoursePageView lifecycle disposal, GPU mesh scene graph inspection. |
-| `tests/ui.spec.js` | 37 | Passed | RTL layouts (320px to 1920px), multi-column grids, navigation, Persian search, empty state reset, 11 course routes, compatibility adapter, mobile hamburger drawer, adjacent header controls. |
-| `tests/hero.spec.js` | 9 | Passed | Kinetic dipole field mathematics, pointer bounded displacement, WebGL fallback, context loss recovery, responsive camera framing. |
-| `tests/motion.spec.js` | 13 | Passed | Page entrance motion, visibility observer pause/resume, availability preserving DOM focus, keyboard skip links, touch scroll. |
-| `tests/download.spec.js` | 3 | 2 Passed, 1 Skipped | Hidden-iframe download flow on `/library.html` and course detail page, XML parser, 503 retry, XSS defense. *(Live IUTBox smoke test skipped when env unset)* |
-| `tests/backend.spec.js` | 6 | Passed | HTTPS config enforcement, curated 86-file catalog data model validation, 4-level WebDAV path matching, health/download endpoints. |
-| `tests/challenger_stress_download.spec.js` | 6 | Passed | Concurrency stress testing, status code matrix (404/409/422 permanent disable), 503 transient retry, single-lock in-flight gate, surgical DOM focus. |
-| **Total** | **86** | **85 Passed, 1 Skipped** | **0 Failures across the entire repository.** |
+Dynamic test discovery (`npx playwright test --list`) enumerates **278 total test cases across 16 spec files**:
+
+| Test Spec File | Discovered Tests | Focus & Coverage Scope |
+| :--- | :-: | :--- |
+| `tests/optics.spec.js` | 13 | Analytical sinc/diffraction/interference models, WebGL mount, non-blocking render, reduced motion, fallback SVG, aperture geometry invariants. (Includes 4 `@smoke` tests). |
+| `tests/physics1-projectile.spec.js` | 11 | Analytical parabolic projectile trajectory, launch speed solver, Pasco ME-6825B apparatus invariants, stroboscopic positions, reduced motion. |
+| `tests/physics2-induction.spec.js` | 12 | Flux derivative, Lenz law induced polarity, turnaround null currents, hollow solenoid invariants, galvanometer texture. |
+| `tests/physics2-responsive-framing.spec.js` | 8 | Responsive camera framing for induction apparatus across 8 viewports (320px–1920px). |
+| `tests/physics3-expansion.spec.js` | 13 | Linear expansion equations ($\Delta L = \alpha L_0 \Delta T$), dial gauge angle calculations, steam jacket & specimen invariants. |
+| `tests/advanced-physics-flight.spec.js` | 9 | Dynamic pressure, airfoil lift/drag polar models, fan speed determinism, wind tunnel structural invariants. (Includes 1 `@smoke` test). |
+| `tests/flight-responsive-framing.spec.js` | 8 | Responsive camera framing for flight wind tunnel apparatus across 8 viewports. |
+| `tests/solid-state-xrd.spec.js` | 13 | Bragg's law, silicon FCC diamond cubic selection rules, NIST SRM 640f Si (111)/(220)/(311) peak matching, goniometer kinematics. (Includes 1 `@smoke` test). |
+| `tests/solid-state-xrd-responsive.spec.js` | 8 | Responsive camera framing for XRD radiation cabinet across 8 viewports. |
+| `tests/hero.spec.js` | 9 | Homepage magnetic dipole field vector mathematics, pointer interaction, WebGL fallback, context loss recovery. (Includes 2 `@smoke` tests). |
+| `tests/ui.spec.js` | 37 | RTL layout across 8 viewports, multi-column catalog grids, navigation, Persian search normalization, empty state reset, 11 course routes, compatibility adapter. (Includes 6 `@smoke` tests). |
+| `tests/backend.spec.js` | 6 | HTTPS configuration enforcement, 86-file/11-course catalog model validation, 4-level WebDAV path matching, health & download API endpoints. (Includes 4 `@smoke` tests). |
+| `tests/download.spec.js` | 3 | Hidden-iframe download flow, XML parser, 503 retry, live IUTBox smoke test. (Includes 1 `@smoke` test). |
+| `tests/challenger_stress_download.spec.js` | 6 | Concurrency stress testing, status code matrix (404/409/422 permanent disable), 503 retry, single-lock in-flight gate. |
+| `tests/motion.spec.js` | 13 | Page entrance motion, visibility observer pause/resume, availability preserving DOM focus, keyboard skip links. |
+| `tests/visual-qa.spec.js` | 74 | Automated screenshot capture across desktop, tablet, mobile viewports, animation states, reduced motion, and fallback SVG for all 6 course heroes and homepage hero. |
+| **Total Discovered Tests** | **278** | **Full repository test coverage across 16 spec files.** |
+
+### 9.3 Tiered CI Contract (<120-Second Remote Target; Heavy Tests Local)
+
+1. **Remote Fast Gate (`.github/workflows/verify.yml`):**
+   - Automatically executes on pull requests to `develop` or `main`, and on direct push to `develop`.
+   - Steps: `checkout` $\to$ Node.js 20 $\to$ `npm ci` $\to$ `npx playwright install --with-deps chromium` $\to$ `npm run build` $\to$ `node scripts/verify-smoke-selection.js` $\to$ `npm run test:smoke`.
+   - Executes exactly the **19 deterministic smoke tests** verifying catalog count (86 files/11 courses), security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants.
+   - **Operational Target:** Under 120 seconds execution time on GitHub Actions.
+   - Excludes heavy test batteries: `npm test` and `npm run test:visual` do NOT run in this fast gate.
+2. **Opt-In Full Remote Verification (`.github/workflows/full-verify.yml`):**
+   - On pull requests targeting `develop`: Executes only when the `run-full-ci` label is applied to the PR.
+   - On pull requests targeting `main` (release gate): Executes mandatory full suite (`npm test`).
+3. **Local QA Responsibilities (Author Gate):**
+   - Authors touching UI or 3D visuals run `npm run test:visual` locally to generate visual screenshots in `.local/` and manually inspect responsive framing and visual aesthetics before PR submission.
+   - Green automated tests never replace human visual inspection.
+
+---
+
+## 10. Actionable Guide: Adding a Future Course Hero
+
+When developing a dedicated 3D visualization for one of the remaining 5 text-only courses (`lab-modern-physics`, `lab-chemistry`, `lab-nuclear-physics`, `modern-physics`, or `physics-3`), follow this established procedure:
+
+1. **Verify Canonical Metadata (Read-Only):**
+   - Check course slug, Persian title, and resource inventory in `src/collections.ts` and `src/catalog.ts`. **Do not modify** `src/collections.ts` or `src/catalog.ts`.
+2. **Create Short-Lived Feature Branch:**
+   - Branch strictly from current `github/develop`:
+     ```bash
+     git fetch github
+     git checkout -b feat/course-<slug>-visual github/develop
+     ```
+3. **Implement Isolated Visual Scene:**
+   - Create a dedicated module: `src/courseVisuals/<descriptiveName>.ts`.
+   - Export an analytical mathematical model representing the curriculum-specific physical phenomenon (e.g. radioactive decay, Bohr atom, chemical kinetics).
+   - Implement the `CourseVisualScene` interface:
+     ```typescript
+     export class CourseVisualSimulation implements CourseVisualScene {
+       dispose(): void;
+       getState(): CourseVisualState;
+     }
+     ```
+   - Export entrypoint: `export async function initCourseVisual(container: HTMLElement): Promise<CourseVisualScene>`.
+   - Implement required lifecycle hooks: `IntersectionObserver` pause/resume, document `visibilitychange` pause, `prefers-reduced-motion` static frame, WebGL context loss recovery, and clean disposal of Three.js geometries/materials/textures.
+4. **Design Accessible Static Fallback SVG:**
+   - Craft a clean, accessible vector diagram depicting the experimental apparatus and key measurement annotations.
+   - Embed into a hidden fallback wrapper: `<div class="course-static-fallback" hidden aria-hidden="true"><svg ...>...</svg></div>`.
+5. **Register Scene in `src/coursePresentation.ts`:**
+   - Update the course's entry:
+     ```typescript
+     "<slug>": {
+       slug: "<slug>",
+       lead: "...",
+       visualKind: "3d-scene",
+       visualLoader: () => import("./courseVisuals/<descriptiveName>.js"),
+       fallbackSvg: MY_COURSE_FALLBACK_SVG,
+     }
+     ```
+6. **Add Scoped Styles in `src/style.css`:**
+   - Keep styles strictly namespaced to `.course-hero-<slug>`.
+   - Maintain responsive bounds: min-height 440px desktop, 290px–350px mobile.
+   - Do not modify global layout tokens, buttons, or shared navigation styling.
+7. **Write Dedicated Playwright Invariant Tests:**
+   - Create `tests/<slug>.spec.js` asserting analytical formula correctness, WebGL mount, context loss recovery, fallback SVG visibility, and responsive framing.
+   - Tag at most **ONE** fast, deterministic, critical assertion with `@smoke`.
+   - Add screenshot capture tests in `tests/visual-qa.spec.js`.
+8. **Local Verification:**
+   - Verify locally with `npm run build`, `node scripts/verify-smoke-selection.js`, `npm run test:smoke`, and `npm test`.
+   - Run `npm run test:visual` and manually inspect screenshots.
+9. **Submit PR & Follow Integration Workflow:**
+   - Push to `github` and open PR targeting `develop` (never `main`).
+   - Allow fast remote `verify` workflow to validate build and smoke tests.
+   - Merge PR on GitHub, then fast-forward mirror the exact merge commit SHA to Gitea `origin/develop`.
