@@ -1,5 +1,8 @@
 # IUTBox Public Share Inventory Re-Audit — Network & HTTP Protocol Evidence
 
+> [!NOTE]
+> **Audit Snapshot Notice:** This document represents empirical audit evidence captured on 2026-10-19 against Nextcloud WebDAV share `4sEf8iFHzTbo23e` on branch `audit/iutbox-inventory-reaudit-2026-10-20`. Retained unmodified as foundational audit evidence; see [`README.md`](../../../README.md) for current repository documentation.
+
 **Share URL**: `https://iutbox.iut.ac.ir/index.php/s/4sEf8iFHzTbo23e`  
 **DAV Root**: `https://iutbox.iut.ac.ir/public.php/dav/files/4sEf8iFHzTbo23e/`  
 **Audit Run Timestamps**: Start: `2026-10-19T21:14:01.957Z`, End: `2026-10-19T21:14:42.983Z`  

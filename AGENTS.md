@@ -41,8 +41,8 @@
 ### 1. Pre-PR / Feature Local Review (Author / Agent Gate)
 - Run `npm ci` where needed.
 - `npm run build`: compile TypeScript and Vite production assets.
-- `npm test`: execute the FULL Playwright suite (all 228 tests, unchanged semantics).
-- `npm run test:visual`: capture visual QA screenshots when touching UI or 3D visuals.
+- `npm test`: execute the FULL Playwright suite (discoverable via `npx playwright test --list`, unchanged semantics).
+- `npm run test:visual`: capture visual QA screenshots when touching UI or 3D visuals (`tests/visual-qa.spec.js`).
 - Inspect desktop and mobile screenshots manually; green automated tests never replace human visual review.
 - Never require or leak live IUTBox credentials or secrets for test runs; use existing mock WebDAV fixtures.
 - Verify that all 11 course routes remain accessible, navigation and search function correctly, the catalog count remains 86, and the download contract is intact.
@@ -52,8 +52,8 @@
 ### 2. GitHub PR targeting develop (Automated Fast Quality Gate)
 - Workflow: `.github/workflows/verify.yml` (check name: `verify`).
 - Executes: `npm ci`, `npx playwright install --with-deps chromium`, `npm run build`, `node scripts/verify-smoke-selection.js`, `npm run test:smoke`.
-- Fast signal (~2–3 minutes) on critical build, catalog integrity (86 items), security/URL rejection, WebDAV parser, download iframe contract, navigation, RTL, and hero fallback/invariant checks.
-- Does NOT execute the full 58-test visual QA screenshot battery by default.
+- Fast signal (<120s operational target) on critical build, catalog integrity (86 items), security/URL rejection, WebDAV parser, download iframe contract, navigation, RTL, and hero fallback/invariant checks.
+- Does NOT execute the full visual QA screenshot battery by default.
 - Passing smoke CI indicates basic build and critical checks passed; it does not replace local full validation or owner visual inspection.
 
 ### 3. GitHub develop Push (Automated Integration Confirmation)
@@ -63,7 +63,7 @@
 ### 4. GitHub Full Verification (Opt-In Label on develop PRs)
 - Workflow: `.github/workflows/full-verify.yml` (check name: `full-verify`).
 - Trigger on develop PR: Attach the `run-full-ci` label to the PR on GitHub.
-  - Automatically executes the complete 228-test suite (`npm test`) on GitHub Actions.
+  - Automatically executes the complete test suite (`npm test`) on GitHub Actions.
   - Every new commit pushed to a labeled PR (`synchronize`) re-triggers full verification against the latest HEAD.
   - Reopening a labeled PR also re-triggers full verification.
   - Removing or omitting the label skips the full suite, preserving fast routine feedback (~1.5–2 min).
@@ -88,13 +88,14 @@
 - Run `npm run build`, `npm run test:smoke`, and `npm test` before requesting review or integration.
 - Copyable test commands:
   - `npm run test:smoke` (fast deterministic smoke checks)
-  - `npm test` or `npm run test:full` (complete 228-test comprehensive suite)
-  - `npm run test:visual` (visual-qa 58 screenshot battery)
+  - `npm test` or `npm run test:full` (complete comprehensive suite)
+  - `npm run test:visual` (visual-qa screenshot capture battery)
   - `npm run build` (full TypeScript & Vite production build)
 
 # Agent Workflow / Safety
 - Always begin by reviewing `AGENTS.md`, `DESIGN.md`, `docs/branching.md`, and relevant source files before beginning work. Use installed workspace skills where applicable.
 - Work strictly in the user-assigned feature branch; never create or merge unrelated branches or deploy to production.
 - Do not redesign functioning components or add new external dependencies unless strictly necessary and justified.
+- Documentation-only PRs: Documentation updates must not introduce unrelated code, CSS, asset, or CI modifications. When explicitly pre-authorized by repository maintainers for docs-only tasks, a documentation PR targeting `develop` may be merged by an agent once all applicable required GitHub verification checks pass; production releases (`main`) and deployment always require explicit owner sign-off.
 - When live evidence contradicts earlier instructions, report the contradiction; do not overwrite working functionality to fit stale assumptions.
 - Notice: `AGENTS.md` provides enforceable guidelines for agents, but is NOT a substitute for GitHub/Gitea branch protection rules, code reviews, CI checks, or explicit owner approval.

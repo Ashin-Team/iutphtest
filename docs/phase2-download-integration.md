@@ -1,5 +1,8 @@
 # Phase 2 Milestone Report — IUTBox Direct Download Integration & Server Deployment
 
+> [!NOTE]
+> **Historical Document Note:** This report documents the Phase 2 milestone when the backend service was first integrated with an initial 10-resource dataset for the single Modern Physics Laboratory (`آز جدید`). The system has since expanded to 11 courses and 86 published resources with six 3D scientific visualizations. This document is preserved for historical protocol and integration record; see [`README.md`](../README.md) and [`docs/course-pages-architecture.md`](./course-pages-architecture.md) for current implementation.
+
 ## 1. Executive Summary
 
 This milestone adds a lightweight Node.js (TypeScript/ESM) backend to the existing Persian RTL Physics Library (`آز جدید`) so verified PDF resources can be downloaded directly from the configured IUTBox Nextcloud public share without:

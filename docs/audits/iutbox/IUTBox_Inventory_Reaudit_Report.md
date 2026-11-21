@@ -1,5 +1,8 @@
 # IUTBox Public Share Inventory Re-Audit & Evidence Report
 
+> [!NOTE]
+> **Audit Snapshot Notice:** This document represents empirical re-audit findings captured on 2026-10-19 on branch `audit/iutbox-inventory-reaudit-2026-10-20`. Retained unmodified as historical evidence; see [`README.md`](../../../README.md) for current repository architecture and documentation.
+
 **Target Public Share URL**: `https://iutbox.iut.ac.ir/index.php/s/4sEf8iFHzTbo23e`  
 **Target Public WebDAV Root**: `https://iutbox.iut.ac.ir/public.php/dav/files/4sEf8iFHzTbo23e/`  
 **Audit Snapshot Timestamp**: `2026-10-19T21:14:01.957Z` (Completed at `2026-10-19T21:14:42.983Z` UTC / local time `2026-10-20 00:44:42 IRST`)  

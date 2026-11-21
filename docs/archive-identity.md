@@ -1,5 +1,8 @@
 # Curated scientific archive identity
 
+> [!NOTE]
+> **Historical PR Note:** This document records the vector instrument backdrop refinement authored during `feature/motion-design` (commit `464ae41e2f60df50bce080e08eec64de98b0afdf`). The 2D wave hero referenced herein was subsequently replaced by the native 3D dipole hero sculpture (`src/hero/*`). Retained for historical design provenance.
+
 Refines `feature/motion-design` from `464ae41e2f60df50bce080e08eec64de98b0afdf`.
 
 The collection area now reads as an exhibit backdrop: a cropped engraved analog dial and a machined optical rim share the unused space beside the collection card. These are original vector studies of instrument forms. Restrained glass coatings, metal bands, scale ticks and soft edge masks provide material detail without introducing experiment-specific imagery, labels or controls.

@@ -54,19 +54,19 @@ git merge github/develop
 
 ### 4. Local Quality Gate
 
-Run build, smoke checks, and full automated test suite:
+Run build, smoke checks, and automated test suites:
 
 ```bash
 # Build TypeScript and Vite bundle
 npm run build
 
-# Run fast deterministic smoke suite (~11s locally)
+# Run fast deterministic smoke suite (~11–18s locally)
 npm run test:smoke
 
-# Run full comprehensive test suite (all 228 tests)
+# Run full comprehensive test suite (discoverable via npx playwright test --list)
 npm test
 
-# Run visual QA capture when touching UI or 3D visuals
+# Run visual QA capture when touching UI or 3D visuals (tests/visual-qa.spec.js)
 npm run test:visual
 ```
 
@@ -82,9 +82,11 @@ git push github feat/course-<slug>-visual
 
 Open a Pull Request on GitHub with base: `develop` (never `main`).
 
-GitHub Actions automatically executes the fast `verify` workflow (~1.5–2 minutes on CI, running `build` and `test:smoke`).
-For sensitive changes (shared rendering lifecycle, backend, download manager, or CI configuration), add the `run-full-ci` label to the GitHub PR. This triggers the complete 228-test suite (`full-verify`).
+GitHub Actions automatically executes the fast `verify` workflow (<120s operational target on CI, running `build` and `test:smoke`).
+For sensitive changes (shared rendering lifecycle, backend, download manager, or CI configuration), add the `run-full-ci` label to the GitHub PR. This triggers the complete Playwright test suite (`full-verify`).
 *Note on manual dispatch*: The manual "Run workflow" UI button (`workflow_dispatch`) registers only when a workflow file exists on the repository's default branch (`main`). Label-based triggering (`run-full-ci`) is the operational opt-in mechanism on `develop`.
+
+*Documentation-Only Changes*: Documentation PRs also target `develop`. They do not require visual captures or the `run-full-ci` label. When pre-authorized by maintainers, docs PRs may be merged to `develop` once the fast remote `verify` checks pass.
 
 ---
 
@@ -130,7 +132,7 @@ Both remotes must report the identical commit SHA.
 
 When all upcoming course features are verified on `develop`:
 1. Open PR on GitHub: `develop` -> `main`.
-2. Automated full CI suite (`full-verify` workflow running all 228 tests) executes and must pass completely.
+2. Automated full CI suite (`full-verify` workflow running the complete test suite) executes and must pass completely.
 3. Perform end-to-end user checks, visual inspection, and download validation.
 4. Obtain explicit repository owner sign-off.
 5. Merge PR with merge commit on GitHub.
