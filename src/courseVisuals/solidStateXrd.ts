@@ -76,6 +76,36 @@ export const XRD_CONSTANTS: XrdConstants = {
   referenceStandard: "NIST SRM 640f Silicon Powder Standard (Cu Kα1)",
 };
 
+export interface XrdCabinetBounds {
+  xMin: number;
+  xMax: number;
+  yMin: number;
+  yMax: number;
+  zMin: number;
+  zMax: number;
+  width: number;
+  height: number;
+  depth: number;
+  centerX: number;
+  centerY: number;
+  centerZ: number;
+}
+
+export const XRD_CABINET_BOUNDS: XrdCabinetBounds = {
+  xMin: -1.86,
+  xMax: 1.86,
+  yMin: -0.83,
+  yMax: 1.81,
+  zMin: -0.72,
+  zMax: 0.72,
+  width: 3.72,
+  height: 2.64,
+  depth: 1.44,
+  centerX: 0.0,
+  centerY: 0.49,
+  centerZ: 0.0,
+};
+
 export interface XrdPeakReference {
   hkl: [number, number, number];
   label: string;
@@ -576,6 +606,25 @@ export class SolidStateXrdScene implements CourseVisualScene {
   private initialSourceSlitWorld = new THREE.Vector3();
   private pivotWorld = new THREE.Vector3(0, 0.05, 0);
 
+  // Real Physical Structural Support & Mounting Meshes for Invariant Verification
+  public lowerBracketMesh!: THREE.Mesh;
+  public lowerCollarMesh!: THREE.Mesh;
+  public midSocketMesh!: THREE.Mesh;
+  public midCollarMesh!: THREE.Mesh;
+  public midStanchionMesh!: THREE.Mesh;
+  public midStanchionLen = 0;
+  public apexSocketMesh!: THREE.Mesh;
+  public apexCollarMesh!: THREE.Mesh;
+  public apexStanchionMesh!: THREE.Mesh;
+  public apexStanchionLen = 0;
+  public crossBraceMesh!: THREE.Mesh;
+
+  public srcBaseFlangeMesh!: THREE.Mesh;
+  public srcStanchionMesh!: THREE.Mesh;
+  public srcGussetMesh!: THREE.Mesh;
+  public srcSaddleMesh!: THREE.Mesh;
+  public srcClampBridgeMesh!: THREE.Mesh;
+
   // Invariant verification reference points & throttling
   private initialSourceExitPos = new THREE.Vector3();
   private lastAppliedSample = sampleXrdCycle(0);
@@ -887,6 +936,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const lowerBracket = new THREE.Mesh(lowerBracketGeo, chassisMaterial);
     lowerBracket.position.set(1.27, -0.81, -0.06);
     this.goniometerScaleGroup.add(lowerBracket);
+    this.lowerBracketMesh = lowerBracket;
 
     const lowerCollarGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.14, 16);
     this.disposables.push(lowerCollarGeo);
@@ -894,6 +944,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     lowerCollar.position.copy(pTrackLower);
     lowerCollar.rotation.z = lowerArcRad;
     this.goniometerScaleGroup.add(lowerCollar);
+    this.lowerCollarMesh = lowerCollar;
 
     // 2. Rear Diagonal A-Frame Stanchion (runner socket at (0.55, -0.81, -0.12) to arc at alpha = 42°)
     const midArcRad = (42.0 * Math.PI) / 180.0;
@@ -909,6 +960,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const midSocket = new THREE.Mesh(midSocketGeo, chassisMaterial);
     midSocket.position.copy(pBaseMid);
     this.goniometerScaleGroup.add(midSocket);
+    this.midSocketMesh = midSocket;
 
     const midCollarGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.12, 16);
     this.disposables.push(midCollarGeo);
@@ -916,6 +968,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     midCollar.position.copy(pTrackMid);
     midCollar.rotation.z = midArcRad;
     this.goniometerScaleGroup.add(midCollar);
+    this.midCollarMesh = midCollar;
 
     const midStanchion = createStrutMesh(
       pBaseMid,
@@ -925,6 +978,8 @@ export class SolidStateXrdScene implements CourseVisualScene {
       this.disposables,
     );
     this.goniometerScaleGroup.add(midStanchion);
+    this.midStanchionMesh = midStanchion;
+    this.midStanchionLen = pTrackMid.clone().sub(pBaseMid).length();
 
     // 3. Apex Support Stanchion (runner socket at (0.28, -0.81, -0.12) to arc apex at alpha = 75°)
     // Sits in static reserve zone (alpha >= 48°), far beyond max detector sweep (phi_out <= 47°)
@@ -941,6 +996,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const apexSocket = new THREE.Mesh(apexSocketGeo, chassisMaterial);
     apexSocket.position.copy(pBaseApex);
     this.goniometerScaleGroup.add(apexSocket);
+    this.apexSocketMesh = apexSocket;
 
     const apexCollarGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.12, 16);
     this.disposables.push(apexCollarGeo);
@@ -948,6 +1004,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     apexCollar.position.copy(pTrackApex);
     apexCollar.rotation.z = apexArcRad;
     this.goniometerScaleGroup.add(apexCollar);
+    this.apexCollarMesh = apexCollar;
 
     const apexStanchion = createStrutMesh(
       pBaseApex,
@@ -957,6 +1014,8 @@ export class SolidStateXrdScene implements CourseVisualScene {
       this.disposables,
     );
     this.goniometerScaleGroup.add(apexStanchion);
+    this.apexStanchionMesh = apexStanchion;
+    this.apexStanchionLen = pTrackApex.clone().sub(pBaseApex).length();
 
     // 4. Horizontal Cross-Brace Tie Rod connecting mid and apex stanchions at y = 0.35
     const tMid = (0.35 - pBaseMid.y) / (pTrackMid.y - pBaseMid.y);
@@ -972,6 +1031,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
       this.disposables,
     );
     this.goniometerScaleGroup.add(crossBrace);
+    this.crossBraceMesh = crossBrace;
 
     // Calibrated graduation tick marks along the ring (every 5° and 10°)
     const majorTickGeo = new THREE.BoxGeometry(0.07, 0.015, 0.02);
@@ -1070,6 +1130,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const srcBaseFlange = new THREE.Mesh(srcBaseFlangeGeo, chassisMaterial);
     srcBaseFlange.position.set(-1.45, -0.78, -0.12);
     this.sourceGroup.add(srcBaseFlange);
+    this.srcBaseFlangeMesh = srcBaseFlange;
 
     // Vertical structural upright column (Height = 1.83, centered at y = 0.105)
     const srcStanchionGeo = new THREE.BoxGeometry(0.12, 1.83, 0.12);
@@ -1077,6 +1138,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const srcStanchion = new THREE.Mesh(srcStanchionGeo, chassisMaterial);
     srcStanchion.position.set(-1.45, 0.105, -0.12);
     this.sourceGroup.add(srcStanchion);
+    this.srcStanchionMesh = srcStanchion;
 
     // Diagonal reinforcing gusset bracket from runner socket (-1.15, -0.81, -0.12) to column
     const pGussetBase = new THREE.Vector3(-1.15, -0.81, -0.12);
@@ -1089,6 +1151,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
       this.disposables,
     );
     this.sourceGroup.add(srcGusset);
+    this.srcGussetMesh = srcGusset;
 
     // Machined tube saddle clamp securely encircling rear tube housing
     const saddleGeo = new THREE.CylinderGeometry(0.20, 0.20, 0.14, 20);
@@ -1097,13 +1160,15 @@ export class SolidStateXrdScene implements CourseVisualScene {
     saddle.position.set(-1.45, 1.02, 0);
     saddle.quaternion.copy(tubeBody.quaternion);
     this.sourceGroup.add(saddle);
+    this.srcSaddleMesh = saddle;
 
     // Connector strut between column top and saddle clamp
     const clampBridgeGeo = new THREE.BoxGeometry(0.10, 0.10, 0.14);
     this.disposables.push(clampBridgeGeo);
     const clampBridge = new THREE.Mesh(clampBridgeGeo, chassisMaterial);
-    clampBridge.position.set(-1.45, 1.02, -0.06);
+    clampBridge.position.set(-1.45, 1.02, -0.07);
     this.sourceGroup.add(clampBridge);
+    this.srcClampBridgeMesh = clampBridge;
 
     // ------------------------------------------------------------------------
     // D. Specimen Goniometer & Powder Holder (Rotating about P = (0, 0.05, 0))
@@ -1218,7 +1283,7 @@ export class SolidStateXrdScene implements CourseVisualScene {
     const outerBracketGeo = new THREE.BoxGeometry(0.12, 0.05, 0.16);
     this.disposables.push(outerBracketGeo);
     const outerBracket = new THREE.Mesh(outerBracketGeo, steelSatinMaterial);
-    outerBracket.position.set(1.57, -0.02, -0.07);
+    outerBracket.position.set(1.53, -0.02, -0.07);
     this.detectorArmGroup.add(outerBracket);
 
     // Counterweight block on opposite side (-X local axis, offset in -Z)
@@ -1235,55 +1300,55 @@ export class SolidStateXrdScene implements CourseVisualScene {
     cwStrut.position.set(-0.16, -0.02, -0.07);
     this.detectorArmGroup.add(cwStrut);
 
-    // Detector head instrument housing (mounted at x = R + 0.08 = 1.63, so receiving slit at x = -0.08 sits at R = 1.55)
-    this.detectorHeadGroup.position.set(armLength + 0.08, 0, 0);
+    // Detector head instrument housing (mounted at x = R + 0.04 = 1.59, so receiving slit at x = -0.04 sits at R = 1.55)
+    this.detectorHeadGroup.position.set(armLength + 0.04, 0, 0);
 
-    const detBoxGeo = new THREE.BoxGeometry(0.32, 0.18, 0.16);
+    const detBoxGeo = new THREE.BoxGeometry(0.14, 0.15, 0.13);
     this.disposables.push(detBoxGeo);
     const detBox = new THREE.Mesh(detBoxGeo, chassisMaterial);
-    detBox.position.set(0.16, 0, 0);
+    detBox.position.set(0.07, 0, 0);
     this.detectorHeadGroup.add(detBox);
 
     // Beveled collar around detector front
-    const detCollarGeo = new THREE.CylinderGeometry(0.09, 0.11, 0.12, 18);
+    const detCollarGeo = new THREE.CylinderGeometry(0.085, 0.095, 0.07, 18);
     this.disposables.push(detCollarGeo);
     const detCollar = new THREE.Mesh(detCollarGeo, steelSatinMaterial);
     detCollar.rotation.z = Math.PI / 2;
-    detCollar.position.set(-0.02, 0, 0);
+    detCollar.position.set(0.00, 0, 0);
     this.detectorHeadGroup.add(detCollar);
 
-    // Receiving Soller slit entrance aperture (aperture face points inward toward P at local x = -0.08)
+    // Receiving Soller slit entrance aperture (aperture face points inward toward P at local x = -0.04)
     const recSlitGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.03, 16);
     this.disposables.push(recSlitGeo);
     const recSlit = new THREE.Mesh(recSlitGeo, darkAlloyMaterial);
     recSlit.rotation.z = Math.PI / 2;
-    recSlit.position.set(-0.08, 0, 0);
+    recSlit.position.set(-0.04, 0, 0);
     this.detectorHeadGroup.add(recSlit);
 
     // Physical detector slit locator (at receiving aperture face, distance R_detector = 1.55 from P)
     this.detectorSlitLocator = new THREE.Object3D();
     this.detectorSlitLocator.name = "detectorSlitLocator";
-    this.detectorSlitLocator.position.set(-0.08, 0, 0);
+    this.detectorSlitLocator.position.set(-0.04, 0, 0);
     this.detectorHeadGroup.add(this.detectorSlitLocator);
 
     // Local peak count indicator ring on detector head
-    const detRingGeo = new THREE.TorusGeometry(0.08, 0.015, 12, 24);
+    const detRingGeo = new THREE.TorusGeometry(0.075, 0.012, 12, 24);
     this.disposables.push(detRingGeo);
     const detIndicatorRing = new THREE.Mesh(detRingGeo, this.detectorIndicatorMaterial);
     detIndicatorRing.rotation.y = Math.PI / 2;
-    detIndicatorRing.position.set(0.08, 0, 0);
+    detIndicatorRing.position.set(0.04, 0, 0);
     this.detectorHeadGroup.add(detIndicatorRing);
 
     // Detector cable gland port on moving head
     const detGlandGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.04, 12);
     this.disposables.push(detGlandGeo);
     const detGlandMesh = new THREE.Mesh(detGlandGeo, steelSatinMaterial);
-    detGlandMesh.position.set(0.28, -0.08, -0.05);
+    detGlandMesh.position.set(0.09, -0.07, -0.04);
     this.detectorHeadGroup.add(detGlandMesh);
 
     this.cableDetGlandLocator = new THREE.Object3D();
     this.cableDetGlandLocator.name = "cableDetGlandLocator";
-    this.cableDetGlandLocator.position.set(0.28, -0.08, -0.05);
+    this.cableDetGlandLocator.position.set(0.09, -0.07, -0.04);
     this.detectorHeadGroup.add(this.cableDetGlandLocator);
 
     // Initialize the physical dynamic signal cable harness
@@ -1414,19 +1479,17 @@ export class SolidStateXrdScene implements CourseVisualScene {
     brassAccentMaterial: THREE.Material,
     amberIndicatorMaterial: THREE.Material,
   ): void {
-    // Cabinet enclosure bounds:
-    // W = 3.72 (x in [-1.86, 1.86])
-    // H = 2.64 (y in [-0.83, 1.81])
-    // D = 1.44 (z in [-0.72, 0.72])
-    const xMin = -1.86;
-    const xMax = 1.86;
-    const yMin = -0.83;
-    const yMax = 1.81;
-    const zMin = -0.72;
-    const zMax = 0.72;
-    const w = xMax - xMin; // 3.72
-    const h = yMax - yMin; // 2.64
-    const d = zMax - zMin; // 1.44
+    // Cabinet enclosure bounds derived from shared XRD_CABINET_BOUNDS constant
+    const b = XRD_CABINET_BOUNDS;
+    const xMin = b.xMin;
+    const xMax = b.xMax;
+    const yMin = b.yMin;
+    const yMax = b.yMax;
+    const zMin = b.zMin;
+    const zMax = b.zMax;
+    const w = b.width;
+    const h = b.height;
+    const d = b.depth;
 
     const frameMat = chassisMaterial;
     const panelMat = new THREE.MeshStandardMaterial({
@@ -2018,31 +2081,33 @@ export class SolidStateXrdScene implements CourseVisualScene {
 
     if (mode === "desktop") {
       // Desktop split layout (viewport >= 900px, visual occupying ~50% left stage)
-      // Elevated noble metrology angle showing sample surface, circular rail, and monitor
+      // Level architectural front-on metrology angle: zero X-azimuth eliminates horizontal rail skew,
+      // low elevation (y = 0.045) preserves sample disc face visibility while cutting keystone taper to < 2.5%
       const fov = 35;
       this.camera.fov = fov;
-      this.cameraLookTarget.set(0.06, 0.14, 0.0);
-      const camDir = new THREE.Vector3(0.05, 0.20, 1.0).normalize();
-      // Adjust distance when stage aspect is narrow (< 1.15) to maintain full apparatus containment
-      const aspectScale = stageAspect < 1.15 ? Math.min(1.25, 1.15 / stageAspect) : 1.0;
-      const fitDistance = 6.2 * aspectScale;
+      this.cameraLookTarget.set(0.0, 0.40, 0.0);
+      const camDir = new THREE.Vector3(0.0, 0.045, 1.0).normalize();
+      // Adjust distance when stage aspect is narrow (< 1.35) to maintain full apparatus containment
+      const aspectScale = stageAspect < 1.35 ? Math.min(1.45, 1.35 / stageAspect) : 1.0;
+      const fitDistance = 6.4 * aspectScale;
       this.cameraBasePosition.copy(this.cameraLookTarget).addScaledVector(camDir, fitDistance);
     } else if (mode === "tablet") {
       // Tablet single-column layout (700px <= viewport < 900px)
+      // Seamless match with desktop at 899px/900px breakpoint
       const fov = 35;
       this.camera.fov = fov;
-      this.cameraLookTarget.set(0.05, 0.10, 0.0);
-      const camDir = new THREE.Vector3(0.04, 0.18, 1.0).normalize();
-      const aspectScale = stageAspect < 1.15 ? Math.min(1.25, 1.15 / stageAspect) : 1.0;
-      const fitDistance = 6.2 * aspectScale;
+      this.cameraLookTarget.set(0.0, 0.38, 0.0);
+      const camDir = new THREE.Vector3(0.0, 0.045, 1.0).normalize();
+      const aspectScale = stageAspect < 1.35 ? Math.min(1.45, 1.35 / stageAspect) : 1.0;
+      const fitDistance = 6.4 * aspectScale;
       this.cameraBasePosition.copy(this.cameraLookTarget).addScaledVector(camDir, fitDistance);
     } else {
       // Mobile portrait layout (viewport < 700px): integrated behind Persian copy
       // Tight focus centered on specimen puck, detector arc, and beam interaction
       const fov = 38;
       this.camera.fov = fov;
-      this.cameraLookTarget.set(0.0, 0.12, 0.0);
-      const camDir = new THREE.Vector3(0.02, 0.18, 1.0).normalize();
+      this.cameraLookTarget.set(0.0, 0.16, 0.0);
+      const camDir = new THREE.Vector3(0.0, 0.06, 1.0).normalize();
       const fitDistance = 5.4;
       this.cameraBasePosition.copy(this.cameraLookTarget).addScaledVector(camDir, fitDistance);
     }
@@ -2352,15 +2417,22 @@ export class SolidStateXrdScene implements CourseVisualScene {
     this.diffractogramMesh.getWorldPosition(screenWorld);
     const diffractogramPanel = projectToNdc(screenWorld);
 
-    // Bounding corners covering full apparatus volume
-    const baseCorners = [
-      new THREE.Vector3(-1.8, -0.99, -0.7),
-      new THREE.Vector3(1.8, -0.99, -0.7),
-      new THREE.Vector3(-1.8, -0.85, 0.7),
-      new THREE.Vector3(1.8, -0.85, 0.7),
+    // Enclosure bounding corners derived from shared XRD_CABINET_BOUNDS constant
+    const b = XRD_CABINET_BOUNDS;
+    const enclosureCorners = [
+      new THREE.Vector3(b.xMin, b.yMin, b.zMin),
+      new THREE.Vector3(b.xMax, b.yMin, b.zMin),
+      new THREE.Vector3(b.xMin, b.yMax, b.zMin),
+      new THREE.Vector3(b.xMax, b.yMax, b.zMin),
+      new THREE.Vector3(b.xMin, b.yMin, b.zMax),
+      new THREE.Vector3(b.xMax, b.yMin, b.zMax),
+      new THREE.Vector3(b.xMin, b.yMax, b.zMax),
+      new THREE.Vector3(b.xMax, b.yMax, b.zMax),
     ].map(projectToNdc);
 
     const sourceTop = projectToNdc(geom.sourceExitWorld.clone().add(new THREE.Vector3(-0.25, 0.35, 0)));
+    const consoleTop = projectToNdc(screenWorld.clone().add(new THREE.Vector3(0, 0.37, 0)));
+    const consoleBottom = projectToNdc(screenWorld.clone().add(new THREE.Vector3(0, -0.37, 0)));
 
     const allCorners = [
       sampleCenter,
@@ -2370,7 +2442,9 @@ export class SolidStateXrdScene implements CourseVisualScene {
       detectorEnd,
       goniometerScale,
       diffractogramPanel,
-      ...baseCorners,
+      consoleTop,
+      consoleBottom,
+      ...enclosureCorners,
     ];
 
     let minNdcX = 1;
@@ -2531,47 +2605,74 @@ export class SolidStateXrdScene implements CourseVisualScene {
         ? this.lastAppliedSample.thetaDeg / this.lastAppliedSample.twoThetaDeg
         : 0.5;
 
-    // 9. Goniometer Support & Source Stanchion Connections (Metric Verification)
-    const lowerArcRad = (-35.0 * Math.PI) / 180.0;
-    const targetTrackLower = new THREE.Vector3(
-      XRD_CONSTANTS.detectorRadius * Math.cos(lowerArcRad),
-      0.05 + XRD_CONSTANTS.detectorRadius * Math.sin(lowerArcRad),
-      -0.06,
-    );
-    const lowerClampPos = new THREE.Vector3(1.27, -0.81, -0.06);
-    const lowerClampDistance = lowerClampPos.distanceTo(targetTrackLower);
+    // 9. Goniometer Support & Source Stanchion Connections (Metric Verification of Real 3D Meshes)
+    // A. Lower Rail Clamp: distance between lower mounting bracket and lower rail collar
+    const lowerBracketPos = new THREE.Vector3();
+    this.lowerBracketMesh.getWorldPosition(lowerBracketPos);
+    const lowerCollarPos = new THREE.Vector3();
+    this.lowerCollarMesh.getWorldPosition(lowerCollarPos);
+    const lowerClampDistance = lowerBracketPos.distanceTo(lowerCollarPos);
 
-    const midArcRad = (42.0 * Math.PI) / 180.0;
-    const targetTrackMid = new THREE.Vector3(
-      XRD_CONSTANTS.detectorRadius * Math.cos(midArcRad),
-      0.05 + XRD_CONSTANTS.detectorRadius * Math.sin(midArcRad),
-      -0.06,
+    // B. Mid Diagonal Stanchion: distance from strut bottom endpoint to socket, and top endpoint to rail collar
+    const midBottomWorld = this.midStanchionMesh.localToWorld(
+      new THREE.Vector3(0, -this.midStanchionLen * 0.5, 0),
     );
-    const midBasePos = new THREE.Vector3(0.55, -0.81, -0.12);
+    const midSocketPos = new THREE.Vector3();
+    this.midSocketMesh.getWorldPosition(midSocketPos);
+    const midStanchionBaseDistance = midBottomWorld.distanceTo(midSocketPos);
 
-    const apexArcRad = (75.0 * Math.PI) / 180.0;
-    const targetTrackApex = new THREE.Vector3(
-      XRD_CONSTANTS.detectorRadius * Math.cos(apexArcRad),
-      0.05 + XRD_CONSTANTS.detectorRadius * Math.sin(apexArcRad),
-      -0.06,
+    const midTopWorld = this.midStanchionMesh.localToWorld(
+      new THREE.Vector3(0, this.midStanchionLen * 0.5, 0),
     );
-    const apexBasePos = new THREE.Vector3(0.28, -0.81, -0.12);
+    const midCollarPos = new THREE.Vector3();
+    this.midCollarMesh.getWorldPosition(midCollarPos);
+    const midStanchionRailDistance = midTopWorld.distanceTo(midCollarPos);
 
-    // 10. Cabinet Enclosure Clearance from Moving Detector Assembly
-    const xMinEnc = -1.86;
-    const xMaxEnc = 1.86;
-    const yMinEnc = -0.83;
-    const yMaxEnc = 1.81;
-    const zMinEnc = -0.72;
-    const zMaxEnc = 0.72;
+    // C. Apex Stanchion: distance from strut bottom endpoint to socket, and top endpoint to rail collar
+    const apexBottomWorld = this.apexStanchionMesh.localToWorld(
+      new THREE.Vector3(0, -this.apexStanchionLen * 0.5, 0),
+    );
+    const apexSocketPos = new THREE.Vector3();
+    this.apexSocketMesh.getWorldPosition(apexSocketPos);
+    const apexStanchionBaseDistance = apexBottomWorld.distanceTo(apexSocketPos);
+
+    const apexTopWorld = this.apexStanchionMesh.localToWorld(
+      new THREE.Vector3(0, this.apexStanchionLen * 0.5, 0),
+    );
+    const apexCollarPos = new THREE.Vector3();
+    this.apexCollarMesh.getWorldPosition(apexCollarPos);
+    const apexStanchionRailDistance = apexTopWorld.distanceTo(apexCollarPos);
+
+    // D. Source Housing Stanchion:
+    // Base distance: bottom face of upright column to base flange mount footprint
+    const srcColBottomWorld = this.srcStanchionMesh.localToWorld(
+      new THREE.Vector3(0, -1.83 * 0.5, 0),
+    );
+    const srcFlangeBottomWorld = this.srcBaseFlangeMesh.localToWorld(
+      new THREE.Vector3(0, -0.06 * 0.5, 0),
+    );
+    const srcBaseDistance = srcColBottomWorld.distanceTo(srcFlangeBottomWorld);
+
+    // Saddle clamp distance: clamp bridge front face to saddle clamp center
+    const bridgeFrontWorld = this.srcClampBridgeMesh.localToWorld(
+      new THREE.Vector3(0, 0, 0.07),
+    );
+    const saddleCenterWorld = new THREE.Vector3();
+    this.srcSaddleMesh.getWorldPosition(saddleCenterWorld);
+    const saddleClampDistance = bridgeFrontWorld.distanceTo(saddleCenterWorld);
+
+    // 10. Cabinet Enclosure Clearance from WHOLE Moving Detector Assembly
+    // Uses actual axis-aligned bounding box of detectorArmGroup in world space
+    const encBounds = XRD_CABINET_BOUNDS;
+    const armBox = new THREE.Box3().setFromObject(this.detectorArmGroup);
 
     const enclosureClearance = {
-      minXClearance: detectorSlitWorld.x - xMinEnc,
-      maxXClearance: xMaxEnc - detectorSlitWorld.x,
-      minYClearance: detectorSlitWorld.y - yMinEnc,
-      maxYClearance: yMaxEnc - detectorSlitWorld.y,
-      minZClearance: detectorSlitWorld.z - zMinEnc,
-      maxZClearance: zMaxEnc - detectorSlitWorld.z,
+      minXClearance: armBox.min.x - encBounds.xMin,
+      maxXClearance: encBounds.xMax - armBox.max.x,
+      minYClearance: armBox.min.y - encBounds.yMin,
+      maxYClearance: encBounds.yMax - armBox.max.y,
+      minZClearance: armBox.min.z - encBounds.zMin,
+      maxZClearance: encBounds.zMax - armBox.max.z,
     };
 
     return {
@@ -2599,14 +2700,14 @@ export class SolidStateXrdScene implements CourseVisualScene {
       cableUpdateCount: this.cableUpdateCount,
       goniometerSupportErrors: {
         lowerClampDistance,
-        midStanchionRailDistance: 0.0,
-        midStanchionBaseDistance: 0.0,
-        apexStanchionRailDistance: 0.0,
-        apexStanchionBaseDistance: 0.0,
+        midStanchionRailDistance,
+        midStanchionBaseDistance,
+        apexStanchionRailDistance,
+        apexStanchionBaseDistance,
       },
       sourceSupportErrors: {
-        baseDistance: 0.0,
-        saddleClampDistance: 0.0,
+        baseDistance: srcBaseDistance,
+        saddleClampDistance,
       },
       enclosureClearance,
     };
@@ -2629,6 +2730,20 @@ export class SolidStateXrdScene implements CourseVisualScene {
       detectorHeadGroup: this.detectorHeadGroup,
       detectorArmGroup: this.detectorArmGroup,
       enclosureGroup: this.enclosureGroup,
+      lowerBracketMesh: this.lowerBracketMesh,
+      lowerCollarMesh: this.lowerCollarMesh,
+      midSocketMesh: this.midSocketMesh,
+      midCollarMesh: this.midCollarMesh,
+      midStanchionMesh: this.midStanchionMesh,
+      apexSocketMesh: this.apexSocketMesh,
+      apexCollarMesh: this.apexCollarMesh,
+      apexStanchionMesh: this.apexStanchionMesh,
+      crossBraceMesh: this.crossBraceMesh,
+      srcBaseFlangeMesh: this.srcBaseFlangeMesh,
+      srcStanchionMesh: this.srcStanchionMesh,
+      srcGussetMesh: this.srcGussetMesh,
+      srcSaddleMesh: this.srcSaddleMesh,
+      srcClampBridgeMesh: this.srcClampBridgeMesh,
       sceneChildrenCount: this.scene.children.length,
       lightingChildrenCount: this.lightingGroup.children.length,
       camera: this.camera,
