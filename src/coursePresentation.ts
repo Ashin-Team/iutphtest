@@ -4,10 +4,11 @@
  * Defines course-specific editorial copy and lazy-loaded visual configuration
  * without duplicating canonical course identity or resource catalogs.
  *
- * Six laboratory courses feature dedicated 3D visualizations: Optics (lab-optics),
+ * Seven laboratory courses feature dedicated 3D visualizations: Optics (lab-optics),
  * Physics 1 (lab-physics-1), Physics 2 (lab-physics-2), Physics 3 (lab-physics-3),
- * Advanced Physics (lab-advanced-physics), and Solid State (lab-solid-state).
- * The remaining five courses maintain a restrained, accessible text-first presentation.
+ * Advanced Physics (lab-advanced-physics), Solid State (lab-solid-state),
+ * and Modern Physics (lab-modern-physics).
+ * The remaining four courses maintain a restrained, accessible text-first presentation.
  */
 
 export interface CoursePresentation {
@@ -543,6 +544,107 @@ const SOLID_STATE_XRD_FALLBACK_SVG = `
   </div>
 `;
 
+const THOMSON_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 540 280" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="thomson-base-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4a1018" />
+          <stop offset="100%" stop-color="#24080c" />
+        </linearGradient>
+        <linearGradient id="thomson-coil-copper" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#b0522c" />
+          <stop offset="50%" stop-color="#e27c4b" />
+          <stop offset="100%" stop-color="#b0522c" />
+        </linearGradient>
+        <radialGradient id="thomson-bulb-glass" cx="50%" cy="50%" r="50%">
+          <stop offset="65%" stop-color="#141f2e" stop-opacity="0.1" />
+          <stop offset="92%" stop-color="#56d8f5" stop-opacity="0.25" />
+          <stop offset="100%" stop-color="#a0e4f8" stop-opacity="0.6" />
+        </radialGradient>
+        <linearGradient id="thomson-beam-glow" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#56d8f5" />
+          <stop offset="100%" stop-color="#b0eeff" />
+        </linearGradient>
+      </defs>
+
+      <!-- Floor Shadow -->
+      <ellipse cx="270" cy="262" rx="210" ry="12" fill="#000000" opacity="0.45" />
+
+      <!-- Instrument Base (Chassis & Plinth) -->
+      <rect x="110" y="228" width="320" height="26" rx="5" fill="url(#thomson-base-grad)" stroke="#6a1a24" stroke-width="1.5" />
+      <rect x="140" y="214" width="260" height="15" rx="3" fill="#360a10" stroke="#521018" stroke-width="1.2" />
+
+      <!-- Base Leveling Feet -->
+      <rect x="130" y="253" width="24" height="6" rx="2" fill="#18202c" />
+      <rect x="386" y="253" width="24" height="6" rx="2" fill="#18202c" />
+
+      <!-- Front Controls Panel -->
+      <rect x="155" y="233" width="230" height="16" rx="3" fill="#101722" stroke="#253244" stroke-width="1" />
+      <circle cx="180" cy="241" r="4.5" fill="#d92d3e" />
+      <circle cx="198" cy="241" r="4.5" fill="#1c2533" stroke="#485c74" stroke-width="1" />
+      <!-- Ammeter Gauge -->
+      <circle cx="340" cy="241" r="6" fill="#0a0f16" stroke="#42556d" stroke-width="1" />
+      <line x1="340" y1="241" x2="344" y2="237" stroke="#56d8f5" stroke-width="1.2" stroke-linecap="round" />
+      <text x="270" y="244" fill="#56d8f5" font-size="9" font-family="monospace" text-anchor="middle">I = 1.70 A | V = 250 V</text>
+
+      <!-- Far Helmholtz Coil (Rear Loop, Center 270, 115) -->
+      <ellipse cx="270" cy="115" rx="142" ry="78" fill="none" stroke="#243242" stroke-width="14" opacity="0.65" />
+      <ellipse cx="270" cy="115" rx="142" ry="78" fill="none" stroke="url(#thomson-coil-copper)" stroke-width="6" opacity="0.75" />
+      <ellipse cx="270" cy="115" rx="142" ry="78" fill="none" stroke="#607692" stroke-width="1.5" opacity="0.5" />
+
+      <!-- Coil Strut Supports & Socket Mount -->
+      <rect x="256" y="196" width="28" height="20" rx="3" fill="#1e2938" stroke="#364960" stroke-width="1.2" />
+      <line x1="128" y1="115" x2="128" y2="228" stroke="#2b3b4f" stroke-width="6" stroke-linecap="round" />
+      <line x1="412" y1="115" x2="412" y2="228" stroke="#2b3b4f" stroke-width="6" stroke-linecap="round" />
+
+      <!-- Central Glass Bulb (Center 270, 120, Radius 84) -->
+      <circle cx="270" cy="120" r="84" fill="url(#thomson-bulb-glass)" stroke="#56d8f5" stroke-width="1.8" stroke-opacity="0.85" />
+      <!-- Bulb Neck -->
+      <rect x="261" y="190" width="18" height="18" rx="2" fill="#56d8f5" fill-opacity="0.12" stroke="#56d8f5" stroke-width="1" />
+
+      <!-- Electron Gun Assembly at Bottom of Bulb (y = 176) -->
+      <rect x="238" y="172" width="30" height="12" rx="2" fill="#38495d" stroke="#56d8f5" stroke-width="1" />
+      <rect x="228" y="174" width="10" height="8" rx="1" fill="#1c2430" />
+      <circle cx="268" cy="178" r="2.5" fill="#56d8f5" />
+      <text x="220" y="198" fill="#a0c4e8" font-size="10" text-anchor="middle" font-family="sans-serif">تفنگ الکترونی</text>
+
+      <!-- Circular Electron Orbit inside Bulb (Radius 44, Center 270, 134) -->
+      <!-- Tangent at bottom (270, 178) moving upward/left -->
+      <circle cx="270" cy="134" r="44" fill="none" stroke="#2288cc" stroke-width="8" opacity="0.3" />
+      <circle cx="270" cy="134" r="44" fill="none" stroke="url(#thomson-beam-glow)" stroke-width="2.6" />
+      <!-- Beam Muzzle Exit Tangent Cue -->
+      <line x1="268" y1="178" x2="280" y2="178" stroke="#b0eeff" stroke-width="2" />
+
+      <!-- Diameter Measurement Slider & Indicators -->
+      <line x1="220" y1="134" x2="320" y2="134" stroke="#485c76" stroke-width="2" stroke-dasharray="3 3" />
+      <!-- Left Peg (x = 226, y = 134) -->
+      <line x1="226" y1="126" x2="226" y2="142" stroke="#56d8f5" stroke-width="3" stroke-linecap="round" />
+      <!-- Right Peg (x = 314, y = 134) -->
+      <line x1="314" y1="126" x2="314" y2="142" stroke="#56d8f5" stroke-width="3" stroke-linecap="round" />
+      <!-- Diameter dimension line -->
+      <line x1="226" y1="114" x2="314" y2="114" stroke="#b3a9ff" stroke-width="1.2" />
+      <polygon points="226,114 231,111 231,117" fill="#b3a9ff" />
+      <polygon points="314,114 309,111 309,117" fill="#b3a9ff" />
+      <text x="270" y="108" fill="#b3a9ff" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif">قطر مدار d ≈ ۸ cm</text>
+
+      <!-- Near Helmholtz Coil (Front Loop, Center 270, 132) -->
+      <ellipse cx="270" cy="132" rx="146" ry="80" fill="none" stroke="#182330" stroke-width="14" opacity="0.45" />
+      <ellipse cx="270" cy="132" rx="146" ry="80" fill="none" stroke="url(#thomson-coil-copper)" stroke-width="6" opacity="0.65" />
+      <ellipse cx="270" cy="132" rx="146" ry="80" fill="none" stroke="#7e94ad" stroke-width="1.6" opacity="0.85" />
+
+      <!-- Persian Labels & Annotations -->
+      <text x="460" y="44" fill="#a0c4e8" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">سیم‌پیچ‌های هلمهولتز</text>
+      <text x="460" y="60" fill="#7892ad" font-size="9" text-anchor="middle" font-family="monospace">N = 130 , R = 15 cm</text>
+      <line x1="412" y1="66" x2="370" y2="88" stroke="#4a5e78" stroke-width="1" stroke-dasharray="2 2" />
+
+      <text x="80" y="44" fill="#56d8f5" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">لامپ پرتو الکترونی</text>
+      <text x="80" y="60" fill="#7892ad" font-size="9" text-anchor="middle" font-family="sans-serif">محیط کم‌فشار هیدروژن</text>
+      <line x1="120" y1="64" x2="195" y2="88" stroke="#4a5e78" stroke-width="1" stroke-dasharray="2 2" />
+    </svg>
+  </div>
+`;
+
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
     slug: "lab-optics",
@@ -594,7 +696,9 @@ export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-modern-physics": {
     slug: "lab-modern-physics",
     lead: "دستورکار آزمایشگاه فیزیک جدید برای مراجعه به مراحل و توضیحات آزمایش‌های این درس.",
-    visualKind: "text-only",
+    visualKind: "3d-scene",
+    visualLoader: () => import("./courseVisuals/modernPhysicsThomson.js"),
+    fallbackSvg: THOMSON_FALLBACK_SVG,
   },
   "lab-chemistry": {
     slug: "lab-chemistry",

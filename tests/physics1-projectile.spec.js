@@ -586,11 +586,11 @@ test("optics and physics-3 pages remain unaffected and do not load physics 1 mod
   await expect(page.locator(".projectile-hero-canvas")).toHaveCount(0);
 });
 
-test("text-only course page (lab-modern-physics) never loads 3D visual or mounts stage", async ({
+test("text-only course page (lab-nuclear-physics) never loads 3D visual or mounts stage", async ({
   page,
 }) => {
-  await page.goto("/library.html?course=lab-modern-physics");
-  await expect(page.locator(".course-hero h1")).toHaveText("آزمایشگاه فیزیک جدید");
+  await page.goto("/library.html?course=lab-nuclear-physics");
+  await expect(page.locator(".course-hero h1")).toHaveText("آزمایشگاه فیزیک هسته‌ای");
   await expect(page.locator(".course-hero-stage")).toHaveCount(0);
   await expect(page.locator("canvas")).toHaveCount(0);
 });
