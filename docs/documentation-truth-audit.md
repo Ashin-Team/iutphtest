@@ -40,13 +40,13 @@ The repository now features:
 | 12 | `AGENTS.md` (§4.1, 4.2, 4.4, 7) | Declared fixed "all 228 tests" and "58-test visual QA screenshot battery". | Playwright discovery dynamically lists 278 tests; visual QA contains 74 tests. Pre-authorized docs merge clarified. | `npx playwright test --list`, `tests/visual-qa.spec.js` | Living | Edited | Replaced fragile static counts with dynamic discovery |
 | 13 | `docs/branching.md` (§4, 5, Release) | Fixed "all 228 tests" declared in quality gates and release steps. | Replaced with dynamic discovery wording; documented documentary PR workflow and fast-forward mirror checks. | `package.json`, `.github/workflows/` | Living | Edited | Updated quality gates and test commands |
 | 14 | `DESIGN.md` (§1, App A, App B, App C) | Stated homepage as "only 3D viewport", course heroes as "future", `.library-intro` as course template, and general 480px mobile height. | 6 course heroes live in `.course-hero-stage` (compact 290–350px mobile heights); `.library-intro` retained only on bare `/library.html`. | `src/style.css:1950-2560`, `src/coursePage.ts` | Living | Edited | Updated implementation details without changing design policy |
-| 15 | `UI_UX_MOBILE_ISSUES_REPORT.md` (Header) | Historical report on commit `de2e134d7f14393aea541dd7b1e201ee8889d911` on `main` without live context marker. | Historical snapshot; development on `develop` has addressed numerous mobile and layout behaviors. | `git log -1 de2e134` | Historical | Annotated | Added unobtrusive historical snapshot notice at top |
+| 15 | `UI_UX_MOBILE_ISSUES_REPORT.md` (Archival) | Historical report on commit `de2e134d7f14393aea541dd7b1e201ee8889d911` at repository root without archive separation. | Historical snapshot; moved to `docs/archive/UI_UX_MOBILE_ISSUES_REPORT.md` with minimal root pointer. | `git log -1 de2e134` | Historical | Archived | Moved to archive with updated relative links & root pointer |
 | 16 | `docs/implementation/iutbox-resource-migration-handoff.md` (Header & §A) | Historical stats cite "82 published, 4 held for review" from 2026-10-20 migration. | All 86 resources are now published on `develop`. | `src/catalog.ts:7-148` | Historical | Annotated | Added historical snapshot notice linking to current README |
 | 17 | `docs/phase2-download-integration.md` (Header) | Historical report citing initial 10-resource Phase 2 milestone for `lab-modern-physics`. | Historical snapshot; system now supports 11 courses and 86 resources. | `src/catalog.ts` | Historical | Annotated | Added historical snapshot notice linking to current README |
 | 18 | `docs/archive-identity.md` (Header) | Describes 2D wave hero and initial instrument fragments from commit `464ae41e2f60`. | 2D wave hero superseded by 3D dipole hero sculpture. | `src/hero/` | Historical | Annotated | Added historical snapshot notice linking to current README |
 | 19 | `docs/audits/iutbox/IUTBox_Inventory_Evidence.md` & `Reaudit_Report.md` | Audit captures from 2026-10-19 on branch `audit/iutbox-inventory-reaudit-2026-10-20`. | Foundational audit evidence preserved intact. | `docs/audits/iutbox/raw/` | Historical | Annotated | Added concise audit snapshot notice at top |
-| 20 | `src/coursePresentation.ts:7-8` (Doc comment) | Stale comment: "Optics Laboratory... and Physics Laboratory 3... feature dedicated 3D visualizations. The other 8 courses use a restrained... layout." | Six courses configure 3D visualizations; five courses are text-only. (SOURCE CODE READ-ONLY). | `src/coursePresentation.ts:544-619` | Source Comment | Flagged | Logged for future code-comment cleanup; src untouched |
-| 21 | `src/coursePage.ts:8-9` (Doc comment) | Stale comment: "Only Optics Laboratory (lab-optics) mounts the 3D scientific scene." | Engine mounts scenes for all 6 3D courses polymorphically. (SOURCE CODE READ-ONLY). | `src/coursePage.ts:215-245` | Source Comment | Flagged | Logged for future code-comment cleanup; src untouched |
+| 20 | `src/coursePresentation.ts:7-8` (Doc comment) | Stale comment: "Optics Laboratory... and Physics Laboratory 3... feature dedicated 3D visualizations. The other 8 courses use a restrained... layout." | Six courses configure 3D visualizations; five courses are text-first. | `src/coursePresentation.ts:544-619` | Source Comment | Resolved | Header comment synchronized with registry; zero code touched |
+| 21 | `src/coursePage.ts:8-9` (Doc comment) | Stale comment: "Only Optics Laboratory (lab-optics) mounts the 3D scientific scene." | Engine mounts scenes for all 6 3D courses polymorphically. | `src/coursePage.ts:215-245` | Source Comment | Resolved | Header comment synchronized with registry; zero code touched |
 
 ---
 
@@ -126,3 +126,21 @@ Added:
 ```
 
 Zero executable files, CSS, JavaScript, TypeScript, configurations, tests, dependencies, images, or JSON data were modified.
+
+---
+
+## 6. Documentation Cleanup & Source Comment Alignment (PR #11)
+
+- **Baseline Commit:** `d57056d19862eee52187de6c72222aaf2398233b` (PR #10 merge)
+- **Branch:** `fix/docs-mobile-archive-reduced-motion`
+
+### Key Actions Completed:
+1. **Historical Audit Archival:**
+   - Full historical UI/UX audit report relocated to `docs/archive/UI_UX_MOBILE_ISSUES_REPORT.md` (`git mv`) preserving git history, all 12 findings, measurements, and Persian body.
+   - Introductory relative links updated (`../../README.md`, `../course-pages-architecture.md`) and English/Persian archival context headers added.
+   - Minimal root pointer file retained at `UI_UX_MOBILE_ISSUES_REPORT.md` to ensure existing references resolve cleanly to the archive location.
+2. **Reduced-Motion & Fallback Separation:**
+   - Resolved conflation in `README.md` and `DESIGN.md`: clarified that `prefers-reduced-motion` renders a settled, stationary WebGL frame and halts the animation loop, whereas static SVG fallbacks are displayed when WebGL is unavailable or fails to initialize.
+3. **Source Documentation Comment Updates:**
+   - Updated top-of-file JSDoc headers in `src/coursePage.ts` and `src/coursePresentation.ts` to document all 6 3D courses and 5 text-first courses.
+   - Strictly comment-only: 0 lines of executable TypeScript, imports, exports, or types modified.

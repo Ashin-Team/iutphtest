@@ -4,8 +4,10 @@
  * Defines course-specific editorial copy and lazy-loaded visual configuration
  * without duplicating canonical course identity or resource catalogs.
  *
- * Optics Laboratory (lab-optics), Physics Laboratory 1 (lab-physics-1), and Physics Laboratory 3 (lab-physics-3) feature dedicated 3D visualizations.
- * The other 8 courses use a restrained, accessible text-first header presentation.
+ * Six laboratory courses feature dedicated 3D visualizations: Optics (lab-optics),
+ * Physics 1 (lab-physics-1), Physics 2 (lab-physics-2), Physics 3 (lab-physics-3),
+ * Advanced Physics (lab-advanced-physics), and Solid State (lab-solid-state).
+ * The remaining five courses maintain a restrained, accessible text-first presentation.
  */
 
 export interface CoursePresentation {

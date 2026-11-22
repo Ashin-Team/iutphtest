@@ -144,7 +144,7 @@ To ensure optimal performance and prevent WebGL initialization from stalling use
 
 ## 6. Physical Models & Implementations of Course Visualizations
 
-All six course visual modules reside in `src/courseVisuals/<slug>.ts`, export an analytical scientific model and `initCourseVisual(container)`, implement `CourseVisualScene`, support `dispose()`, and degrade gracefully to static SVG fallbacks.
+All six course visual modules reside in `src/courseVisuals/<slug>.ts`, export an analytical scientific model and `initCourseVisual(container)`, implement `CourseVisualScene`, support `dispose()`, and degrade gracefully to static SVG fallbacks if WebGL is unavailable.
 
 ### 6.1 Optics Laboratory: Wave Interference & Fraunhofer Diffraction (`src/courseVisuals/optics.ts`)
 

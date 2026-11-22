@@ -5,8 +5,9 @@
  * course-scoped search, and asynchronous download handling
  * for all 11 curated courses in the IUT Physics Library.
  *
- * Only Optics Laboratory (lab-optics) mounts the 3D scientific scene.
- * All other courses use a clean, focused, text-only academic layout.
+ * Six laboratory courses feature lazy-loaded 3D visualization modules,
+ * while five courses maintain a clean, focused, text-first academic layout.
+ * Visual scene selection and lifecycle are driven by the course presentation registry.
  */
 
 import {
