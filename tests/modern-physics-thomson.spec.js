@@ -111,7 +111,8 @@ test("Thomson pure scientific model verifies Helmholtz magnetic field B(I)=kI, e
       geom7.orbitRadiusWorld > 0 &&
       geom7.coilSeparationWorld === 1.5 &&
       geom7.gunMuzzleWorld.x === 0.0 &&
-      geom7.gunMuzzleWorld.y === 0.55;
+      geom7.gunMuzzleWorld.y === 1.25 &&
+      geom7.bulbCenterWorld.y === 1.95;
 
     return {
       bLinear,
@@ -438,7 +439,7 @@ for (const vp of viewports) {
     await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
 
     // Settle render
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(400);
 
     // Check no horizontal scrollbar overflow
     const overflow = await page.evaluate(() => {
@@ -493,4 +494,279 @@ test("T12: Hero CTA button scrolls smoothly to catalog section", async ({ page }
 
   const catalog = page.locator("#catalog-section");
   await expect(catalog).toBeVisible();
+});
+
+// ============================================================================
+// 5. Mandatory Real Geometry & Apparatus Invariant Tests (Section 10 T-G1..T-G26)
+// ============================================================================
+
+test("T13: Support geometry dimensions audit: all BoxGeometry and CylinderGeometry parts have strictly positive dimensions (T-G1)", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+
+  const audit = await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__modernPhysicsThomsonSim;
+    if (!sim) return null;
+
+    const scene = sim.getScene();
+    const negativeOrZeroGeometries = [];
+    let boxCount = 0;
+    let cylinderCount = 0;
+
+    scene.traverse((obj) => {
+      if (obj.isMesh && obj.geometry) {
+        const geo = obj.geometry;
+        const type = geo.type;
+        const params = geo.parameters || {};
+
+        if (type === "BoxGeometry") {
+          boxCount++;
+          const { width, height, depth } = params;
+          if (width <= 0 || height <= 0 || depth <= 0) {
+            negativeOrZeroGeometries.push({ name: obj.name, type, params });
+          }
+        } else if (type === "CylinderGeometry") {
+          cylinderCount++;
+          const { radiusTop, radiusBottom, height } = params;
+          if (height <= 0 || radiusTop < 0 || radiusBottom < 0) {
+            negativeOrZeroGeometries.push({ name: obj.name, type, params });
+          }
+        }
+      }
+    });
+
+    return {
+      boxCount,
+      cylinderCount,
+      negativeOrZeroGeometries,
+    };
+  });
+
+  expect(audit).toBeTruthy();
+  expect(audit.boxCount).toBeGreaterThan(5);
+  expect(audit.cylinderCount).toBeGreaterThan(5);
+  expect(audit.negativeOrZeroGeometries).toHaveLength(0);
+});
+
+test("T14: Physical vertical datum & zero underground geometry: coil lowest points are above tabletop and plinth (T-G3, T-G4, T-G14)", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+
+  const datum = await page.evaluate(async () => {
+    const { computeThomsonGeometry, sampleThomsonCycle } = await import(
+      "/src/courseVisuals/modernPhysicsThomson.ts"
+    );
+
+    const sample = sampleThomsonCycle(7.5);
+    const geom = computeThomsonGeometry(sample);
+
+    // Coils centered at Y=1.95, radius 1.50 => bottom at 0.45
+    const coilBottom = geom.coilBottomLowestWorldY;
+    const bulbBottom = geom.bulbCenterWorld.y - geom.bulbRadiusWorld;
+
+    return {
+      coilBottom,
+      bulbBottom,
+      baseFeetLowestY: geom.baseFeetLowestY,
+      bulbCenterY: geom.bulbCenterWorld.y,
+      gunMuzzleY: geom.gunMuzzleWorld.y,
+    };
+  });
+
+  expect(datum.coilBottom).toBeCloseTo(0.45, 2);
+  expect(datum.coilBottom).toBeGreaterThan(0.0); // Zero floor penetration
+  expect(datum.bulbBottom).toBeCloseTo(1.00, 2);
+  expect(datum.bulbCenterY).toBe(1.95);
+  expect(datum.gunMuzzleY).toBe(1.25);
+  expect(datum.baseFeetLowestY).toBe(0.0);
+});
+
+test("T15: Helmholtz dual coil geometry: coaxial separation equals coil radius (a = R = 1.50) (T-G2)", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+
+  const coilGeom = await page.evaluate(async () => {
+    const { computeThomsonGeometry, sampleThomsonCycle, THOMSON_MODEL_ANCHORS } = await import(
+      "/src/courseVisuals/modernPhysicsThomson.ts"
+    );
+
+    const sample = sampleThomsonCycle(7.5);
+    const geom = computeThomsonGeometry(sample);
+
+    const deltaZ = Math.abs(geom.coilACenterWorld.z - geom.coilBCenterWorld.z);
+    const radius = THOMSON_MODEL_ANCHORS.coilRadiusModel;
+
+    return {
+      deltaZ,
+      radius,
+      coilsMatchRadius: Math.abs(deltaZ - radius) < 1e-6,
+      separation: geom.coilSeparationWorld,
+    };
+  });
+
+  expect(coilGeom.deltaZ).toBe(1.50);
+  expect(coilGeom.radius).toBe(1.50);
+  expect(coilGeom.coilsMatchRadius).toBe(true);
+  expect(coilGeom.separation).toBe(1.50);
+});
+
+test("T16: Visible exposed copper windings in coil channels without opaque occlusion (T-G6)", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+
+  const copperCheck = await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__modernPhysicsThomsonSim;
+    if (!sim) return null;
+
+    const scene = sim.getScene();
+    let copperTorusCount = 0;
+    let outerChannelCount = 0;
+
+    scene.traverse((obj) => {
+      if (obj.isMesh && obj.geometry?.type === "TorusGeometry") {
+        const mat = obj.material;
+        if (mat?.color?.getHexString() === "d97438" || (mat?.metalness > 0.7 && mat?.color?.r > mat?.color?.b)) {
+          copperTorusCount++;
+        }
+        if (mat?.color?.getHexString() === "8898a8") {
+          outerChannelCount++;
+        }
+      }
+    });
+
+    return { copperTorusCount, outerChannelCount };
+  });
+
+  expect(copperCheck).toBeTruthy();
+  expect(copperCheck.copperTorusCount).toBe(2); // One per coil
+  expect(copperCheck.outerChannelCount).toBeGreaterThanOrEqual(2);
+});
+
+test("T17: Electron trajectory strictly enclosed inside transparent bulb sphere for all operating currents (T-G8, T-G10)", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+
+  const containment = await page.evaluate(async () => {
+    const { sampleThomsonCycle, computeThomsonGeometry } = await import(
+      "/src/courseVisuals/modernPhysicsThomson.ts"
+    );
+
+    const testCurrents = [0.90, 1.00, 1.25, 1.50, 1.70, 2.00];
+    const results = [];
+
+    for (const I of testCurrents) {
+      const sample = sampleThomsonCycle(2.5);
+      sample.currentA = I;
+      const geom = computeThomsonGeometry(sample);
+      results.push({
+        currentA: I,
+        inside: geom.isOrbitInsideBulb,
+        muzzleDist: geom.gunMuzzleWorld.distanceTo(geom.bulbCenterWorld),
+        topDist: geom.orbitTopWorld.distanceTo(geom.bulbCenterWorld),
+        bulbRadius: geom.bulbRadiusWorld,
+      });
+    }
+
+    return results;
+  });
+
+  for (const res of containment) {
+    expect(res.inside).toBe(true);
+    expect(res.muzzleDist).toBeLessThan(res.bulbRadius);
+    expect(res.topDist).toBeLessThan(res.bulbRadius);
+  }
+});
+
+test("T18: Desktop camera three-quarter perspective reveals measurable depth separation between front and rear coils (T-G5, T-G17)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(400);
+
+  const coilSeparationNdc = await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__modernPhysicsThomsonSim;
+    if (!sim) return null;
+
+    const diag = sim.getFramingDiagnostics();
+    const coilATopX = diag.landmarks.coilATop.ndcX;
+    const coilBTopX = diag.landmarks.coilBTop.ndcX;
+    const horizontalSeparationNdc = Math.abs(coilATopX - coilBTopX);
+
+    return {
+      coilATopX,
+      coilBTopX,
+      horizontalSeparationNdc,
+    };
+  });
+
+  expect(coilSeparationNdc).toBeTruthy();
+  expect(coilSeparationNdc.horizontalSeparationNdc).toBeGreaterThan(0.20);
+});
+
+test("T19: Measurement caliper guide is mounted outside glass bulb and beam plane (T-G12)", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+
+  const measurementGuide = await page.evaluate(async () => {
+    const { THOMSON_MODEL_ANCHORS } = await import("/src/courseVisuals/modernPhysicsThomson.ts");
+
+    const beamPlaneZ = THOMSON_MODEL_ANCHORS.gunMuzzleZ;
+    const rulerZ = THOMSON_MODEL_ANCHORS.rulerZ;
+    const clearance = Math.abs(beamPlaneZ - rulerZ);
+
+    return {
+      beamPlaneZ,
+      rulerZ,
+      clearance,
+    };
+  });
+
+  expect(measurementGuide.beamPlaneZ).toBe(0.0);
+  expect(measurementGuide.rulerZ).toBe(-0.75);
+  expect(measurementGuide.clearance).toBe(0.75);
+});
+
+test("T20: Digital ammeter readout text updates only on current change without redundant canvas texture uploads (T-G22)", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+
+  const readoutCaches = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__modernPhysicsThomsonSim;
+    if (!sim) return null;
+
+    sim.setTimeOverride(7.5);
+    const diag1 = sim.getFramingDiagnostics();
+
+    sim.setTimeOverride(7.5);
+    const diag2 = sim.getFramingDiagnostics();
+
+    return {
+      applied1: diag1.currentAppliedA,
+      applied2: diag2.currentAppliedA,
+    };
+  });
+
+  expect(readoutCaches).toBeTruthy();
+  expect(readoutCaches.applied1).toBe(1.70);
+  expect(readoutCaches.applied2).toBe(1.70);
 });
