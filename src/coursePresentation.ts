@@ -572,66 +572,69 @@ const THOMSON_FALLBACK_SVG = `
       <ellipse cx="270" cy="262" rx="210" ry="12" fill="#000000" opacity="0.45" />
 
       <!-- Instrument Base (Chassis & Plinth) -->
-      <rect x="110" y="228" width="320" height="26" rx="5" fill="url(#thomson-base-grad)" stroke="#6a1a24" stroke-width="1.5" />
-      <rect x="140" y="214" width="260" height="15" rx="3" fill="#360a10" stroke="#521018" stroke-width="1.2" />
+      <rect x="110" y="232" width="320" height="22" rx="4" fill="url(#thomson-base-grad)" stroke="#6a1a24" stroke-width="1.5" />
+      <rect x="130" y="222" width="280" height="12" rx="3" fill="#2d080e" stroke="#521018" stroke-width="1.2" />
 
       <!-- Base Leveling Feet -->
-      <rect x="130" y="253" width="24" height="6" rx="2" fill="#18202c" />
-      <rect x="386" y="253" width="24" height="6" rx="2" fill="#18202c" />
+      <rect x="130" y="254" width="24" height="6" rx="2" fill="#18202c" />
+      <rect x="386" y="254" width="24" height="6" rx="2" fill="#18202c" />
 
       <!-- Front Controls Panel -->
-      <rect x="155" y="233" width="230" height="16" rx="3" fill="#101722" stroke="#253244" stroke-width="1" />
-      <circle cx="180" cy="241" r="4.5" fill="#d92d3e" />
-      <circle cx="198" cy="241" r="4.5" fill="#1c2533" stroke="#485c74" stroke-width="1" />
+      <rect x="155" y="236" width="230" height="14" rx="3" fill="#101722" stroke="#253244" stroke-width="1" />
+      <circle cx="180" cy="243" r="4" fill="#d92d3e" />
+      <circle cx="198" cy="243" r="4" fill="#1c2533" stroke="#485c74" stroke-width="1" />
       <!-- Ammeter Gauge -->
-      <circle cx="340" cy="241" r="6" fill="#0a0f16" stroke="#42556d" stroke-width="1" />
-      <line x1="340" y1="241" x2="344" y2="237" stroke="#56d8f5" stroke-width="1.2" stroke-linecap="round" />
-      <text x="270" y="244" fill="#56d8f5" font-size="9" font-family="monospace" text-anchor="middle">I = 1.70 A | V = 250 V</text>
+      <circle cx="340" cy="243" r="5.5" fill="#0a0f16" stroke="#42556d" stroke-width="1" />
+      <line x1="340" y1="243" x2="344" y2="239" stroke="#56d8f5" stroke-width="1.2" stroke-linecap="round" />
+      <text x="270" y="246" fill="#56d8f5" font-size="9" font-family="monospace" text-anchor="middle">I = 1.70 A | V = 250 V</text>
 
-      <!-- Far Helmholtz Coil (Rear Loop, Center 270, 115) -->
-      <ellipse cx="270" cy="115" rx="142" ry="78" fill="none" stroke="#243242" stroke-width="14" opacity="0.65" />
-      <ellipse cx="270" cy="115" rx="142" ry="78" fill="none" stroke="url(#thomson-coil-copper)" stroke-width="6" opacity="0.75" />
-      <ellipse cx="270" cy="115" rx="142" ry="78" fill="none" stroke="#607692" stroke-width="1.5" opacity="0.5" />
+      <!-- Helmholtz Dual Coils (Symmetrical Frontal View, Center 270, 118, R = 104) -->
+      <!-- Coaxial Coils overlapping straight-on with exposed copper and perimeter clamps -->
+      <circle cx="270" cy="118" r="106" fill="none" stroke="#2a3a4c" stroke-width="8" opacity="0.7" />
+      <circle cx="270" cy="118" r="104" fill="none" stroke="url(#thomson-coil-copper)" stroke-width="5" />
+      <circle cx="270" cy="118" r="102" fill="none" stroke="#8898a8" stroke-width="1.8" />
+      <circle cx="270" cy="118" r="106" fill="none" stroke="#8898a8" stroke-width="1.8" />
 
-      <!-- Coil Strut Supports & Socket Mount -->
-      <rect x="256" y="196" width="28" height="20" rx="3" fill="#1e2938" stroke="#364960" stroke-width="1.2" />
-      <line x1="128" y1="115" x2="128" y2="228" stroke="#2b3b4f" stroke-width="6" stroke-linecap="round" />
-      <line x1="412" y1="115" x2="412" y2="228" stroke="#2b3b4f" stroke-width="6" stroke-linecap="round" />
+      <!-- Perimeter Clamp Brackets with Brass Fasteners -->
+      <rect x="266" y="10" width="8" height="10" rx="1" fill="#2c3848" stroke="#d4a044" stroke-width="1" />
+      <rect x="266" y="216" width="8" height="10" rx="1" fill="#2c3848" stroke="#d4a044" stroke-width="1" />
+      <rect x="162" y="114" width="10" height="8" rx="1" fill="#2c3848" stroke="#d4a044" stroke-width="1" />
+      <rect x="368" y="114" width="10" height="8" rx="1" fill="#2c3848" stroke="#d4a044" stroke-width="1" />
 
-      <!-- Central Glass Bulb (Center 270, 120, Radius 84) -->
-      <circle cx="270" cy="120" r="84" fill="url(#thomson-bulb-glass)" stroke="#56d8f5" stroke-width="1.8" stroke-opacity="0.85" />
-      <!-- Bulb Neck -->
-      <rect x="261" y="190" width="18" height="18" rx="2" fill="#56d8f5" fill-opacity="0.12" stroke="#56d8f5" stroke-width="1" />
+      <!-- Coil Bottom Cradle Saddle resting on Plinth Deck -->
+      <rect x="254" y="210" width="32" height="14" rx="2" fill="#202c3c" stroke="#3d5068" stroke-width="1.2" />
 
-      <!-- Electron Gun Assembly at Bottom of Bulb (y = 176) -->
-      <rect x="238" y="172" width="30" height="12" rx="2" fill="#38495d" stroke="#56d8f5" stroke-width="1" />
-      <rect x="228" y="174" width="10" height="8" rx="1" fill="#1c2430" />
-      <circle cx="268" cy="178" r="2.5" fill="#56d8f5" />
-      <text x="220" y="198" fill="#a0c4e8" font-size="10" text-anchor="middle" font-family="sans-serif">تفنگ الکترونی</text>
+      <!-- Central Glass Bulb (Center 270, 118, Radius 66) -->
+      <circle cx="270" cy="118" r="66" fill="url(#thomson-bulb-glass)" stroke="#56d8f5" stroke-width="1.6" stroke-opacity="0.85" />
+      <!-- Bulb Neck & Socket Collar -->
+      <rect x="262" y="184" width="16" height="24" rx="2" fill="#56d8f5" fill-opacity="0.12" stroke="#56d8f5" stroke-width="1" />
+      <rect x="256" y="208" width="28" height="14" rx="2" fill="#1b2535" stroke="#334458" stroke-width="1.2" />
 
-      <!-- Circular Electron Orbit inside Bulb (Radius 44, Center 270, 134) -->
-      <!-- Tangent at bottom (270, 178) moving upward/left -->
-      <circle cx="270" cy="134" r="44" fill="none" stroke="#2288cc" stroke-width="8" opacity="0.3" />
-      <circle cx="270" cy="134" r="44" fill="none" stroke="url(#thomson-beam-glow)" stroke-width="2.6" />
-      <!-- Beam Muzzle Exit Tangent Cue -->
-      <line x1="268" y1="178" x2="280" y2="178" stroke="#b0eeff" stroke-width="2" />
+      <!-- Vertical Ceramic Stem inside neck up to gun barrel -->
+      <line x1="270" y1="208" x2="270" y2="167" stroke="#e0e8f0" stroke-width="4" stroke-linecap="round" />
 
-      <!-- Diameter Measurement Slider & Indicators -->
-      <line x1="220" y1="134" x2="320" y2="134" stroke="#485c76" stroke-width="2" stroke-dasharray="3 3" />
-      <!-- Left Peg (x = 226, y = 134) -->
-      <line x1="226" y1="126" x2="226" y2="142" stroke="#56d8f5" stroke-width="3" stroke-linecap="round" />
-      <!-- Right Peg (x = 314, y = 134) -->
-      <line x1="314" y1="126" x2="314" y2="142" stroke="#56d8f5" stroke-width="3" stroke-linecap="round" />
-      <!-- Diameter dimension line -->
-      <line x1="226" y1="114" x2="314" y2="114" stroke="#b3a9ff" stroke-width="1.2" />
-      <polygon points="226,114 231,111 231,117" fill="#b3a9ff" />
-      <polygon points="314,114 309,111 309,117" fill="#b3a9ff" />
-      <text x="270" y="108" fill="#b3a9ff" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif">قطر مدار d ≈ ۸ cm</text>
+      <!-- Horizontal Hollow Electron Gun Assembly at (270, 163) -->
+      <rect x="248" y="159" width="22" height="8" rx="2" fill="#70849c" stroke="#56d8f5" stroke-width="1" />
+      <!-- Hollow Exit Aperture -->
+      <ellipse cx="270" cy="163" rx="2.5" ry="4" fill="#090e16" stroke="#85f4ff" stroke-width="1" />
+      <circle cx="253" cy="163" r="1.8" fill="#ff8833" />
+      <text x="232" y="174" fill="#a0c4e8" font-size="9" text-anchor="end" font-family="sans-serif">تفنگ الکترونی</text>
 
-      <!-- Near Helmholtz Coil (Front Loop, Center 270, 132) -->
-      <ellipse cx="270" cy="132" rx="146" ry="80" fill="none" stroke="#182330" stroke-width="14" opacity="0.45" />
-      <ellipse cx="270" cy="132" rx="146" ry="80" fill="none" stroke="url(#thomson-coil-copper)" stroke-width="6" opacity="0.65" />
-      <ellipse cx="270" cy="132" rx="146" ry="80" fill="none" stroke="#7e94ad" stroke-width="1.6" opacity="0.85" />
+      <!-- Circular Electron Orbit inside Bulb (Radius 36, Center 270, 127) -->
+      <!-- Tangent at bottom (270, 163) curving upward -->
+      <circle cx="270" cy="127" r="36" fill="none" stroke="#1888dd" stroke-width="6" opacity="0.35" />
+      <circle cx="270" cy="127" r="36" fill="none" stroke="url(#thomson-beam-glow)" stroke-width="2.4" />
+
+      <!-- Diameter Measurement Caliper & Dimension Readout -->
+      <line x1="234" y1="127" x2="306" y2="127" stroke="#485c76" stroke-width="1.5" stroke-dasharray="3 3" />
+      <!-- Caliper Pegs -->
+      <line x1="234" y1="120" x2="234" y2="134" stroke="#56d8f5" stroke-width="2.5" stroke-linecap="round" />
+      <line x1="306" y1="120" x2="306" y2="134" stroke="#56d8f5" stroke-width="2.5" stroke-linecap="round" />
+      <!-- Dimension Line -->
+      <line x1="234" y1="84" x2="306" y2="84" stroke="#b3a9ff" stroke-width="1.2" />
+      <polygon points="234,84 239,81 239,87" fill="#b3a9ff" />
+      <polygon points="306,84 301,81 301,87" fill="#b3a9ff" />
+      <text x="270" y="78" fill="#b3a9ff" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif">قطر مدار d ≈ ۸ cm</text>
 
       <!-- Persian Labels & Annotations -->
       <text x="460" y="44" fill="#a0c4e8" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">سیم‌پیچ‌های هلمهولتز</text>

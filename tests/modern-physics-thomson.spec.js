@@ -689,7 +689,7 @@ test("T17: Electron trajectory strictly enclosed inside transparent bulb sphere 
   }
 });
 
-test("T18: Desktop camera three-quarter perspective reveals measurable depth separation between front and rear coils (T-G5, T-G17)", async ({
+test("T18: Fixed straight-on frontal camera orientation (yaw=pitch=roll=0), symmetrical silhouette, zero mouse sensitivity, and full base visibility (T-G5, T-G17)", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -697,25 +697,55 @@ test("T18: Desktop camera three-quarter perspective reveals measurable depth sep
   await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
   await page.waitForTimeout(400);
 
-  const coilSeparationNdc = await page.evaluate(() => {
+  const frontalAudit = await page.evaluate(() => {
     const stage = document.querySelector(".course-hero-stage");
     const sim = stage?.__modernPhysicsThomsonSim;
     if (!sim) return null;
 
     const diag = sim.getFramingDiagnostics();
+    const rot = diag.cameraRotation;
+
+    // Symmetrical silhouette: front and rear coils align straight-on along X
     const coilATopX = diag.landmarks.coilATop.ndcX;
     const coilBTopX = diag.landmarks.coilBTop.ndcX;
-    const horizontalSeparationNdc = Math.abs(coilATopX - coilBTopX);
+    const horizontalSymmetryDelta = Math.abs(coilATopX - coilBTopX);
+
+    // Full base visibility: base bottom and feet well within safe NDC bounds (minNdcY >= -0.84)
+    const baseBottomY = diag.landmarks.baseBottom.ndcY;
+    const frontFeetBottomY = diag.landmarks.frontFeetBottom.ndcY;
+    const minNdcY = diag.bounds.minNdcY;
+
+    // Simulate mouse move across stage to verify zero mouse parallax / sensitivity
+    const heroEl = document.querySelector(".course-hero") || stage;
+    heroEl.dispatchEvent(new MouseEvent("mousemove", { clientX: 200, clientY: 100 }));
+    const rootRotX = sim.rootGroup?.rotation?.x ?? 0;
+    const rootRotY = sim.rootGroup?.rotation?.y ?? 0;
 
     return {
-      coilATopX,
-      coilBTopX,
-      horizontalSeparationNdc,
+      pitch: rot.x,
+      yaw: rot.y,
+      roll: rot.z,
+      horizontalSymmetryDelta,
+      baseBottomY,
+      frontFeetBottomY,
+      minNdcY,
+      isFullyContained: diag.isFullyContained,
+      rootRotX,
+      rootRotY,
     };
   });
 
-  expect(coilSeparationNdc).toBeTruthy();
-  expect(coilSeparationNdc.horizontalSeparationNdc).toBeGreaterThan(0.20);
+  expect(frontalAudit).toBeTruthy();
+  expect(Math.abs(frontalAudit.pitch)).toBeLessThan(1e-4);
+  expect(Math.abs(frontalAudit.yaw)).toBeLessThan(1e-4);
+  expect(Math.abs(frontalAudit.roll)).toBeLessThan(1e-4);
+  expect(frontalAudit.horizontalSymmetryDelta).toBeLessThan(1e-4);
+  expect(frontalAudit.baseBottomY).toBeGreaterThanOrEqual(-0.84);
+  expect(frontalAudit.frontFeetBottomY).toBeGreaterThanOrEqual(-0.84);
+  expect(frontalAudit.minNdcY).toBeGreaterThanOrEqual(-0.84);
+  expect(frontalAudit.isFullyContained).toBe(true);
+  expect(frontalAudit.rootRotX).toBe(0);
+  expect(frontalAudit.rootRotY).toBe(0);
 });
 
 test("T19: Measurement caliper guide is mounted outside glass bulb and beam plane (T-G12)", async ({
@@ -729,18 +759,22 @@ test("T19: Measurement caliper guide is mounted outside glass bulb and beam plan
 
     const beamPlaneZ = THOMSON_MODEL_ANCHORS.gunMuzzleZ;
     const rulerZ = THOMSON_MODEL_ANCHORS.rulerZ;
+    const bulbRadius = THOMSON_MODEL_ANCHORS.bulbRadius;
     const clearance = Math.abs(beamPlaneZ - rulerZ);
 
     return {
       beamPlaneZ,
       rulerZ,
+      bulbRadius,
       clearance,
+      isOutsideBulb: Math.abs(rulerZ) > bulbRadius,
     };
   });
 
   expect(measurementGuide.beamPlaneZ).toBe(0.0);
-  expect(measurementGuide.rulerZ).toBe(-0.75);
-  expect(measurementGuide.clearance).toBe(0.75);
+  expect(measurementGuide.rulerZ).toBe(-1.05);
+  expect(measurementGuide.clearance).toBe(1.05);
+  expect(measurementGuide.isOutsideBulb).toBe(true);
 });
 
 test("T20: Digital ammeter readout text updates only on current change without redundant canvas texture uploads (T-G22)", async ({
@@ -769,4 +803,123 @@ test("T20: Digital ammeter readout text updates only on current change without r
   expect(readoutCaches).toBeTruthy();
   expect(readoutCaches.applied1).toBe(1.70);
   expect(readoutCaches.applied2).toBe(1.70);
+});
+
+test("T21: Structural load path and zero side slabs audit: saddles support coils solidly and large side slabs are absent", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+
+  const structureAudit = await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__modernPhysicsThomsonSim;
+    if (!sim) return null;
+
+    const scene = sim.getScene();
+    let hasLargeSideSlabs = false;
+    let saddleCount = 0;
+    let tieRodCount = 0;
+
+    scene.traverse((obj) => {
+      if (obj.isMesh && obj.geometry) {
+        const geo = obj.geometry;
+        if (geo.type === "BoxGeometry") {
+          const { width, height, depth } = geo.parameters || {};
+          // Check for eliminated large side slabs: width ≈ 0.10, height > 1.5, depth > 1.5
+          if (width >= 0.08 && width <= 0.15 && height > 1.4 && depth > 1.4) {
+            hasLargeSideSlabs = true;
+          }
+          // Saddle boxes: width ≈ 0.32, height ≈ 0.11, depth ≈ 0.20
+          if (Math.abs(width - 0.32) < 0.05 && Math.abs(height - 0.11) < 0.05) {
+            saddleCount++;
+          }
+        } else if (geo.type === "CylinderGeometry") {
+          const { radiusTop, height } = geo.parameters || {};
+          // Tie rods: radius ≈ 0.024, height/length ≈ 1.50
+          if (Math.abs(radiusTop - 0.024) < 0.01 && Math.abs(height - 1.50) < 0.1) {
+            tieRodCount++;
+          }
+        }
+      }
+    });
+
+    return {
+      hasLargeSideSlabs,
+      saddleCount,
+      tieRodCount,
+    };
+  });
+
+  expect(structureAudit).toBeTruthy();
+  expect(structureAudit.hasLargeSideSlabs).toBe(false); // Slabs completely removed!
+  expect(structureAudit.saddleCount).toBe(2); // Two saddles (front and rear)
+  expect(structureAudit.tieRodCount).toBe(4); // 4 authentic spacer tie rods
+});
+
+test("T22: Hollow electron gun barrel with clear exit aperture and ceramic support stem touching barrel underside with zero gap", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+
+  const gunAudit = await page.evaluate(async () => {
+    const { THOMSON_MODEL_ANCHORS } = await import("/src/courseVisuals/modernPhysicsThomson.ts");
+
+    const muzzleY = THOMSON_MODEL_ANCHORS.gunMuzzleY;
+    const barrelRadius = THOMSON_MODEL_ANCHORS.gunBarrelRadius;
+    const stemTopY = THOMSON_MODEL_ANCHORS.gunStemTopY;
+    const barrelUndersideY = muzzleY - barrelRadius;
+    const gap = Math.abs(stemTopY - barrelUndersideY);
+
+    return {
+      muzzleY,
+      barrelRadius,
+      stemTopY,
+      barrelUndersideY,
+      gap,
+    };
+  });
+
+  expect(gunAudit.muzzleY).toBe(1.25);
+  expect(gunAudit.barrelRadius).toBe(0.065);
+  expect(gunAudit.stemTopY).toBe(1.185);
+  expect(gunAudit.barrelUndersideY).toBe(1.185);
+  expect(gunAudit.gap).toBe(0); // Zero gap contact!
+});
+
+test("T23: Electron beam TubeGeometry optimization: zero geometry object allocations during RAF hold loops", async ({
+  page,
+}) => {
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+
+  const bufferAudit = await page.evaluate(async () => {
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage?.__modernPhysicsThomsonSim;
+    if (!sim) return null;
+
+    // Apply hold state
+    sim.setTimeOverride(7.5);
+    const coreGeo1 = sim.beamCoreMesh?.geometry;
+    const haloGeo1 = sim.beamHaloMesh?.geometry;
+
+    // Re-apply same hold state multiple times (simulating consecutive RAF loops during hold)
+    for (let i = 0; i < 10; i++) {
+      sim.setTimeOverride(7.5);
+    }
+
+    const coreGeo2 = sim.beamCoreMesh?.geometry;
+    const haloGeo2 = sim.beamHaloMesh?.geometry;
+
+    return {
+      sameCoreInstance: coreGeo1 === coreGeo2,
+      sameHaloInstance: haloGeo1 === haloGeo2,
+      vertexCount: coreGeo1?.getAttribute("position")?.count ?? 0,
+    };
+  });
+
+  expect(bufferAudit.sameCoreInstance).toBe(true);
+  expect(bufferAudit.sameHaloInstance).toBe(true);
+  expect(bufferAudit.vertexCount).toBeGreaterThan(500);
 });

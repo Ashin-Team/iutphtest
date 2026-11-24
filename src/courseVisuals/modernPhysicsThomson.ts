@@ -29,7 +29,7 @@
  *
  * 3. Exact Coordinate System & Kinematic Invariants:
  *    - Right-handed THREE coordinate system: X horizontal (tabletop width), Y vertical, Z depth (front/back).
- *    - Tabletop plane at Y = 0. Base rests on leveling pads at Y = 0.
+ *    - Tabletop plane at Y = 0. Base rests on leveling pads at Y = 0 to 0.04.
  *    - Coils share central axis along Z (both coil planes lie in XY parallel planes).
  *      Coil A center: (0, Y_center, +a/2); Coil B center: (0, Y_center, -a/2), where a = R = 1.50 (model units).
  *    - Magnetic field B_center is oriented along Z: B = (0, 0, B_z).
@@ -42,9 +42,15 @@
  *    - Muzzle remains completely stationary for all currents I and voltages V.
  *    - Orbit radius r varies strictly inversely with coil current I: r(I) = r0 / I.
  *    - Trajectory stays strictly enclosed within the spherical glass bulb envelope at all demonstrative currents.
+ *    - Fixed straight-on front view (+Z looking to -Z, yaw=pitch=roll=0) with zero mouse sensitivity.
+ *    - Entire apparatus (including base, fascia, ammeter, terminals, and leveling feet) fully visible in NDC bounds.
  *    - Coils sit entirely ABOVE the tabletop and plinth (Y_bottom = 0.45 > 0); no underground mesh segments.
- *    - Copper windings are visibly exposed in coil channels, not concealed within coincident opaque hulls.
+ *    - Saddles sit 100% on plinth deck surface at Y = 0.34 and support coil rims at Y = 0.45 with zero gaps.
+ *    - Outboard solid side slabs eliminated. Authentic spacer tie rods maintain rigid coil separation.
+ *    - Copper windings are visibly exposed in coil channels, held with perimeter clamp brackets and brass bolts.
  *    - Glass envelope renders transparent with delicate Fresnel rim rather than a dark opaque disc.
+ *    - Ceramic gun stem connects firmly to underside of gun barrel with zero gap; internal wiring fully enclosed.
+ *    - Electron beam uses in-place pre-allocated BufferGeometry with zero heap allocations per animation frame.
  */
 
 import * as THREE from "three";
@@ -264,24 +270,24 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 // Leveling feet rest at Y = 0 to 0.04.
 // Lower base chassis rests at Y = 0.04 to 0.22.
 // Plinth deck rests at Y = 0.22 to 0.34 (top deck surface at Y = 0.34).
-// Coil mounting saddles on plinth deck support coil hoops at Y = 0.45.
+// Coil mounting saddles on plinth deck (depth 0.20, Z = ±0.75) support coil rims at Y = 0.45.
 // Coils: radius R = 1.50, centered at Y = 1.95 (bottom at 1.95 - 1.50 = 0.45 > 0, top at 3.45).
 // Bulb: centered at Y = 1.95, radius 0.95 (bottom at 1.00, neck extends down to 0.40).
-// Gun muzzle: stationary at Y = 1.25 inside bulb envelope.
-// At I = 1.0 A (r = 0.6842): orbit center Y = 1.25 + 0.6842 = 1.9342, top Y = 2.6184 < 2.90 (enclosed in bulb).
-// At I = 1.7 A (r = 0.4025): orbit center Y = 1.25 + 0.4025 = 1.6525, top Y = 2.055 < 2.90 (enclosed in bulb).
-// At I = 2.0 A (r = 0.3421): orbit center Y = 1.25 + 0.3421 = 1.5921, top Y = 1.934 < 2.90 (enclosed in bulb).
+// Gun muzzle: stationary at (0, 1.25, 0) inside bulb envelope.
+// Ceramic stem: vertical cylinder from Y = 0.40 to Y = 1.185 (underside of gun barrel, zero gap).
 export const THOMSON_MODEL_ANCHORS = {
   bulbCenterY: 1.95, // Model units (Y)
   bulbRadius: 0.95, // Model units (radius of glass sphere)
   gunMuzzleX: 0.0, // Fixed gun exit X
   gunMuzzleY: 1.25, // Fixed gun exit Y (1.95 - 0.70)
   gunMuzzleZ: 0.0, // Fixed gun exit Z
+  gunBarrelRadius: 0.065, // Radius of gun cylinder
+  gunStemTopY: 1.185, // 1.25 - 0.065 (exact touch to barrel underside)
   coilRadiusModel: 1.50, // Model units (R = 15 cm)
   coilSeparationModel: 1.50, // Model units (a = 15 cm)
   coilAZ: 0.75, // +a/2
   coilBZ: -0.75, // -a/2
-  rulerZ: -0.75, // Model Z for measurement guide (mounted on rear coil frame, outside bulb)
+  rulerZ: -1.05, // Model Z for measurement guide (outside spherical glass envelope: |-1.05| > 0.95)
 };
 
 /**
@@ -569,6 +575,7 @@ export interface ThomsonFramingDiagnostics {
   cameraDistance: number;
   cameraFov: number;
   isFullyContained: boolean;
+  cameraRotation: { x: number; y: number; z: number };
   landmarks: Record<string, { ndcX: number; ndcY: number; inFront: boolean; ndcZ?: number }>;
   bounds: {
     minNdcX: number;
@@ -602,18 +609,10 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
   private resizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
   private mediaQueryList: MediaQueryList | null = null;
-  private boundPointerMove: (e: MouseEvent) => void;
-  private boundPointerLeave: () => void;
   private boundVisibilityChange: () => void;
   private boundReducedMotionChange: (e: MediaQueryListEvent) => void;
   private boundContextLost: (e: Event) => void;
   private boundContextRestored: () => void;
-
-  // Pointer Parallax
-  private targetPointerX = 0;
-  private targetPointerY = 0;
-  private currentPointerX = 0;
-  private currentPointerY = 0;
 
   // Scene Graph Groups
   private rootGroup: THREE.Group;
@@ -631,11 +630,19 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
   private currentReadoutMaterial: THREE.MeshBasicMaterial | null = null;
   private lastRenderedReadoutText = "";
 
-  // 3D Luminous Gas Beam Tube Meshes
+  // 3D Luminous Gas Beam Tube Meshes & Pre-allocated Buffers
   private beamCoreMesh: THREE.Mesh | null = null;
   private beamHaloMesh: THREE.Mesh | null = null;
   private beamCoreMaterial: THREE.MeshBasicMaterial | null = null;
   private beamHaloMaterial: THREE.MeshBasicMaterial | null = null;
+  private beamCoreGeometry: THREE.BufferGeometry | null = null;
+  private beamHaloGeometry: THREE.BufferGeometry | null = null;
+  private beamCorePositions: Float32Array | null = null;
+  private beamCoreNormals: Float32Array | null = null;
+  private beamHaloPositions: Float32Array | null = null;
+  private beamHaloNormals: Float32Array | null = null;
+  private lastBeamRadius = -1;
+  private lastBeamArcSweep = -1;
 
   // Measurement Guide Caliper Indicators
   private rulerSliderBar: THREE.Mesh | null = null;
@@ -650,7 +657,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
   constructor(container: HTMLElement) {
     this.container = container;
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 50);
+    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
 
     this.rootGroup = new THREE.Group();
     this.baseGroup = new THREE.Group();
@@ -671,8 +678,6 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     // Initial benchmark sample
     this.lastAppliedSample = sampleThomsonCycle(7.5);
 
-    this.boundPointerMove = this.onPointerMove.bind(this);
-    this.boundPointerLeave = this.onPointerLeave.bind(this);
     this.boundVisibilityChange = this.onVisibilityChange.bind(this);
     this.boundReducedMotionChange = this.onReducedMotionChange.bind(this);
     this.boundContextLost = this.onContextLost.bind(this);
@@ -726,8 +731,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     this.buildElectronTrajectory();
     this.buildMeasurementGuide();
 
-    // 4. Initial Active Render
-    // Render initially in an active, appealing state (I = 1.70 A benchmark)
+    // 4. Initial Active Render (immediately illuminated in 1.70 A benchmark state)
     this.applyPhysicalState(sampleThomsonCycle(7.5));
 
     // 5. Setup Observers and Listeners
@@ -754,20 +758,20 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
   }
 
   private setupLighting(): void {
-    // Multi-angle directional key, fill, and rim lights
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
-    keyLight.position.set(4.0, 4.5, 4.5);
+    // Symmetrical key, fill, and rim lights for frontal apparatus view
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.4);
+    keyLight.position.set(3.5, 4.5, 5.0);
     this.scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xa0c0e8, 0.75);
-    fillLight.position.set(-4.0, 3.0, 3.0);
+    const fillLight = new THREE.DirectionalLight(0xbad2ee, 0.9);
+    fillLight.position.set(-3.5, 4.0, 5.0);
     this.scene.add(fillLight);
 
-    const backRimLight = new THREE.DirectionalLight(0x56d8f5, 1.1);
-    backRimLight.position.set(0.0, 3.5, -4.0);
+    const backRimLight = new THREE.DirectionalLight(0x56d8f5, 1.2);
+    backRimLight.position.set(0.0, 3.5, -4.5);
     this.scene.add(backRimLight);
 
-    const hemisphereLight = new THREE.HemisphereLight(0x22344c, 0x0c121e, 0.95);
+    const hemisphereLight = new THREE.HemisphereLight(0x283850, 0x0c121e, 1.0);
     this.scene.add(hemisphereLight);
   }
 
@@ -829,21 +833,21 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       }),
     );
 
-    // 1. Soft Photorealistic Radial Contact Shadow on Floor (Y = 0.001)
+    // 1. Floor Contact Shadow (Y = 0.001)
     const shadowCanvas = document.createElement("canvas");
     shadowCanvas.width = 128;
     shadowCanvas.height = 128;
     const sCtx = shadowCanvas.getContext("2d");
     if (sCtx) {
       const grad = sCtx.createRadialGradient(64, 64, 10, 64, 64, 60);
-      grad.addColorStop(0, "rgba(0, 0, 0, 0.48)");
+      grad.addColorStop(0, "rgba(0, 0, 0, 0.50)");
       grad.addColorStop(0.5, "rgba(0, 0, 0, 0.22)");
       grad.addColorStop(1, "rgba(0, 0, 0, 0.0)");
       sCtx.fillStyle = grad;
       sCtx.fillRect(0, 0, 128, 128);
     }
     const shadowTex = this.trackDisposable(new THREE.CanvasTexture(shadowCanvas));
-    const shadowGeo = this.trackDisposable(new THREE.PlaneGeometry(3.4, 2.4));
+    const shadowGeo = this.trackDisposable(new THREE.PlaneGeometry(3.6, 2.6));
     const shadowMat = this.trackDisposable(
       new THREE.MeshBasicMaterial({
         map: shadowTex,
@@ -853,16 +857,17 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     );
     const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
     shadowMesh.rotation.x = -Math.PI / 2;
-    shadowMesh.position.set(0, 0.001, 0.05);
+    shadowMesh.position.set(0, 0.001, 0.0);
     this.baseGroup.add(shadowMesh);
 
-    // 2. Rubber Leveling Feet (Touching Y = 0; height = 0.04)
-    const padGeo = this.trackDisposable(new THREE.CylinderGeometry(0.10, 0.12, 0.04, 16));
+    // 2. Rubber Leveling Feet (Touching Y = 0 to 0.04, center at Y = 0.02)
+    // 4 feet positioned within lower chassis footprint
+    const padGeo = this.trackDisposable(new THREE.CylinderGeometry(0.09, 0.11, 0.04, 16));
     const padPositions = [
-      [-1.05, 0.02, 0.60],
-      [1.05, 0.02, 0.60],
-      [-1.05, 0.02, -0.60],
-      [1.05, 0.02, -0.60],
+      [-1.05, 0.02, 0.75],
+      [1.05, 0.02, 0.75],
+      [-1.05, 0.02, -0.75],
+      [1.05, 0.02, -0.75],
     ];
     for (const [px, py, pz] of padPositions) {
       const pad = new THREE.Mesh(padGeo, padMaterial);
@@ -870,84 +875,80 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       this.baseGroup.add(pad);
     }
 
-    // 3. Lower Chassis (Y = 0.04 to 0.22, height = 0.18, center = 0.13)
-    const lowerBaseGeo = this.trackDisposable(new THREE.BoxGeometry(2.30, 0.18, 1.40));
+    // 3. Lower Chassis (Y = 0.04 to 0.22, height = 0.18, center = 0.13, depth = 1.86)
+    // Spans X in [-1.20, 1.20], Z in [-0.93, 0.93]
+    const lowerBaseGeo = this.trackDisposable(new THREE.BoxGeometry(2.40, 0.18, 1.86));
     const lowerBase = new THREE.Mesh(lowerBaseGeo, rubyMaterial);
     lowerBase.position.set(0, 0.13, 0);
     this.baseGroup.add(lowerBase);
 
-    // Front beveled slope
-    const slopeGeo = this.trackDisposable(new THREE.CylinderGeometry(0.14, 0.14, 2.22, 4, 1, false, 0, Math.PI / 2));
-    const slopeMesh = new THREE.Mesh(slopeGeo, rubyMaterial);
-    slopeMesh.rotation.z = Math.PI / 2;
-    slopeMesh.position.set(0, 0.18, 0.68);
-    this.baseGroup.add(slopeMesh);
-
-    // 4. Upper Equipment Plinth (Y = 0.22 to 0.34, height = 0.12, center = 0.28, deck surface at Y = 0.34)
-    const plinthGeo = this.trackDisposable(new THREE.BoxGeometry(1.85, 0.12, 1.10));
+    // 4. Upper Equipment Plinth Deck (Y = 0.22 to 0.34, height = 0.12, center = 0.28, depth = 1.80)
+    // Top surface at Y = 0.34 solidly supports saddles at Z = ±0.75 (span [-0.90, 0.90])
+    const plinthGeo = this.trackDisposable(new THREE.BoxGeometry(2.10, 0.12, 1.80));
     const plinth = new THREE.Mesh(plinthGeo, plinthMaterial);
     plinth.position.set(0, 0.28, 0);
     this.baseGroup.add(plinth);
 
-    // 5. Front Control Panel Fascia
-    const fasciaGeo = this.trackDisposable(new THREE.BoxGeometry(1.70, 0.12, 0.035));
+    // 5. Front Control Panel Fascia (facing +Z at front edge of chassis)
+    const fasciaZ = 0.94;
+    const fasciaGeo = this.trackDisposable(new THREE.BoxGeometry(1.80, 0.12, 0.035));
     const fascia = new THREE.Mesh(fasciaGeo, charcoalFasciaMaterial);
-    fascia.position.set(0, 0.14, 0.71);
+    fascia.position.set(0, 0.13, fasciaZ);
     this.baseGroup.add(fascia);
 
     // Terminal Posts
     const jackGeo = this.trackDisposable(new THREE.CylinderGeometry(0.035, 0.035, 0.06, 16));
     const redJack = new THREE.Mesh(jackGeo, redJackMaterial);
     redJack.rotation.x = Math.PI / 2;
-    redJack.position.set(-0.58, 0.14, 0.74);
+    redJack.position.set(-0.60, 0.13, fasciaZ + 0.03);
     this.baseGroup.add(redJack);
 
     const blackJack = new THREE.Mesh(jackGeo, blackJackMaterial);
     blackJack.rotation.x = Math.PI / 2;
-    blackJack.position.set(-0.42, 0.14, 0.74);
+    blackJack.position.set(-0.44, 0.13, fasciaZ + 0.03);
     this.baseGroup.add(blackJack);
 
     // Terminal Bore Pins
     const boreGeo = this.trackDisposable(new THREE.CylinderGeometry(0.012, 0.012, 0.07, 12));
     const redBore = new THREE.Mesh(boreGeo, chromeMaterial);
     redBore.rotation.x = Math.PI / 2;
-    redBore.position.set(-0.58, 0.14, 0.745);
+    redBore.position.set(-0.60, 0.13, fasciaZ + 0.035);
     this.baseGroup.add(redBore);
 
     const blackBore = new THREE.Mesh(boreGeo, chromeMaterial);
     blackBore.rotation.x = Math.PI / 2;
-    blackBore.position.set(-0.42, 0.14, 0.745);
+    blackBore.position.set(-0.44, 0.13, fasciaZ + 0.035);
     this.baseGroup.add(blackBore);
 
     // Power Toggle Switch & Green Status LED
     const switchBaseGeo = this.trackDisposable(new THREE.BoxGeometry(0.06, 0.06, 0.02));
     const switchBase = new THREE.Mesh(switchBaseGeo, chromeMaterial);
-    switchBase.position.set(-0.72, 0.14, 0.73);
+    switchBase.position.set(-0.74, 0.13, fasciaZ + 0.02);
     this.baseGroup.add(switchBase);
 
     const switchLeverGeo = this.trackDisposable(new THREE.CylinderGeometry(0.008, 0.012, 0.04, 8));
     const switchLever = new THREE.Mesh(switchLeverGeo, chromeMaterial);
     switchLever.rotation.x = Math.PI / 3;
-    switchLever.position.set(-0.72, 0.15, 0.75);
+    switchLever.position.set(-0.74, 0.14, fasciaZ + 0.04);
     this.baseGroup.add(switchLever);
 
     const ledGeo = this.trackDisposable(new THREE.SphereGeometry(0.018, 12, 12));
     const ledMat = this.trackDisposable(new THREE.MeshBasicMaterial({ color: 0x22cc55 }));
     const ledMesh = new THREE.Mesh(ledGeo, ledMat);
-    ledMesh.position.set(-0.72, 0.09, 0.73);
+    ledMesh.position.set(-0.74, 0.08, fasciaZ + 0.02);
     this.baseGroup.add(ledMesh);
 
     // Moving-Coil Ammeter Dial Bezel
     const bezelGeo = this.trackDisposable(new THREE.CylinderGeometry(0.14, 0.14, 0.02, 24));
     const dialBezel = new THREE.Mesh(bezelGeo, chromeMaterial);
     dialBezel.rotation.x = Math.PI / 2;
-    dialBezel.position.set(0.46, 0.14, 0.73);
+    dialBezel.position.set(0.48, 0.13, fasciaZ + 0.02);
     this.baseGroup.add(dialBezel);
 
     const dialFaceGeo = this.trackDisposable(new THREE.CircleGeometry(0.125, 24));
     const dialFaceMat = this.trackDisposable(new THREE.MeshBasicMaterial({ color: 0x090d14 }));
     const dialFace = new THREE.Mesh(dialFaceGeo, dialFaceMat);
-    dialFace.position.set(0.46, 0.14, 0.742);
+    dialFace.position.set(0.48, 0.13, fasciaZ + 0.032);
     this.baseGroup.add(dialFace);
 
     // Ammeter Needle
@@ -955,7 +956,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     needleGeo.translate(0, 0.05, 0); // pivot at base
     const needleMat = this.trackDisposable(new THREE.MeshBasicMaterial({ color: 0x56d8f5 }));
     this.needleMesh = new THREE.Mesh(needleGeo, needleMat);
-    this.needleMesh.position.set(0.46, 0.14, 0.746);
+    this.needleMesh.position.set(0.48, 0.13, fasciaZ + 0.036);
     this.baseGroup.add(this.needleMesh);
 
     // Digital Current Readout Screen (CanvasTexture)
@@ -971,7 +972,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     );
     const readoutGeo = this.trackDisposable(new THREE.PlaneGeometry(0.24, 0.10));
     const readoutMesh = new THREE.Mesh(readoutGeo, this.currentReadoutMaterial);
-    readoutMesh.position.set(0.02, 0.14, 0.73);
+    readoutMesh.position.set(0.04, 0.13, fasciaZ + 0.02);
     this.baseGroup.add(readoutMesh);
     this.updateCurrentReadout(1.70);
 
@@ -990,9 +991,9 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     }
     const npTex = this.trackDisposable(new THREE.CanvasTexture(nameplateCanvas));
     const npMat = this.trackDisposable(new THREE.MeshBasicMaterial({ map: npTex }));
-    const nameplateGeo = this.trackDisposable(new THREE.PlaneGeometry(0.80, 0.038));
+    const nameplateGeo = this.trackDisposable(new THREE.PlaneGeometry(0.85, 0.038));
     const nameplateMesh = new THREE.Mesh(nameplateGeo, npMat);
-    nameplateMesh.position.set(0, 0.05, 0.705);
+    nameplateMesh.position.set(0, 0.045, fasciaZ - 0.005);
     this.baseGroup.add(nameplateMesh);
   }
 
@@ -1037,8 +1038,8 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     const copperMaterial = this.trackDisposable(
       new THREE.MeshStandardMaterial({
         color: 0xd97438,
-        roughness: 0.38,
-        metalness: 0.85,
+        roughness: 0.35,
+        metalness: 0.88,
       }),
     );
 
@@ -1088,7 +1089,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       hoopGroup.add(innerRim);
 
       // 3. Exposed Copper Winding Pack (Directly visible in coil channel, radius R)
-      const copperGeo = this.trackDisposable(new THREE.TorusGeometry(R, 0.045, 16, 64));
+      const copperGeo = this.trackDisposable(new THREE.TorusGeometry(R, 0.042, 16, 64));
       const copperMesh = new THREE.Mesh(copperGeo, copperMaterial);
       hoopGroup.add(copperMesh);
 
@@ -1113,50 +1114,55 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
 
       // 5. Heavy Mounting Saddle connecting coil bottom (Y = 0.45) down to Plinth Deck (Y = 0.34)
       // Saddle extends from Y = -R = -1.50 (world Y = 0.45) down to Y = -R - 0.11 (world Y = 0.34)
-      const saddleGeo = this.trackDisposable(new THREE.BoxGeometry(0.24, 0.14, 0.16));
+      // Saddles sit 100% on plinth deck surface at Y = 0.34
+      const saddleGeo = this.trackDisposable(new THREE.BoxGeometry(0.32, 0.11, 0.20));
       const saddleMesh = new THREE.Mesh(saddleGeo, structMaterial);
-      saddleMesh.position.set(0, -R - 0.04, 0); // Strictly positive height connecting to plinth!
+      saddleMesh.position.set(0, -R - 0.055, 0);
       hoopGroup.add(saddleMesh);
 
       // 6. Coil Lead Terminal Block
       const termGeo = this.trackDisposable(new THREE.BoxGeometry(0.06, 0.08, 0.06));
       const termMesh = new THREE.Mesh(termGeo, structMaterial);
-      termMesh.position.set(0.12, -R + 0.08, 0);
+      termMesh.position.set(0.14, -R + 0.08, 0);
       hoopGroup.add(termMesh);
 
       this.coilsGroup.add(hoopGroup);
     }
 
-    // 7. Left and Right Vertical Structural Support Columns (X = ±1.45)
-    // Connecting plinth deck (Y = 0.34) up to the coil central axis height (Y = 1.95)
-    const colHeight = centerY - 0.34; // 1.95 - 0.34 = 1.61 (> 0!)
-    const colGeo = this.trackDisposable(new THREE.BoxGeometry(0.10, colHeight, 1.60));
-    const leftCol = new THREE.Mesh(colGeo, structMaterial);
-    leftCol.position.set(-R - 0.02, 0.34 + colHeight / 2, 0);
-    this.coilsGroup.add(leftCol);
+    // 7. Authentic Structural Tie Rod Spacers connecting Coil A and Coil B (separation a = 1.50)
+    // 4 rigid cross-bracing tie rods holding the Helmholtz geometry solidly at top, bottom, and sides
+    const tieRodGeo = this.trackDisposable(new THREE.CylinderGeometry(0.024, 0.024, 1.50, 16));
 
-    const rightCol = new THREE.Mesh(colGeo, structMaterial);
-    rightCol.position.set(R + 0.02, 0.34 + colHeight / 2, 0);
-    this.coilsGroup.add(rightCol);
+    // Top tie rod (Y = 1.95 + 1.50 = 3.45)
+    const topTie = new THREE.Mesh(tieRodGeo, structMaterial);
+    topTie.rotation.x = Math.PI / 2;
+    topTie.position.set(0, centerY + R, 0);
+    this.coilsGroup.add(topTie);
 
-    // 8. Cross-Bracing Ties connecting Coil A and Coil B at Top (Y = 3.45) and Bottom (Y = 0.45)
-    const crossBarGeo = this.trackDisposable(new THREE.CylinderGeometry(0.03, 0.03, 1.55, 16));
-    const topCrossBar = new THREE.Mesh(crossBarGeo, structMaterial);
-    topCrossBar.rotation.x = Math.PI / 2;
-    topCrossBar.position.set(0, centerY + R, 0);
-    this.coilsGroup.add(topCrossBar);
+    // Bottom tie rod (Y = 1.95 - 1.50 = 0.45)
+    const bottomTie = new THREE.Mesh(tieRodGeo, structMaterial);
+    bottomTie.rotation.x = Math.PI / 2;
+    bottomTie.position.set(0, centerY - R, 0);
+    this.coilsGroup.add(bottomTie);
 
-    const bottomCrossBar = new THREE.Mesh(crossBarGeo, structMaterial);
-    bottomCrossBar.rotation.x = Math.PI / 2;
-    bottomCrossBar.position.set(0, centerY - R, 0);
-    this.coilsGroup.add(bottomCrossBar);
+    // Left tie rod (X = -1.50, Y = 1.95)
+    const leftTie = new THREE.Mesh(tieRodGeo, structMaterial);
+    leftTie.rotation.x = Math.PI / 2;
+    leftTie.position.set(-R, centerY, 0);
+    this.coilsGroup.add(leftTie);
 
-    // 9. Flexible Insulated Heavy Power Cables connecting front terminals to coils
+    // Right tie rod (X = +1.50, Y = 1.95)
+    const rightTie = new THREE.Mesh(tieRodGeo, structMaterial);
+    rightTie.rotation.x = Math.PI / 2;
+    rightTie.position.set(R, centerY, 0);
+    this.coilsGroup.add(rightTie);
+
+    // 8. Flexible Insulated Power Cables connecting front terminals to coils
     const cableCurveA = [
-      new THREE.Vector3(-0.58, 0.20, 0.74),
-      new THREE.Vector3(-0.50, 0.24, 0.40),
-      new THREE.Vector3(-0.25, 0.28, 0.15),
-      new THREE.Vector3(0.12, centerY - R + 0.08, zOffsets[0]),
+      new THREE.Vector3(-0.60, 0.20, 0.94),
+      new THREE.Vector3(-0.45, 0.26, 0.85),
+      new THREE.Vector3(-0.15, 0.32, 0.80),
+      new THREE.Vector3(0.14, centerY - R + 0.08, zOffsets[0]),
     ];
     const cableGeoA = this.trackDisposable(
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cableCurveA), 24, 0.016, 8, false),
@@ -1164,10 +1170,10 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     this.coilsGroup.add(new THREE.Mesh(cableGeoA, cableMaterial));
 
     const cableCurveB = [
-      new THREE.Vector3(-0.42, 0.20, 0.74),
-      new THREE.Vector3(-0.35, 0.24, 0.30),
-      new THREE.Vector3(-0.15, 0.28, -0.20),
-      new THREE.Vector3(0.12, centerY - R + 0.08, zOffsets[1]),
+      new THREE.Vector3(-0.44, 0.20, 0.94),
+      new THREE.Vector3(-0.30, 0.26, 0.50),
+      new THREE.Vector3(-0.05, 0.32, -0.20),
+      new THREE.Vector3(0.14, centerY - R + 0.08, zOffsets[1]),
     ];
     const cableGeoB = this.trackDisposable(
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cableCurveB), 24, 0.016, 8, false),
@@ -1183,14 +1189,14 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     const glassMaterial = this.trackDisposable(
       new THREE.MeshPhysicalMaterial({
         color: 0xe6f4fe,
-        roughness: 0.04,
+        roughness: 0.03,
         metalness: 0.05,
-        transmission: 0.95,
-        opacity: 0.14,
+        transmission: 0.96,
+        opacity: 0.12,
         transparent: true,
         reflectivity: 0.60,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
+        clearcoatRoughness: 0.04,
         depthWrite: false,
       }),
     );
@@ -1222,7 +1228,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
             vec3 viewDir = normalize(vViewPosition);
             float rim = 1.0 - max(0.0, dot(normal, viewDir));
             rim = pow(rim, power);
-            gl_FragColor = vec4(rimColor, rim * 0.32);
+            gl_FragColor = vec4(rimColor, rim * 0.30);
           }
         `,
         transparent: true,
@@ -1254,7 +1260,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     glassSphere.position.set(0, centerY, 0);
     this.bulbGroup.add(glassSphere);
 
-    // 2. Fresnel Rim Edge Glow (surface-hugging, no loose floating arcs!)
+    // 2. Fresnel Rim Edge Glow
     const rimMesh = new THREE.Mesh(sphereGeo, rimShaderMat);
     rimMesh.position.set(0, centerY, 0);
     this.bulbGroup.add(rimMesh);
@@ -1302,78 +1308,73 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     );
 
     const muzzleY = THOMSON_MODEL_ANCHORS.gunMuzzleY; // 1.25
+    const barrelRadius = THOMSON_MODEL_ANCHORS.gunBarrelRadius; // 0.065
+    const stemTopY = THOMSON_MODEL_ANCHORS.gunStemTopY; // 1.185 (exact touch to barrel underside)
 
-    // 1. Vertical Ceramic Support Stem / Pinch Column (extends up from neck to gun base)
-    const stemGeo = this.trackDisposable(new THREE.CylinderGeometry(0.05, 0.06, 0.65, 16));
+    // 1. Vertical Ceramic Support Stem (extends from socket Y = 0.40 up to barrel underside at Y = 1.185, ZERO GAP)
+    const stemHeight = stemTopY - 0.40; // 0.785
+    const stemGeo = this.trackDisposable(new THREE.CylinderGeometry(0.048, 0.058, stemHeight, 16));
     const stemMesh = new THREE.Mesh(stemGeo, ceramicMat);
-    stemMesh.position.set(0, 0.40 + 0.325, 0);
+    stemMesh.position.set(0, 0.40 + stemHeight / 2, 0);
     this.gunGroup.add(stemMesh);
 
-    // 2. Horizontal Electron Gun Barrel (fires along +X, muzzle at X = 0)
-    const barrelLength = 0.32;
-    const barrelRadius = 0.065;
-    const barrelGeo = this.trackDisposable(new THREE.CylinderGeometry(barrelRadius, barrelRadius, barrelLength, 20));
+    // 2. Horizontal Hollow Electron Gun Barrel (fires along +X, muzzle at X = 0)
+    const barrelLength = 0.30;
+    const barrelGeo = this.trackDisposable(
+      new THREE.CylinderGeometry(barrelRadius, barrelRadius, barrelLength, 24, 1, true),
+    );
     const barrelMesh = new THREE.Mesh(barrelGeo, gunMetalMat);
     barrelMesh.rotation.z = Math.PI / 2;
     barrelMesh.position.set(-barrelLength / 2, muzzleY, 0);
     this.gunGroup.add(barrelMesh);
 
-    // 3. Heated Cathode Cylinder with warm filament glow
+    // 3. Heated Cathode Cylinder with warm filament glow inside barrel
     const cathodeGeo = this.trackDisposable(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 12));
     const cathodeMesh = new THREE.Mesh(cathodeGeo, gunMetalMat);
     cathodeMesh.rotation.z = Math.PI / 2;
-    cathodeMesh.position.set(-0.28, muzzleY, 0);
+    cathodeMesh.position.set(-0.25, muzzleY, 0);
     this.gunGroup.add(cathodeMesh);
 
     const filamentGeo = this.trackDisposable(new THREE.SphereGeometry(0.015, 8, 8));
     const filamentMesh = new THREE.Mesh(filamentGeo, filamentGlowMat);
-    filamentMesh.position.set(-0.27, muzzleY, 0);
+    filamentMesh.position.set(-0.24, muzzleY, 0);
     this.gunGroup.add(filamentMesh);
 
     // 4. Wehnelt Focusing Cylinder Sleeve
-    const focusGeo = this.trackDisposable(new THREE.CylinderGeometry(0.075, 0.075, 0.08, 20));
+    const focusGeo = this.trackDisposable(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 20));
     const focusMesh = new THREE.Mesh(focusGeo, gunMetalMat);
     focusMesh.rotation.z = Math.PI / 2;
-    focusMesh.position.set(-0.18, muzzleY, 0);
+    focusMesh.position.set(-0.16, muzzleY, 0);
     this.gunGroup.add(focusMesh);
 
     // 5. Ceramic Insulating Ring
-    const ceramicRingGeo = this.trackDisposable(new THREE.TorusGeometry(0.078, 0.014, 8, 24));
+    const ceramicRingGeo = this.trackDisposable(new THREE.TorusGeometry(0.068, 0.012, 8, 24));
     const ceramicRing = new THREE.Mesh(ceramicRingGeo, ceramicMat);
     ceramicRing.rotation.y = Math.PI / 2;
-    ceramicRing.position.set(-0.23, muzzleY, 0);
+    ceramicRing.position.set(-0.21, muzzleY, 0);
     this.gunGroup.add(ceramicRing);
 
     // 6. Horizontal Deflection Plates (Upper and Lower)
-    const plateGeo = this.trackDisposable(new THREE.BoxGeometry(0.12, 0.012, 0.08));
+    const plateGeo = this.trackDisposable(new THREE.BoxGeometry(0.10, 0.010, 0.07));
     const topPlate = new THREE.Mesh(plateGeo, gunMetalMat);
-    topPlate.position.set(-0.08, muzzleY + 0.055, 0);
+    topPlate.position.set(-0.07, muzzleY + 0.045, 0);
     this.gunGroup.add(topPlate);
 
     const bottomPlate = new THREE.Mesh(plateGeo, gunMetalMat);
-    bottomPlate.position.set(-0.08, muzzleY - 0.055, 0);
+    bottomPlate.position.set(-0.07, muzzleY - 0.045, 0);
     this.gunGroup.add(bottomPlate);
 
     // 7. Precision Anode Muzzle Aperture Ring at (0, muzzleY, 0)
-    const muzzleRingGeo = this.trackDisposable(new THREE.TorusGeometry(0.062, 0.010, 12, 24));
+    // Clear open central aperture where beam emerges
+    const muzzleRingGeo = this.trackDisposable(new THREE.TorusGeometry(0.045, 0.012, 12, 24));
     const muzzleRing = new THREE.Mesh(muzzleRingGeo, gunMetalMat);
     muzzleRing.rotation.y = Math.PI / 2;
     muzzleRing.position.set(0.0, muzzleY, 0.0);
     this.gunGroup.add(muzzleRing);
-
-    // 8. Electrical Lead Wires running down to Socket
-    const wireGeo = this.trackDisposable(new THREE.CylinderGeometry(0.007, 0.007, 0.40, 8));
-    const wireA = new THREE.Mesh(wireGeo, gunMetalMat);
-    wireA.position.set(-0.20, muzzleY - 0.22, 0.025);
-    this.gunGroup.add(wireA);
-
-    const wireB = new THREE.Mesh(wireGeo, gunMetalMat);
-    wireB.position.set(-0.14, muzzleY - 0.22, -0.025);
-    this.gunGroup.add(wireB);
   }
 
   private buildElectronTrajectory(): void {
-    // 3D Luminous Gas Tube Beam (Soft cylindrical volume, robust on all screen resolutions)
+    // 3D Luminous Gas Tube Beam (Core + Fluorescent Halo)
     this.beamCoreMaterial = this.trackDisposable(
       new THREE.MeshBasicMaterial({
         color: 0x85f4ff, // High-luminance icy cyan core
@@ -1394,13 +1395,65 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       }),
     );
 
-    // Initial dummy geometry (updated in updateBeamGeometry)
-    const dummyCurve = new THREE.LineCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.1, 0));
-    const dummyCoreGeo = this.trackDisposable(new THREE.TubeGeometry(dummyCurve, 16, 0.016, 8, false));
-    const dummyHaloGeo = this.trackDisposable(new THREE.TubeGeometry(dummyCurve, 16, 0.040, 8, false));
+    // Pre-allocate tubular BufferGeometry with fixed topology (Zero allocations in RAF loop!)
+    const N = 72; // longitudinal arc segments
+    const M = 8; // radial slices around tube
+    const vertexCount = (N + 1) * (M + 1);
+    const indexCount = N * M * 6;
 
-    this.beamCoreMesh = new THREE.Mesh(dummyCoreGeo, this.beamCoreMaterial);
-    this.beamHaloMesh = new THREE.Mesh(dummyHaloGeo, this.beamHaloMaterial);
+    this.beamCorePositions = new Float32Array(vertexCount * 3);
+    this.beamCoreNormals = new Float32Array(vertexCount * 3);
+    this.beamHaloPositions = new Float32Array(vertexCount * 3);
+    this.beamHaloNormals = new Float32Array(vertexCount * 3);
+
+    const uvs = new Float32Array(vertexCount * 2);
+    const indices = new Uint16Array(indexCount);
+
+    // Initialize constant UV coordinates and triangle indices
+    let uvPtr = 0;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      for (let j = 0; j <= M; j++) {
+        const v = j / M;
+        uvs[uvPtr++] = u;
+        uvs[uvPtr++] = v;
+      }
+    }
+
+    let idxPtr = 0;
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < M; j++) {
+        const a = i * (M + 1) + j;
+        const b = (i + 1) * (M + 1) + j;
+        const c = (i + 1) * (M + 1) + (j + 1);
+        const d = i * (M + 1) + (j + 1);
+
+        indices[idxPtr++] = a;
+        indices[idxPtr++] = b;
+        indices[idxPtr++] = d;
+
+        indices[idxPtr++] = b;
+        indices[idxPtr++] = c;
+        indices[idxPtr++] = d;
+      }
+    }
+
+    // Core Geometry
+    this.beamCoreGeometry = this.trackDisposable(new THREE.BufferGeometry());
+    this.beamCoreGeometry.setAttribute("position", new THREE.BufferAttribute(this.beamCorePositions, 3));
+    this.beamCoreGeometry.setAttribute("normal", new THREE.BufferAttribute(this.beamCoreNormals, 3));
+    this.beamCoreGeometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    this.beamCoreGeometry.setIndex(new THREE.BufferAttribute(indices, 1));
+
+    // Halo Geometry
+    this.beamHaloGeometry = this.trackDisposable(new THREE.BufferGeometry());
+    this.beamHaloGeometry.setAttribute("position", new THREE.BufferAttribute(this.beamHaloPositions, 3));
+    this.beamHaloGeometry.setAttribute("normal", new THREE.BufferAttribute(this.beamHaloNormals, 3));
+    this.beamHaloGeometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    this.beamHaloGeometry.setIndex(new THREE.BufferAttribute(indices, 1));
+
+    this.beamCoreMesh = new THREE.Mesh(this.beamCoreGeometry, this.beamCoreMaterial);
+    this.beamHaloMesh = new THREE.Mesh(this.beamHaloGeometry, this.beamHaloMaterial);
 
     this.trackGroup.add(this.beamHaloMesh);
     this.trackGroup.add(this.beamCoreMesh);
@@ -1409,34 +1462,89 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     this.updateBeamGeometry(0.4025, 1.0);
   }
 
+  /**
+   * Updates tube vertex buffers analytically in place without any object allocations.
+   */
   private updateBeamGeometry(radiusModel: number, arcSweepFraction: number): void {
-    if (!this.beamCoreMesh || !this.beamHaloMesh) return;
-
-    const SEGMENTS = 72;
-    const muzzleY = THOMSON_MODEL_ANCHORS.gunMuzzleY; // 1.25
-    const centerY = muzzleY + radiusModel;
-
-    const maxTheta = 2.0 * Math.PI * Math.max(0.01, Math.min(1.0, arcSweepFraction));
-    const points: THREE.Vector3[] = [];
-
-    // Parametric circular arc starting tangentially at (0, muzzleY, 0) with +X velocity, curving upward (+Y):
-    // P(theta) = (radius * sin(theta), centerY - radius * cos(theta), 0)
-    for (let i = 0; i <= SEGMENTS; i++) {
-      const theta = (i / SEGMENTS) * maxTheta;
-      const x = radiusModel * Math.sin(theta);
-      const y = centerY - radiusModel * Math.cos(theta);
-      points.push(new THREE.Vector3(x, y, 0.0));
+    if (
+      !this.beamCorePositions ||
+      !this.beamCoreNormals ||
+      !this.beamHaloPositions ||
+      !this.beamHaloNormals ||
+      !this.beamCoreGeometry ||
+      !this.beamHaloGeometry
+    ) {
+      return;
     }
 
-    const curve = new THREE.CatmullRomCurve3(points);
+    // Cache check: if radius and arc sweep have not changed, do nothing
+    if (
+      Math.abs(radiusModel - this.lastBeamRadius) < 1e-5 &&
+      Math.abs(arcSweepFraction - this.lastBeamArcSweep) < 1e-5
+    ) {
+      return;
+    }
+    this.lastBeamRadius = radiusModel;
+    this.lastBeamArcSweep = arcSweepFraction;
 
-    // Dispose previous tube geometries
-    this.beamCoreMesh.geometry.dispose();
-    this.beamHaloMesh.geometry.dispose();
+    const N = 72;
+    const M = 8;
+    const muzzleY = THOMSON_MODEL_ANCHORS.gunMuzzleY; // 1.25
+    const centerY = muzzleY + radiusModel;
+    const maxTheta = 2.0 * Math.PI * Math.max(0.01, Math.min(1.0, arcSweepFraction));
 
-    // Create fresh tube geometries for core and halo
-    this.beamCoreMesh.geometry = new THREE.TubeGeometry(curve, SEGMENTS, 0.016, 8, false);
-    this.beamHaloMesh.geometry = new THREE.TubeGeometry(curve, SEGMENTS, 0.040, 8, false);
+    const coreTubeR = 0.016;
+    const haloTubeR = 0.040;
+
+    let ptr = 0;
+    for (let i = 0; i <= N; i++) {
+      const theta = (i / N) * maxTheta;
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+
+      for (let j = 0; j <= M; j++) {
+        const phi = (j / M) * 2.0 * Math.PI;
+        const cosP = Math.cos(phi);
+        const sinP = Math.sin(phi);
+
+        // Core Tube Position
+        const rCore = radiusModel + coreTubeR * cosP;
+        this.beamCorePositions[ptr] = rCore * sinT;
+        this.beamCorePositions[ptr + 1] = centerY - rCore * cosT;
+        this.beamCorePositions[ptr + 2] = coreTubeR * sinP;
+
+        // Core Normal
+        this.beamCoreNormals[ptr] = cosP * sinT;
+        this.beamCoreNormals[ptr + 1] = -cosP * cosT;
+        this.beamCoreNormals[ptr + 2] = sinP;
+
+        // Halo Tube Position
+        const rHalo = radiusModel + haloTubeR * cosP;
+        this.beamHaloPositions[ptr] = rHalo * sinT;
+        this.beamHaloPositions[ptr + 1] = centerY - rHalo * cosT;
+        this.beamHaloPositions[ptr + 2] = haloTubeR * sinP;
+
+        // Halo Normal
+        this.beamHaloNormals[ptr] = cosP * sinT;
+        this.beamHaloNormals[ptr + 1] = -cosP * cosT;
+        this.beamHaloNormals[ptr + 2] = sinP;
+
+        ptr += 3;
+      }
+    }
+
+    const corePosAttr = this.beamCoreGeometry.getAttribute("position") as THREE.BufferAttribute;
+    const coreNormAttr = this.beamCoreGeometry.getAttribute("normal") as THREE.BufferAttribute;
+    const haloPosAttr = this.beamHaloGeometry.getAttribute("position") as THREE.BufferAttribute;
+    const haloNormAttr = this.beamHaloGeometry.getAttribute("normal") as THREE.BufferAttribute;
+
+    corePosAttr.needsUpdate = true;
+    coreNormAttr.needsUpdate = true;
+    haloPosAttr.needsUpdate = true;
+    haloNormAttr.needsUpdate = true;
+
+    this.beamCoreGeometry.computeBoundingSphere();
+    this.beamHaloGeometry.computeBoundingSphere();
   }
 
   private buildMeasurementGuide(): void {
@@ -1466,8 +1574,8 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       }),
     );
 
-    // Measurement scale slider rail mounted on the rear coil structural frame (Z = -0.75, OUTSIDE the glass bulb!)
-    const sliderZ = THOMSON_MODEL_ANCHORS.rulerZ; // -0.75
+    // Measurement scale slider rail mounted outside the glass bulb (Z = -1.05, clearance > 0.95 bulb radius)
+    const sliderZ = THOMSON_MODEL_ANCHORS.rulerZ; // -1.05
 
     // 1. Transverse Calibrated Slider Bar
     const sliderGeo = this.trackDisposable(new THREE.BoxGeometry(1.60, 0.024, 0.035));
@@ -1485,7 +1593,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     this.rightIndicatorPeg.position.set(0.4025, THOMSON_MODEL_ANCHORS.bulbCenterY, sliderZ);
     this.measurementGroup.add(this.rightIndicatorPeg);
 
-    // 3. Dimension Dimension Line
+    // 3. Dimension Line
     const dimLineGeo = this.trackDisposable(
       new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(-0.4025, THOMSON_MODEL_ANCHORS.bulbCenterY + 0.12, sliderZ),
@@ -1493,6 +1601,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       ]),
     );
     this.dimensionLine = new THREE.Line(dimLineGeo, dimLineMat);
+    this.dimensionLine.position.set(0, 0, 0); // No double Y offset
     this.measurementGroup.add(this.dimensionLine);
 
     // Initially active in measurement hold benchmark
@@ -1506,7 +1615,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
   public applyPhysicalState(sample: ThomsonCycleSample): void {
     this.lastAppliedSample = sample;
 
-    // 1. Update Trajectory Geometry
+    // 1. Update Trajectory Geometry (In-place buffer update)
     this.updateBeamGeometry(sample.orbitRadiusModel, sample.beamArcSweep);
 
     // 2. Beam Luminescence & Opacity
@@ -1538,7 +1647,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
           this.rightIndicatorPeg.position.set(r, cy, sliderZ);
         }
         if (this.dimensionLine) {
-          this.dimensionLine.position.set(0, cy - THOMSON_MODEL_ANCHORS.bulbCenterY, 0);
+          this.dimensionLine.position.set(0, 0, 0);
           const posAttr = this.dimensionLine.geometry.getAttribute("position") as THREE.BufferAttribute;
           posAttr.setXYZ(0, -r, cy + 0.12, sliderZ);
           posAttr.setXYZ(1, r, cy + 0.12, sliderZ);
@@ -1594,13 +1703,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       this.applyPhysicalState(sample);
     }
 
-    // Smooth pointer parallax damping
-    this.currentPointerX += (this.targetPointerX - this.currentPointerX) * 0.08;
-    this.currentPointerY += (this.targetPointerY - this.currentPointerY) * 0.08;
-
-    this.rootGroup.rotation.y = this.currentPointerX * 0.12;
-    this.rootGroup.rotation.x = this.currentPointerY * 0.08;
-
+    // Zero mouse parallax: rootGroup rotation is strictly locked to 0
     this.render();
 
     this.animationFrameId = requestAnimationFrame(this.loop);
@@ -1625,32 +1728,37 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
 
-    this.camera.aspect = width / height;
+    const aspect = width / height;
+    this.camera.aspect = aspect;
 
     const windowWidth = typeof window !== "undefined" ? window.innerWidth : width;
     const layoutMode = resolveThomsonLayoutMode(windowWidth);
     this.currentLayoutMode = layoutMode;
 
-    // Responsive Camera Framing:
-    // Center of apparatus is bulbCenter (Y = 1.95)
-    const target = new THREE.Vector3(0, 1.85, 0);
+    // Fixed straight-on front view:
+    // Vertical span of apparatus: Tabletop at Y = 0 to coil outer rim at Y = 3.52 (height = 3.52)
+    // Vertical center is targetY = 1.76
+    // Horizontal span: X in [-1.57, 1.57] (width = 3.14)
+    // Depth span: Z in [-0.95, 0.95] (frontmost point is at Z = 0.95)
+    const targetY = 1.76;
+    const target = new THREE.Vector3(0, targetY, 0);
 
-    if (layoutMode === "mobile") {
-      // Mobile mode: canvas is background layer behind text.
-      // Sits slightly closer and centered
-      this.camera.fov = 42;
-      this.camera.position.set(0.80, 2.05, 4.30);
-    } else if (layoutMode === "tablet") {
-      // Tablet mode: wide canvas
-      this.camera.fov = 42;
-      this.camera.position.set(1.60, 2.25, 4.60);
-    } else {
-      // Desktop target: three-quarter perspective (~28.6° azimuth) showing depth separation of Helmholtz coils
-      this.camera.fov = 42;
-      this.camera.position.set(2.40, 2.45, 4.40);
-    }
+    this.camera.fov = 40;
+    const halfFovRad = THREE.MathUtils.degToRad(this.camera.fov / 2); // 20° => tan ≈ 0.36397
+    const tanHalfFov = Math.tan(halfFovRad);
 
+    // Compute distance to guarantee entire apparatus (including front rubber feet at Y = 0, Z = 0.95)
+    // fits comfortably inside safe NDC bounds [-0.82, 0.82]:
+    // Vertically: 1.76 / ((distance - 0.95) * tanHalfFov) <= 0.80 => (distance - 0.95) >= 6.04 => distance >= 7.00
+    // Horizontally: 1.57 / ((distance - 0.75) * tanHalfFov * aspect) <= 0.80
+    const minDistanceVertical = 1.76 / (0.80 * tanHalfFov) + 0.95; // ≈ 7.00
+    const minDistanceHorizontal = 1.57 / (0.80 * tanHalfFov * Math.max(0.5, aspect)) + 0.75;
+    const distance = Math.max(minDistanceVertical, minDistanceHorizontal);
+
+    // Straight-on frontal camera: position along +Z axis looking towards -Z
+    this.camera.position.set(0, targetY, distance);
     this.camera.lookAt(target);
+    this.camera.rotation.set(0, 0, 0); // Strictly Yaw = Pitch = Roll = 0
     this.camera.updateProjectionMatrix();
 
     this.render();
@@ -1685,33 +1793,12 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       }
     }
 
-    const heroParent = this.container.closest(".course-hero") as HTMLElement | null;
-    const targetEl = heroParent || this.container;
-    targetEl.addEventListener("mousemove", this.boundPointerMove, { passive: true });
-    targetEl.addEventListener("mouseleave", this.boundPointerLeave);
-    targetEl.addEventListener("pointerleave", this.boundPointerLeave);
+    // Zero mouse sensitivity: NO pointer listeners attached
 
     if (this.canvas) {
       this.canvas.addEventListener("webglcontextlost", this.boundContextLost);
       this.canvas.addEventListener("webglcontextrestored", this.boundContextRestored);
     }
-  }
-
-  private onPointerMove(e: MouseEvent): void {
-    const rect = this.container.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-
-    // Normalized [-1, 1] relative to center
-    const x = ((e.clientX - rect.left) / rect.width) * 2.0 - 1.0;
-    const y = ((e.clientY - rect.top) / rect.height) * 2.0 - 1.0;
-
-    this.targetPointerX = Math.max(-1, Math.min(1, x));
-    this.targetPointerY = Math.max(-1, Math.min(1, -y));
-  }
-
-  private onPointerLeave(): void {
-    this.targetPointerX = 0;
-    this.targetPointerY = 0;
   }
 
   private onVisibilityChange(): void {
@@ -1809,6 +1896,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       geom.coilBCenterWorld.clone().add(new THREE.Vector3(0, -THOMSON_MODEL_ANCHORS.coilRadiusModel, 0)),
     );
     const baseBottom = projectToNdc(new THREE.Vector3(0, 0, 0));
+    const frontFeetBottom = projectToNdc(new THREE.Vector3(0, 0, 0.75));
 
     const points = [
       bulbCenter,
@@ -1822,6 +1910,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       coilABottom,
       coilBBottom,
       baseBottom,
+      frontFeetBottom,
     ];
     const minNdcX = Math.min(...points.map((p) => p.ndcX));
     const maxNdcX = Math.max(...points.map((p) => p.ndcX));
@@ -1835,7 +1924,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       maxNdcY <= 1.00 &&
       points.every((p) => p.inFront);
 
-    const target = new THREE.Vector3(0, THOMSON_MODEL_ANCHORS.bulbCenterY, 0);
+    const target = new THREE.Vector3(0, 1.76, 0);
 
     return {
       layoutMode: this.currentLayoutMode,
@@ -1843,6 +1932,11 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       cameraDistance: this.camera.position.distanceTo(target),
       cameraFov: this.camera.fov,
       isFullyContained,
+      cameraRotation: {
+        x: this.camera.rotation.x,
+        y: this.camera.rotation.y,
+        z: this.camera.rotation.z,
+      },
       landmarks: {
         bulbCenter,
         gunMuzzle,
@@ -1855,6 +1949,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
         coilABottom,
         coilBBottom,
         baseBottom,
+        frontFeetBottom,
       },
       bounds: {
         minNdcX,
@@ -1905,12 +2000,6 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       this.mediaQueryList = null;
     }
 
-    const heroParent = this.container.closest(".course-hero") as HTMLElement | null;
-    const targetEl = heroParent || this.container;
-    targetEl.removeEventListener("mousemove", this.boundPointerMove);
-    targetEl.removeEventListener("mouseleave", this.boundPointerLeave);
-    targetEl.removeEventListener("pointerleave", this.boundPointerLeave);
-
     if (this.canvas) {
       this.canvas.removeEventListener("webglcontextlost", this.boundContextLost);
       this.canvas.removeEventListener("webglcontextrestored", this.boundContextRestored);
@@ -1925,13 +2014,6 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       }
     }
     this.disposables = [];
-
-    if (this.beamCoreMesh) {
-      this.beamCoreMesh.geometry.dispose();
-    }
-    if (this.beamHaloMesh) {
-      this.beamHaloMesh.geometry.dispose();
-    }
 
     if (this.renderer) {
       this.renderer.dispose();
