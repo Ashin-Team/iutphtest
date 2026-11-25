@@ -920,9 +920,9 @@ test("QA 73: capture Modern Physics Thomson desktop measurement hold at 1.7 A (1
   await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
   await page.evaluate(() => {
     const stage = document.querySelector(".course-hero-stage");
-    stage?.__modernPhysicsThomsonSim?.setTimeOverride(7.5); // hold at 1.7 A, ~8.05 cm diameter
+    stage?.__modernPhysicsThomsonSim?.setTimeOverride(0.0); // hold at 1.7 A, ~8.05 cm diameter
   });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(400);
   await captureThomson(page, "modern-physics-desktop-measurement-1.7A.png");
 });
 
@@ -932,9 +932,9 @@ test("QA 74: capture Modern Physics Thomson desktop compact orbit at 2.0 A (1440
   await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
   await page.evaluate(() => {
     const stage = document.querySelector(".course-hero-stage");
-    stage?.__modernPhysicsThomsonSim?.setTimeOverride(9.5); // hold at 2.0 A, ~6.84 cm diameter
+    stage?.__modernPhysicsThomsonSim?.setTimeOverride(8.5); // hold at 2.0 A, ~6.84 cm diameter
   });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(400);
   await captureThomson(page, "modern-physics-desktop-compact-2.0A.png");
 });
 
@@ -944,9 +944,9 @@ test("QA 75: capture Modern Physics Thomson desktop initial orbit at 1.0 A (1440
   await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
   await page.evaluate(() => {
     const stage = document.querySelector(".course-hero-stage");
-    stage?.__modernPhysicsThomsonSim?.setTimeOverride(2.5); // hold at 1.0 A, ~13.68 cm diameter
+    stage?.__modernPhysicsThomsonSim?.setTimeOverride(4.6); // hold at 1.0 A, ~13.68 cm diameter
   });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(400);
   await captureThomson(page, "modern-physics-desktop-orbit-1.0A.png");
 });
 
@@ -972,9 +972,9 @@ test("QA 78: capture Modern Physics Thomson mobile 360x800 measurement hold at 1
   await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
   await page.evaluate(() => {
     const stage = document.querySelector(".course-hero-stage");
-    stage?.__modernPhysicsThomsonSim?.setTimeOverride(7.5);
+    stage?.__modernPhysicsThomsonSim?.setTimeOverride(0.0);
   });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(400);
   await captureThomson(page, "modern-physics-mobile-360-measurement.png");
 });
 
