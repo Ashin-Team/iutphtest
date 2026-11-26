@@ -4,10 +4,11 @@
  * Defines course-specific editorial copy and lazy-loaded visual configuration
  * without duplicating canonical course identity or resource catalogs.
  *
- * Six laboratory courses feature dedicated 3D visualizations: Optics (lab-optics),
+ * Seven laboratory courses feature dedicated 3D visualizations: Optics (lab-optics),
  * Physics 1 (lab-physics-1), Physics 2 (lab-physics-2), Physics 3 (lab-physics-3),
- * Advanced Physics (lab-advanced-physics), and Solid State (lab-solid-state).
- * The remaining five courses maintain a restrained, accessible text-first presentation.
+ * Advanced Physics (lab-advanced-physics), Solid State (lab-solid-state),
+ * and Modern Physics (lab-modern-physics).
+ * The remaining four courses maintain a restrained, accessible text-first presentation.
  */
 
 export interface CoursePresentation {
@@ -543,6 +544,99 @@ const SOLID_STATE_XRD_FALLBACK_SVG = `
   </div>
 `;
 
+const THOMSON_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 560 360" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="thomson-plinth-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#202b3c" />
+          <stop offset="100%" stop-color="#131a26" />
+        </linearGradient>
+        <linearGradient id="thomson-coil-copper" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#c05c2e" />
+          <stop offset="50%" stop-color="#e2824c" />
+          <stop offset="100%" stop-color="#b85428" />
+        </linearGradient>
+        <radialGradient id="thomson-bulb-glass" cx="44%" cy="38%" r="58%">
+          <stop offset="0%" stop-color="#a8e0ff" stop-opacity="0.08" />
+          <stop offset="72%" stop-color="#182638" stop-opacity="0.06" />
+          <stop offset="94%" stop-color="#76cfff" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#a8e6ff" stop-opacity="0.45" />
+        </radialGradient>
+      </defs>
+
+      <!-- Subtle Floor Contact Shadow -->
+      <ellipse cx="280" cy="336" rx="236" ry="12" fill="#03060d" opacity="0.58" />
+
+      <!-- Turned Brass Leveling Feet -->
+      <rect x="64" y="320" width="22" height="10" rx="2" fill="#c8a242" />
+      <rect x="474" y="320" width="22" height="10" rx="2" fill="#c8a242" />
+
+      <!-- Graphite Plinth & Machined Slate Deck -->
+      <rect x="44" y="294" width="472" height="26" rx="3" fill="url(#thomson-plinth-grad)" stroke="#33445a" stroke-width="1.2" />
+      <rect x="52" y="286" width="456" height="9" rx="2" fill="#233044" stroke="#3a4d66" stroke-width="1" />
+
+      <!-- Helmholtz Coils (Left-of-center cx=208, cy=156, R=126) -->
+      <!-- Rear Coil Perspective Offset -->
+      <circle cx="208" cy="156" r="118" fill="none" stroke="#253244" stroke-width="10" opacity="0.72" />
+      <circle cx="208" cy="156" r="114" fill="none" stroke="url(#thomson-coil-copper)" stroke-width="5" opacity="0.65" />
+
+      <!-- Front Coil Bobbin + Copper Pack -->
+      <circle cx="208" cy="156" r="132" fill="none" stroke="#28374a" stroke-width="12" />
+      <circle cx="208" cy="156" r="130" fill="none" stroke="url(#thomson-coil-copper)" stroke-width="6.5" />
+      <circle cx="208" cy="156" r="124" fill="none" stroke="#364860" stroke-width="2" />
+
+      <!-- Upper Shoulder Flange Bosses (52° & 128°, no crosshair) -->
+      <circle cx="290" cy="52" r="5" fill="#768ba3" stroke="#d0ac48" stroke-width="1.2" />
+      <circle cx="126" cy="52" r="5" fill="#768ba3" stroke="#d0ac48" stroke-width="1.2" />
+
+      <!-- Contoured Coil Cradle seated on Deck -->
+      <path d="M 176 286 L 240 286 L 240 278 Q 208 289 176 278 Z" fill="#1d2736" stroke="#33445a" stroke-width="1" />
+
+      <!-- Continuous Blown-Glass Envelope & Neck -->
+      <path d="M 208 76 A 80 80 0 1 1 182 232 Q 190 242 191 256 L 191 276 L 225 276 L 225 256 Q 226 242 234 232 A 80 80 0 0 1 208 76 Z"
+            fill="url(#thomson-bulb-glass)" stroke="#8ad8ff" stroke-width="1.4" stroke-opacity="0.75" />
+
+      <!-- Recessed Tube Socket -->
+      <rect x="184" y="270" width="48" height="16" rx="2" fill="#182231" stroke="#304156" stroke-width="1.2" />
+
+      <!-- Centered Ceramic Stem, Yoke & Compact Upstream Electron Gun -->
+      <line x1="208" y1="270" x2="208" y2="225" stroke="#7e8a99" stroke-width="5" stroke-linecap="round" />
+      <rect x="203" y="222" width="10" height="6" rx="1.5" fill="#2c3a4c" />
+      <rect x="193" y="213" width="15" height="10" rx="2" fill="#7f93a8" stroke="#324358" stroke-width="1" />
+      <ellipse cx="208" cy="218" rx="2.5" ry="4.5" fill="#0d1420" stroke="#98dcff" stroke-width="1" />
+      <circle cx="197" cy="218" r="1.6" fill="#ff8d3b" />
+
+      <!-- Luminous Electron Orbit (centered at x=208, tangent at gun muzzle 208, 218, radius=34) -->
+      <circle cx="208" cy="184" r="34" fill="none" stroke="#1b7ad8" stroke-width="6.5" opacity="0.28" />
+      <circle cx="208" cy="184" r="34" fill="none" stroke="#7ae8ff" stroke-width="2.2" />
+
+      <!-- Quiet Schematic Diameter Cue -->
+      <line x1="174" y1="184" x2="242" y2="184" stroke="#9cecff" stroke-width="1" opacity="0.55" />
+      <line x1="174" y1="178" x2="174" y2="190" stroke="#9cecff" stroke-width="1.2" opacity="0.65" />
+      <line x1="242" y1="178" x2="242" y2="190" stroke="#9cecff" stroke-width="1.2" opacity="0.65" />
+      <text x="208" y="168" fill="#cdefff" font-size="9" font-family="monospace" text-anchor="middle" direction="ltr" unicode-bidi="bidi-override" opacity="0.9">d = 8.05 cm</text>
+
+      <!-- Subordinate Right Control Module -->
+      <rect x="366" y="210" width="112" height="76" rx="4" fill="#182231" stroke="#33445a" stroke-width="1.4" />
+      <rect x="374" y="218" width="96" height="60" rx="3" fill="#0f1622" stroke="#27364c" stroke-width="1" />
+      <!-- OLED Readout -->
+      <rect x="382" y="224" width="80" height="30" rx="2" fill="#08101c" stroke="#243b58" stroke-width="1" />
+      <text x="422" y="241" fill="#56d8f5" font-size="12" font-weight="bold" font-family="monospace" text-anchor="middle" direction="ltr" unicode-bidi="bidi-override">1.70 A</text>
+      <text x="422" y="251" fill="#9cb8d4" font-size="6.5" font-family="monospace" text-anchor="middle" direction="ltr" unicode-bidi="bidi-override">250 V · 1.32 mT</text>
+      <!-- Terminals & Rotary Knob -->
+      <circle cx="392" cy="266" r="4" fill="#b8323e" stroke="#d0ac48" stroke-width="1" />
+      <circle cx="408" cy="266" r="4" fill="#1d2736" stroke="#d0ac48" stroke-width="1" />
+      <circle cx="446" cy="266" r="8" fill="#2b3a4f" stroke="#8ea2b8" stroke-width="1.2" />
+      <line x1="446" y1="266" x2="449" y2="260" stroke="#56d8f5" stroke-width="1.5" stroke-linecap="round" />
+
+      <!-- Connected Supply & Return Cables -->
+      <path d="M 392 266 C 370 284 310 284 252 281" fill="none" stroke="#ae343e" stroke-width="2.4" stroke-linecap="round" />
+      <path d="M 408 266 C 384 288 320 288 258 282" fill="none" stroke="#314158" stroke-width="2.2" stroke-linecap="round" />
+    </svg>
+  </div>
+`;
+
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
     slug: "lab-optics",
@@ -594,7 +688,9 @@ export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-modern-physics": {
     slug: "lab-modern-physics",
     lead: "دستورکار آزمایشگاه فیزیک جدید برای مراجعه به مراحل و توضیحات آزمایش‌های این درس.",
-    visualKind: "text-only",
+    visualKind: "3d-scene",
+    visualLoader: () => import("./courseVisuals/modernPhysicsThomson.js"),
+    fallbackSvg: THOMSON_FALLBACK_SVG,
   },
   "lab-chemistry": {
     slug: "lab-chemistry",

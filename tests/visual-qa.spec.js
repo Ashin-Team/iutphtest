@@ -882,3 +882,154 @@ test("QA 70: capture Solid State XRD desktop transition breakpoint (900x900)", a
   await page.waitForTimeout(400);
   await captureXrd(page, "solid-state-breakpoint-900.png");
 });
+
+// ============================================================================
+// Modern Physics Lab Thomson e/m Hero Captures (QA 71 – QA 84)
+// ============================================================================
+
+async function captureThomson(page, filename) {
+  const p1 = path.join(outDir, filename);
+  const p2 = path.join(docsDir, filename);
+  await page.screenshot({ path: p1, fullPage: false });
+  try {
+    await page.screenshot({ path: p2, fullPage: false });
+  } catch {
+    // safe ignore
+  }
+}
+
+test("QA 71: capture Modern Physics Thomson desktop initial frame (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(500);
+  await captureThomson(page, "modern-physics-desktop-initial.png");
+});
+
+test("QA 72: capture Modern Physics Thomson desktop 1366x768", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(500);
+  await captureThomson(page, "modern-physics-desktop-1366.png");
+});
+
+test("QA 73: capture Modern Physics Thomson desktop measurement hold at 1.7 A (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__modernPhysicsThomsonSim?.setTimeOverride(0.0); // hold at 1.7 A, ~8.05 cm diameter
+  });
+  await page.waitForTimeout(400);
+  await captureThomson(page, "modern-physics-desktop-measurement-1.7A.png");
+});
+
+test("QA 74: capture Modern Physics Thomson desktop compact orbit at 2.0 A (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__modernPhysicsThomsonSim?.setTimeOverride(8.5); // hold at 2.0 A, ~6.84 cm diameter
+  });
+  await page.waitForTimeout(400);
+  await captureThomson(page, "modern-physics-desktop-compact-2.0A.png");
+});
+
+test("QA 75: capture Modern Physics Thomson desktop initial orbit at 1.0 A (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__modernPhysicsThomsonSim?.setTimeOverride(4.6); // hold at 1.0 A, ~13.68 cm diameter
+  });
+  await page.waitForTimeout(400);
+  await captureThomson(page, "modern-physics-desktop-orbit-1.0A.png");
+});
+
+test("QA 76: capture Modern Physics Thomson tablet framing (768x1024)", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(600);
+  await captureThomson(page, "modern-physics-tablet.png");
+});
+
+test("QA 77: capture Modern Physics Thomson mobile 360x800 (Galaxy A54)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(600);
+  await captureThomson(page, "modern-physics-mobile-360.png");
+});
+
+test("QA 78: capture Modern Physics Thomson mobile 360x800 measurement hold at 1.7 A", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const stage = document.querySelector(".course-hero-stage");
+    stage?.__modernPhysicsThomsonSim?.setTimeOverride(0.0);
+  });
+  await page.waitForTimeout(400);
+  await captureThomson(page, "modern-physics-mobile-360-measurement.png");
+});
+
+test("QA 79: capture Modern Physics Thomson mobile 320x700", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(600);
+  await captureThomson(page, "modern-physics-mobile-320.png");
+});
+
+test("QA 80: capture Modern Physics Thomson mobile 390x844", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(600);
+  await captureThomson(page, "modern-physics-mobile-390.png");
+});
+
+test("QA 81: capture Modern Physics Thomson mobile 430x900", async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 900 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(600);
+  await captureThomson(page, "modern-physics-mobile-430.png");
+});
+
+test("QA 82: capture Modern Physics Thomson desktop reduced-motion static frame (1440x900)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(500);
+  await captureThomson(page, "modern-physics-reduced-motion.png");
+});
+
+test("QA 83: capture Modern Physics Thomson WebGL failure fallback SVG (1440x900)", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = function (type) {
+      if (type.includes("webgl")) return null;
+      return null;
+    };
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  const fallback = page.locator(".course-static-fallback");
+  await expect(fallback).toBeVisible();
+  await page.waitForTimeout(400);
+  await captureThomson(page, "modern-physics-webgl-fallback.png");
+});
+
+test("QA 84: capture Modern Physics Thomson desktop transition breakpoint (900x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(500);
+  await captureThomson(page, "modern-physics-breakpoint-900.png");
+});
