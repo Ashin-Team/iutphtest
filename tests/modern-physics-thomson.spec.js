@@ -250,14 +250,21 @@ test("T04: First-frame paint matches active benchmark without initial shutoff ju
     const sim = stage?.__modernPhysicsThomsonSim;
     const diagInitial = sim?.getFramingDiagnostics();
 
-    // Check continuous containment across full cycle including halo radius
+    // Check continuous containment & exact orbit-to-bulb horizontal alignment across holds and transitions
     const T = THOMSON_CONSTANTS.cycleDurationSeconds;
     const haloMargin = 0.03;
     let allOrbitsContained = true;
     let muzzleStationary = true;
+    let maxCenterlineMismatchX = 0;
+    let maxBottomMismatch = 0;
 
+    const checkTimestamps = [0.0, 2.65, 4.6, 6.55, 8.5, 10.2];
     for (let i = 0; i <= 48; i++) {
-      const s = sampleThomsonCycle((i / 48) * T);
+      checkTimestamps.push((i / 48) * T);
+    }
+
+    for (const t of checkTimestamps) {
+      const s = sampleThomsonCycle(t);
       const geom = computeThomsonGeometry(s);
       if (
         geom.gunMuzzleWorld.x !== THOMSON_MODEL_ANCHORS.gunMuzzleX ||
@@ -266,6 +273,19 @@ test("T04: First-frame paint matches active benchmark without initial shutoff ju
       ) {
         muzzleStationary = false;
       }
+      maxCenterlineMismatchX = Math.max(
+        maxCenterlineMismatchX,
+        Math.abs(geom.orbitCenterWorld.x - geom.bulbCenterWorld.x),
+        Math.abs(geom.gunMuzzleWorld.x - geom.bulbCenterWorld.x),
+      );
+      maxBottomMismatch = Math.max(
+        maxBottomMismatch,
+        Math.hypot(
+          geom.orbitCenterWorld.x - geom.gunMuzzleWorld.x,
+          geom.orbitCenterWorld.y - geom.orbitRadiusWorld - geom.gunMuzzleWorld.y,
+          geom.orbitCenterWorld.z - geom.gunMuzzleWorld.z,
+        ),
+      );
       if (geom.maxOrbitDistanceFromBulbCenter + haloMargin >= geom.bulbRadiusWorld) {
         allOrbitsContained = false;
       }
@@ -275,6 +295,8 @@ test("T04: First-frame paint matches active benchmark without initial shutoff ju
       initialCurrent: diagInitial?.currentAppliedA ?? 0,
       muzzleStationary,
       allOrbitsContained,
+      maxCenterlineMismatchX,
+      maxBottomMismatch,
     };
   });
 
@@ -282,6 +304,8 @@ test("T04: First-frame paint matches active benchmark without initial shutoff ju
   expect(results.initialCurrent).toBeLessThanOrEqual(2.05);
   expect(results.muzzleStationary).toBe(true);
   expect(results.allOrbitsContained).toBe(true);
+  expect(results.maxCenterlineMismatchX).toBeLessThanOrEqual(1e-6);
+  expect(results.maxBottomMismatch).toBeLessThanOrEqual(1e-6);
 });
 
 // ============================================================================
@@ -339,6 +363,44 @@ test("T07: WebGL failure fallback: cleans up failed canvas, shows static SVG, an
   await expect(fallback).not.toHaveAttribute("hidden");
   await expect(fallback.locator("svg")).toBeVisible();
   await expect(page.locator("#course-catalog-items")).toBeVisible();
+
+  // Verify SVG fallback axis x=208 consistency across stem, aperture tangent (208, 218), orbit, and diameter cue
+  const svgMetrics = await page.evaluate(() => {
+    const svg = document.querySelector(".course-hero-stage .course-static-fallback svg");
+    if (!svg) return null;
+    const circles = Array.from(svg.querySelectorAll("circle")).filter((c) => c.getAttribute("r") === "34");
+    const lines = Array.from(svg.querySelectorAll("line"));
+    const stem = lines.find((l) => l.getAttribute("x1") === "208" && l.getAttribute("y1") === "270");
+    const cue = lines.find((l) => l.getAttribute("y1") === "184" && l.getAttribute("y2") === "184");
+    const aperture = Array.from(svg.querySelectorAll("ellipse")).find(
+      (e) => e.getAttribute("rx") === "2.5",
+    );
+    const barrel = Array.from(svg.querySelectorAll("rect")).find((r) => r.getAttribute("y") === "213");
+    const cueLabel = Array.from(svg.querySelectorAll("text")).find((t) =>
+      t.textContent?.includes("8.05"),
+    );
+
+    return {
+      orbitCxs: circles.map((c) => c.getAttribute("cx")),
+      orbitCys: circles.map((c) => c.getAttribute("cy")),
+      stemX: [stem?.getAttribute("x1"), stem?.getAttribute("x2")],
+      apertureCx: aperture?.getAttribute("cx"),
+      apertureCy: aperture?.getAttribute("cy"),
+      barrelEnd: barrel ? Number(barrel.getAttribute("x")) + Number(barrel.getAttribute("width")) : -1,
+      cueSpan: cue ? [cue.getAttribute("x1"), cue.getAttribute("x2")] : null,
+      cueLabelX: cueLabel?.getAttribute("x"),
+    };
+  });
+
+  expect(svgMetrics).toBeTruthy();
+  expect(svgMetrics.orbitCxs).toEqual(["208", "208"]);
+  expect(svgMetrics.orbitCys).toEqual(["184", "184"]);
+  expect(svgMetrics.stemX).toEqual(["208", "208"]);
+  expect(svgMetrics.apertureCx).toBe("208");
+  expect(svgMetrics.apertureCy).toBe("218");
+  expect(svgMetrics.barrelEnd).toBe(208);
+  expect(svgMetrics.cueSpan).toEqual(["174", "242"]);
+  expect(svgMetrics.cueLabelX).toBe("208");
 });
 
 test("T08: Prefers-reduced-motion: renders static settled frame and stays static across context restore", async ({
@@ -541,11 +603,21 @@ test("T13: Complete mechanical load path audit via real transformed Box3 bounds 
     const stem = boxOf("ceramicStem");
     const yoke = boxOf("gunMountYoke");
     const barrel = boxOf("gunBarrel");
+    const aperture = boxOf("gunMuzzleAperture");
+    const leadP = boxOf("internalLead_P");
+    const leadN = boxOf("internalLead_N");
+    const bulb = boxOf("glassEnvelopeFresnel");
 
-    // Verify centered stem/yoke/barrel alignment around shared apparatusCenterX
+    const bulbCenterX = bulb ? (bulb.minX + bulb.maxX) * 0.5 : THOMSON_MODEL_ANCHORS.assemblyX;
     const stemCenterX = stem ? (stem.minX + stem.maxX) * 0.5 : -99;
     const yokeCenterX = yoke ? (yoke.minX + yoke.maxX) * 0.5 : -99;
-    const barrelCenterX = barrel ? (barrel.minX + barrel.maxX) * 0.5 : -99;
+    const apertureCenterX = aperture ? (aperture.minX + aperture.maxX) * 0.5 : -99;
+    const apertureCenterY = aperture ? (aperture.minY + aperture.maxY) * 0.5 : -99;
+
+    // Physical contact & compact upstream extent (muzzle lies at bulbCenterX, so barrel extends upstream)
+    const yokeBarrelOverlapX =
+      yoke && barrel ? Math.min(yoke.maxX, barrel.maxX) - Math.max(yoke.minX, barrel.minX) : -1;
+    const barrelExtentX = barrel ? barrel.maxX - barrel.minX : 99;
 
     // Verify open muzzle bore (no opaque cap blocking center exit)
     const barrelMesh = scene.getObjectByName("gunBarrel");
@@ -561,6 +633,19 @@ test("T13: Complete mechanical load path audit via real transformed Box3 bounds 
         }
       }
     }
+
+    // Check internal leads and barrel stay strictly inside the glass bulb/neck envelope
+    const maxRadiusFromCenter = (box) => {
+      if (!box) return Infinity;
+      let worst = 0;
+      for (const x of [box.minX, box.maxX]) {
+        for (const z of [box.minZ, box.maxZ]) {
+          const r = Math.hypot(x - bulbCenterX, z);
+          if (r > worst) worst = r;
+        }
+      }
+      return worst;
+    };
 
     // Check zero target reticle at 12/3/6/9 o'clock: no spacer rods at X=assemblyX or Y=bulbCenterY
     let hasCrosshairRod = false;
@@ -593,9 +678,16 @@ test("T13: Complete mechanical load path audit via real transformed Box3 bounds 
       yokeMinY: yoke?.minY ?? 10,
       yokeMaxY: yoke?.maxY ?? 0,
       barrelMinY: barrel?.minY ?? 10,
-      stemCenterOffset: Math.abs(stemCenterX - THOMSON_MODEL_ANCHORS.apparatusCenterX),
-      yokeCenterOffset: Math.abs(yokeCenterX - THOMSON_MODEL_ANCHORS.apparatusCenterX),
-      barrelCenterOffset: Math.abs(barrelCenterX - THOMSON_MODEL_ANCHORS.apparatusCenterX),
+      barrelMaxX: barrel?.maxX ?? -99,
+      bulbCenterX,
+      stemCenterOffset: Math.abs(stemCenterX - bulbCenterX),
+      yokeCenterOffset: Math.abs(yokeCenterX - bulbCenterX),
+      apertureCenterOffset: Math.abs(apertureCenterX - bulbCenterX),
+      apertureYErr: Math.abs(apertureCenterY - THOMSON_MODEL_ANCHORS.gunMuzzleY),
+      yokeBarrelOverlapX,
+      barrelExtentX,
+      maxLeadNeckRadius: Math.max(maxRadiusFromCenter(leadP), maxRadiusFromCenter(leadN)),
+      neckRadius: THOMSON_MODEL_ANCHORS.neckRadius,
       minMuzzleRadial,
       hasCrosshairRod,
     };
@@ -613,12 +705,18 @@ test("T13: Complete mechanical load path audit via real transformed Box3 bounds 
   expect(audit.cradle0MinY).toBeCloseTo(audit.deckMaxY, 2);
   expect(audit.cradle1MinY).toBeCloseTo(audit.deckMaxY, 2);
   expect(audit.socketMinY).toBeCloseTo(audit.deckMaxY, 2);
-  // Centered stem -> centered yoke -> balanced gun barrel connected load path & open muzzle bore
+  // Centered stem -> centered yoke -> compact upstream barrel -> centered muzzle aperture & open bore
   expect(audit.stemMaxY).toBeGreaterThanOrEqual(audit.yokeMinY - 0.002);
   expect(audit.yokeMaxY).toBeGreaterThanOrEqual(audit.barrelMinY - 0.002);
-  expect(audit.stemCenterOffset).toBeLessThan(0.005);
-  expect(audit.yokeCenterOffset).toBeLessThan(0.005);
-  expect(audit.barrelCenterOffset).toBeLessThan(0.02);
+  expect(audit.yokeBarrelOverlapX).toBeGreaterThan(0.02);
+  expect(audit.stemCenterOffset).toBeLessThan(1e-4);
+  expect(audit.yokeCenterOffset).toBeLessThan(1e-4);
+  expect(audit.apertureCenterOffset).toBeLessThan(1e-4);
+  expect(audit.apertureYErr).toBeLessThan(1e-4);
+  expect(Math.abs(audit.barrelMaxX - audit.bulbCenterX)).toBeLessThan(1e-4);
+  expect(audit.barrelExtentX).toBeGreaterThan(0.08);
+  expect(audit.barrelExtentX).toBeLessThanOrEqual(0.14);
+  expect(audit.maxLeadNeckRadius).toBeLessThan(audit.neckRadius - 0.02);
   expect(audit.minMuzzleRadial).toBeGreaterThan(0.025);
   expect(audit.hasCrosshairRod).toBe(false);
 });
@@ -660,14 +758,14 @@ test("T14: Real connected cable endpoints match transformed terminal anchors and
   expect(cableAudit.minCableY).toBeGreaterThanOrEqual(0.32);
 });
 
-test("T15: Real beam BufferGeometry vertices match analytical radius, +X muzzle tangency, and buffer identity stability", async ({
+test("T15: Real beam BufferGeometry vertices (core and halo) center on bulb X axis, match analytical radius and aperture tangency", async ({
   page,
 }) => {
   await page.goto("/library.html?course=lab-modern-physics");
   await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
 
   const beamAudit = await page.evaluate(async () => {
-    const { sampleThomsonCycle, THOMSON_MODEL_ANCHORS } = await import(
+    const { THREE, sampleThomsonCycle, THOMSON_MODEL_ANCHORS } = await import(
       "/src/courseVisuals/modernPhysicsThomson.ts"
     );
     const stage = document.querySelector(".course-hero-stage");
@@ -675,73 +773,107 @@ test("T15: Real beam BufferGeometry vertices match analytical radius, +X muzzle 
     if (!sim) return null;
 
     const scene = sim.getScene();
+    scene.updateMatrixWorld(true);
     const coreMesh = scene.getObjectByName("beamCore");
     const haloMesh = scene.getObjectByName("beamHalo");
+    const bulbMesh = scene.getObjectByName("glassEnvelopeFresnel");
+    const apertureMesh = scene.getObjectByName("gunMuzzleAperture");
     const coreGeoInitial = coreMesh?.geometry;
     const haloGeoInitial = haloMesh?.geometry;
+
+    const bulbBox = new THREE.Box3().setFromObject(bulbMesh);
+    const bulbCenterWorldX = (bulbBox.min.x + bulbBox.max.x) * 0.5;
+    const apertureCenterWorld = new THREE.Box3().setFromObject(apertureMesh).getCenter(new THREE.Vector3());
+
+    const N = 84;
+    const M = 8;
+
+    const sliceWorldCenter = (mesh, sliceIdx) => {
+      const posAttr = mesh.geometry.getAttribute("position");
+      const v = new THREE.Vector3();
+      const acc = new THREE.Vector3();
+      const base = sliceIdx * (M + 1);
+      // Average only unique radial vertices j = 0..M-1 (do not double-count seam vertex j = M)
+      for (let j = 0; j < M; j++) {
+        v.fromBufferAttribute(posAttr, base + j).applyMatrix4(mesh.matrixWorld);
+        acc.add(v);
+      }
+      return acc.divideScalar(M);
+    };
+
+    const fullOrbitWorldCenter = (mesh) => {
+      const acc = new THREE.Vector3();
+      // Average only unique angular slices i = 0..N-1 (do not double-count wrap slice i = N)
+      for (let i = 0; i < N; i++) {
+        acc.add(sliceWorldCenter(mesh, i));
+      }
+      return acc.divideScalar(N);
+    };
 
     const inspectSampleAtTime = (t) => {
       const s = sampleThomsonCycle(t);
       sim.setTimeOverride(t);
-      const posAttr = coreMesh.geometry.getAttribute("position");
+      scene.updateMatrixWorld(true);
 
-      // Slice 0 starts at theta = 0 (muzzle); average across radial loop j=0..8 gives centerline!
-      const M = 8;
-      let mx = 0;
-      let my = 0;
-      let mz = 0;
-      for (let j = 0; j < M; j++) {
-        mx += posAttr.getX(j);
-        my += posAttr.getY(j);
-        mz += posAttr.getZ(j);
-      }
-      mx /= M;
-      my /= M;
-      mz /= M;
+      const coreStart = sliceWorldCenter(coreMesh, 0);
+      const coreWrap = sliceWorldCenter(coreMesh, N);
+      const coreRight = sliceWorldCenter(coreMesh, 21); // theta = pi/2
+      const coreTop = sliceWorldCenter(coreMesh, 42); // theta = pi
+      const coreLeft = sliceWorldCenter(coreMesh, 63); // theta = 3*pi/2
+      const coreCenter = fullOrbitWorldCenter(coreMesh);
 
-      // Also measure max distance of any vertex in beamHalo from bulb center
+      const haloStart = sliceWorldCenter(haloMesh, 0);
+      const haloWrap = sliceWorldCenter(haloMesh, N);
+      const haloCenter = fullOrbitWorldCenter(haloMesh);
+
+      // Measure max world distance of any vertex in beamHalo from bulb center
       const haloPos = haloMesh.geometry.getAttribute("position");
+      const v = new THREE.Vector3();
       let maxDist = 0;
       for (let k = 0; k < haloPos.count; k++) {
-        const dx = haloPos.getX(k) - THOMSON_MODEL_ANCHORS.assemblyX;
-        const dy = haloPos.getY(k) - THOMSON_MODEL_ANCHORS.bulbCenterY;
-        const dz = haloPos.getZ(k);
-        const d = Math.hypot(dx, dy, dz);
+        v.fromBufferAttribute(haloPos, k).applyMatrix4(haloMesh.matrixWorld);
+        const dx = v.x - bulbCenterWorldX;
+        const dy = v.y - THOMSON_MODEL_ANCHORS.bulbCenterY;
+        const d = Math.hypot(dx, dy, v.z);
         if (d > maxDist) maxDist = d;
       }
-
-      // Check top vertex height (around i = N/2 = 42)
-      const topSliceStart = 42 * (M + 1);
-      let topY = 0;
-      for (let j = 0; j < M; j++) topY += posAttr.getY(topSliceStart + j);
-      topY /= M;
 
       return {
         currentA: s.currentA,
         expectedRadius: s.orbitRadiusModel,
-        measuredRadius: (topY - my) * 0.5,
-        muzzleErr: Math.hypot(
-          mx - THOMSON_MODEL_ANCHORS.gunMuzzleX,
-          my - THOMSON_MODEL_ANCHORS.gunMuzzleY,
-          mz - THOMSON_MODEL_ANCHORS.gunMuzzleZ,
-        ),
+        measuredRadiusY: (coreTop.y - coreStart.y) * 0.5,
+        measuredRadiusX: (coreRight.x - coreLeft.x) * 0.5,
+        coreCenterOffsetX: Math.abs(coreCenter.x - bulbCenterWorldX),
+        haloCenterOffsetX: Math.abs(haloCenter.x - bulbCenterWorldX),
+        coreCenterOffsetY: Math.abs(coreCenter.y - s.orbitCenterModelY),
+        haloCenterOffsetY: Math.abs(haloCenter.y - s.orbitCenterModelY),
+        coreApertureErr: coreStart.distanceTo(apertureCenterWorld),
+        haloApertureErr: haloStart.distanceTo(apertureCenterWorld),
+        coreWrapGap: coreStart.distanceTo(coreWrap),
+        haloWrapGap: haloStart.distanceTo(haloWrap),
+        horizontalSymmetryErr: Math.abs((coreLeft.x + coreRight.x) * 0.5 - bulbCenterWorldX),
         maxHaloDist: maxDist,
         bulbRadius: THOMSON_MODEL_ANCHORS.bulbRadius,
       };
     };
 
-    const at17 = inspectSampleAtTime(0.0);
-    const at10 = inspectSampleAtTime(4.6);
-    const at20 = inspectSampleAtTime(8.5);
+    const samples = [
+      inspectSampleAtTime(0.0), // 1.70 A hold
+      inspectSampleAtTime(2.65), // ramp-to-large transition
+      inspectSampleAtTime(4.6), // 1.00 A hold
+      inspectSampleAtTime(6.55), // ramp-to-compact transition
+      inspectSampleAtTime(8.5), // 2.00 A hold
+    ];
 
     const statsBeforeHold = sim.getDiagnosticsStats();
     for (let i = 0; i < 6; i++) sim.setTimeOverride(0.0);
     const statsAfterHold = sim.getDiagnosticsStats();
 
     return {
-      at17,
-      at10,
-      at20,
+      samples,
+      at17: samples[0],
+      at10: samples[2],
+      at20: samples[4],
       sameCoreGeo: coreMesh.geometry === coreGeoInitial,
       sameHaloGeo: haloMesh.geometry === haloGeoInitial,
       readoutUpdatesDuringSameHold: statsAfterHold.readoutUpdateCount - statsBeforeHold.readoutUpdateCount - 1,
@@ -750,27 +882,40 @@ test("T15: Real beam BufferGeometry vertices match analytical radius, +X muzzle 
   });
 
   expect(beamAudit).toBeTruthy();
-  for (const state of [beamAudit.at17, beamAudit.at10, beamAudit.at20]) {
-    expect(state.muzzleErr).toBeLessThan(0.005);
-    expect(Math.abs(state.measuredRadius - state.expectedRadius)).toBeLessThan(0.005);
+  expect(beamAudit.at17.currentA).toBeCloseTo(1.7, 5);
+  expect(beamAudit.at10.currentA).toBeCloseTo(1.0, 5);
+  expect(beamAudit.at20.currentA).toBeCloseTo(2.0, 5);
+
+  for (const state of beamAudit.samples) {
+    expect(state.coreCenterOffsetX).toBeLessThanOrEqual(1e-4);
+    expect(state.haloCenterOffsetX).toBeLessThanOrEqual(1e-4);
+    expect(state.coreCenterOffsetY).toBeLessThanOrEqual(1e-4);
+    expect(state.haloCenterOffsetY).toBeLessThanOrEqual(1e-4);
+    expect(state.horizontalSymmetryErr).toBeLessThanOrEqual(1e-4);
+    expect(state.coreApertureErr).toBeLessThanOrEqual(1e-4);
+    expect(state.haloApertureErr).toBeLessThanOrEqual(1e-4);
+    expect(state.coreWrapGap).toBeLessThanOrEqual(1e-4);
+    expect(state.haloWrapGap).toBeLessThanOrEqual(1e-4);
+    expect(Math.abs(state.measuredRadiusY - state.expectedRadius)).toBeLessThanOrEqual(1e-4);
+    expect(Math.abs(state.measuredRadiusX - state.expectedRadius)).toBeLessThanOrEqual(1e-4);
     expect(state.maxHaloDist).toBeLessThan(state.bulbRadius);
   }
-  expect(beamAudit.at10.measuredRadius).toBeGreaterThan(beamAudit.at17.measuredRadius);
-  expect(beamAudit.at17.measuredRadius).toBeGreaterThan(beamAudit.at20.measuredRadius);
+  expect(beamAudit.at10.measuredRadiusY).toBeGreaterThan(beamAudit.at17.measuredRadiusY);
+  expect(beamAudit.at17.measuredRadiusY).toBeGreaterThan(beamAudit.at20.measuredRadiusY);
   expect(beamAudit.sameCoreGeo).toBe(true);
   expect(beamAudit.sameHaloGeo).toBe(true);
   expect(beamAudit.readoutUpdatesDuringSameHold).toBe(0);
   expect(beamAudit.geomCountStable).toBe(true);
 });
 
-test("T16: Schematic diameter cue endpoints align with actual orbit at measurement hold", async ({
+test("T16: Schematic diameter cue endpoints, ticks, and label center on actual bulb/orbit centerline", async ({
   page,
 }) => {
   await page.goto("/library.html?course=lab-modern-physics");
   await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
 
   const cueAudit = await page.evaluate(async () => {
-    const { sampleThomsonCycle, THOMSON_MODEL_ANCHORS } = await import(
+    const { THREE, sampleThomsonCycle, THOMSON_MODEL_ANCHORS } = await import(
       "/src/courseVisuals/modernPhysicsThomson.ts"
     );
     const stage = document.querySelector(".course-hero-stage");
@@ -779,19 +924,34 @@ test("T16: Schematic diameter cue endpoints align with actual orbit at measureme
 
     sim.setTimeOverride(0.0);
     const s = sampleThomsonCycle(0.0);
-    const cueGroup = sim.getScene().getObjectByName("thomsonMeasurementCue");
-    const cueLine = sim.getScene().getObjectByName("schematicDiameterCue");
+    const scene = sim.getScene();
+    scene.updateMatrixWorld(true);
+    const cueGroup = scene.getObjectByName("thomsonMeasurementCue");
+    const cueLine = scene.getObjectByName("schematicDiameterCue");
+    const cueLabel = scene.getObjectByName("schematicDiameterLabel");
+    const bulbMesh = scene.getObjectByName("glassEnvelopeFresnel");
+    const bulbBox = new THREE.Box3().setFromObject(bulbMesh);
+    const bulbCenterX = (bulbBox.min.x + bulbBox.max.x) * 0.5;
     const pos = cueLine.geometry.getAttribute("position");
+    const labelPos = new THREE.Vector3();
+    cueLabel.getWorldPosition(labelPos);
+    const diag = sim.getFramingDiagnostics();
 
     return {
       visibleAtHold: cueGroup.visible,
+      bulbCenterX,
       leftX: pos.getX(0),
       rightX: pos.getX(1),
+      upperBarMidX: (pos.getX(6) + pos.getX(7)) * 0.5,
       centerY: pos.getY(0),
       z: pos.getZ(0),
-      expectedLeftX: THOMSON_MODEL_ANCHORS.gunMuzzleX - s.orbitRadiusModel,
-      expectedRightX: THOMSON_MODEL_ANCHORS.gunMuzzleX + s.orbitRadiusModel,
+      labelX: labelPos.x,
+      expectedLeftX: bulbCenterX - s.orbitRadiusModel,
+      expectedRightX: bulbCenterX + s.orbitRadiusModel,
       expectedCenterY: s.orbitCenterModelY,
+      currentAppliedA: diag.currentAppliedA,
+      orbitRadiusCm: diag.orbitRadiusCm,
+      expectedRadiusCm: s.radiusCm,
     };
   });
 
@@ -800,7 +960,12 @@ test("T16: Schematic diameter cue endpoints align with actual orbit at measureme
   expect(cueAudit.z).toBe(0.0);
   expect(cueAudit.leftX).toBeCloseTo(cueAudit.expectedLeftX, 4);
   expect(cueAudit.rightX).toBeCloseTo(cueAudit.expectedRightX, 4);
+  expect((cueAudit.leftX + cueAudit.rightX) * 0.5).toBeCloseTo(cueAudit.bulbCenterX, 4);
+  expect(cueAudit.upperBarMidX).toBeCloseTo(cueAudit.bulbCenterX, 4);
+  expect(cueAudit.labelX).toBeCloseTo(cueAudit.bulbCenterX, 4);
   expect(cueAudit.centerY).toBeCloseTo(cueAudit.expectedCenterY, 4);
+  expect(cueAudit.currentAppliedA).toBeCloseTo(1.7, 4);
+  expect(cueAudit.orbitRadiusCm).toBeCloseTo(cueAudit.expectedRadiusCm, 4);
 });
 
 test("T17: Fixed frontal camera (yaw=pitch=roll=0) and zero mouse/touch sensitivity across animation frames", async ({

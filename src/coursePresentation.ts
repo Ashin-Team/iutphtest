@@ -600,22 +600,22 @@ const THOMSON_FALLBACK_SVG = `
       <!-- Recessed Tube Socket -->
       <rect x="184" y="270" width="48" height="16" rx="2" fill="#182231" stroke="#304156" stroke-width="1.2" />
 
-      <!-- Centered Ceramic Stem, Yoke & Balanced Hollow Electron Gun -->
+      <!-- Centered Ceramic Stem, Yoke & Compact Upstream Electron Gun -->
       <line x1="208" y1="270" x2="208" y2="225" stroke="#7e8a99" stroke-width="5" stroke-linecap="round" />
-      <rect x="202" y="222" width="12" height="6" rx="1.5" fill="#2c3a4c" />
-      <rect x="199" y="213" width="15" height="10" rx="2" fill="#7f93a8" stroke="#324358" stroke-width="1" />
-      <ellipse cx="214" cy="218" rx="2.5" ry="4.5" fill="#0d1420" stroke="#98dcff" stroke-width="1" />
-      <circle cx="203" cy="218" r="1.6" fill="#ff8d3b" />
+      <rect x="203" y="222" width="10" height="6" rx="1.5" fill="#2c3a4c" />
+      <rect x="193" y="213" width="15" height="10" rx="2" fill="#7f93a8" stroke="#324358" stroke-width="1" />
+      <ellipse cx="208" cy="218" rx="2.5" ry="4.5" fill="#0d1420" stroke="#98dcff" stroke-width="1" />
+      <circle cx="197" cy="218" r="1.6" fill="#ff8d3b" />
 
-      <!-- Luminous Electron Orbit (tangent at gun muzzle 214, 218, radius=34) -->
-      <circle cx="214" cy="184" r="34" fill="none" stroke="#1b7ad8" stroke-width="6.5" opacity="0.28" />
-      <circle cx="214" cy="184" r="34" fill="none" stroke="#7ae8ff" stroke-width="2.2" />
+      <!-- Luminous Electron Orbit (centered at x=208, tangent at gun muzzle 208, 218, radius=34) -->
+      <circle cx="208" cy="184" r="34" fill="none" stroke="#1b7ad8" stroke-width="6.5" opacity="0.28" />
+      <circle cx="208" cy="184" r="34" fill="none" stroke="#7ae8ff" stroke-width="2.2" />
 
       <!-- Quiet Schematic Diameter Cue -->
-      <line x1="180" y1="184" x2="248" y2="184" stroke="#9cecff" stroke-width="1" opacity="0.55" />
-      <line x1="180" y1="178" x2="180" y2="190" stroke="#9cecff" stroke-width="1.2" opacity="0.65" />
-      <line x1="248" y1="178" x2="248" y2="190" stroke="#9cecff" stroke-width="1.2" opacity="0.65" />
-      <text x="214" y="168" fill="#cdefff" font-size="9" font-family="monospace" text-anchor="middle" direction="ltr" unicode-bidi="bidi-override" opacity="0.9">d = 8.05 cm</text>
+      <line x1="174" y1="184" x2="242" y2="184" stroke="#9cecff" stroke-width="1" opacity="0.55" />
+      <line x1="174" y1="178" x2="174" y2="190" stroke="#9cecff" stroke-width="1.2" opacity="0.65" />
+      <line x1="242" y1="178" x2="242" y2="190" stroke="#9cecff" stroke-width="1.2" opacity="0.65" />
+      <text x="208" y="168" fill="#cdefff" font-size="9" font-family="monospace" text-anchor="middle" direction="ltr" unicode-bidi="bidi-override" opacity="0.9">d = 8.05 cm</text>
 
       <!-- Subordinate Right Control Module -->
       <rect x="366" y="210" width="112" height="76" rx="4" fill="#182231" stroke="#33445a" stroke-width="1.4" />

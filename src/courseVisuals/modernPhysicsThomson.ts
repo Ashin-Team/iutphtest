@@ -200,13 +200,13 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 // Single source of truth for apparatus dimensions & attachment anchors
-// Shared centerline for coils, bulb, neck, socket, stem, and gun housing is apparatusCenterX.
-// The compact horizontal gun barrel is balanced over apparatusCenterX (spanning [-0.075, +0.055]),
-// so the gun, vertical stem, and circular orbit all read aligned on the shared visual centerline
-// while the electron beam still launches tangentially along +X from the physical muzzle exit.
+// Shared centerline for coils, bulb, neck, socket, stem, yoke, muzzle, and orbit center is apparatusCenterX.
+// Keeping gunMuzzleOffsetX = 0 ensures the circular electron orbit, physical anode exit, vertical stem,
+// and glass bulb share the exact same horizontal axis while launching electrons tangentially along +X
+// from a compact upstream gun housing ([-0.13, 0] relative to apparatusCenterX).
 const APPARATUS_CENTER_X = -0.62;
 const GUN_BARREL_LENGTH = 0.13;
-const GUN_MUZZLE_OFFSET_X = 0.055; // Slight forward exit past centerline so barrel mass balances evenly
+const GUN_MUZZLE_OFFSET_X = 0.0;
 
 export const THOMSON_MODEL_ANCHORS = {
   apparatusCenterX: APPARATUS_CENTER_X,
@@ -225,7 +225,7 @@ export const THOMSON_MODEL_ANCHORS = {
   socketTopY: 0.49,
   gunBarrelLength: GUN_BARREL_LENGTH,
   gunMuzzleOffsetX: GUN_MUZZLE_OFFSET_X,
-  gunMuzzleX: APPARATUS_CENTER_X + GUN_MUZZLE_OFFSET_X,
+  gunMuzzleX: APPARATUS_CENTER_X,
   gunMuzzleY: 1.25, // bulbCenterY - 0.70
   gunMuzzleZ: 0.0,
   gunBarrelOuterRadius: 0.058,
@@ -1236,7 +1236,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     this.gunGroup.add(collarMesh);
 
     // 3. Centered Gun Support Yoke sitting directly atop stem at cx, cradling barrel underside
-    const yokeGeo = this.trackDisposable(new THREE.BoxGeometry(0.10, 0.055, 0.082));
+    const yokeGeo = this.trackDisposable(new THREE.BoxGeometry(0.068, 0.055, 0.082));
     const yokeMesh = new THREE.Mesh(yokeGeo, darkMetalMat);
     yokeMesh.name = "gunMountYoke";
     yokeMesh.position.set(cx, gy - rOut - 0.015, 0);
@@ -1258,7 +1258,7 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       this.gunGroup.add(leadMesh);
     }
 
-    // 4. Compact Balanced Hollow Electron Gun Barrel (centered around cx, muzzle at gx = cx + 0.055)
+    // 4. Compact Hollow Electron Gun Barrel (upstream of tangential muzzle exit at gx = cx)
     const housingPts = [
       new THREE.Vector2(0.0, -barrelLength),
       new THREE.Vector2(rOut, -barrelLength),
