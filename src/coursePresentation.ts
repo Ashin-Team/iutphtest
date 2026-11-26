@@ -4,11 +4,11 @@
  * Defines course-specific editorial copy and lazy-loaded visual configuration
  * without duplicating canonical course identity or resource catalogs.
  *
- * Seven laboratory courses feature dedicated 3D visualizations: Optics (lab-optics),
+ * Eight laboratory courses feature dedicated 3D visualizations: Optics (lab-optics),
  * Physics 1 (lab-physics-1), Physics 2 (lab-physics-2), Physics 3 (lab-physics-3),
  * Advanced Physics (lab-advanced-physics), Solid State (lab-solid-state),
- * and Modern Physics (lab-modern-physics).
- * The remaining four courses maintain a restrained, accessible text-first presentation.
+ * Modern Physics (lab-modern-physics), and Chemistry (lab-chemistry).
+ * The remaining three courses maintain a restrained, accessible text-first presentation.
  */
 
 export interface CoursePresentation {
@@ -637,6 +637,76 @@ const THOMSON_FALLBACK_SVG = `
   </div>
 `;
 
+const CHEMISTRY_TITRATION_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 360 400" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="chemistry-base-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#222e40" />
+          <stop offset="100%" stop-color="#141c28" />
+        </linearGradient>
+        <linearGradient id="chemistry-glass-grad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#9ad4f5" stop-opacity="0.30" />
+          <stop offset="45%" stop-color="#c2e4f8" stop-opacity="0.06" />
+          <stop offset="100%" stop-color="#9ad4f5" stop-opacity="0.26" />
+        </linearGradient>
+        <linearGradient id="chemistry-endpoint-liquid" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#e59ac0" stop-opacity="0.62" />
+          <stop offset="100%" stop-color="#d47fa8" stop-opacity="0.72" />
+        </linearGradient>
+      </defs>
+
+      <!-- Subtle Floor Contact Shadow -->
+      <ellipse cx="180" cy="382" rx="130" ry="9" fill="#03060d" opacity="0.54" />
+
+      <!-- Grounded Brass Leveling Feet -->
+      <rect x="64" y="370" width="16" height="7" rx="2" fill="#cfa94c" />
+      <rect x="280" y="370" width="16" height="7" rx="2" fill="#cfa94c" />
+
+      <!-- Graphite Base & Matte Deck -->
+      <rect x="52" y="356" width="256" height="14" rx="3" fill="url(#chemistry-base-grad)" stroke="#35465d" stroke-width="1.2" />
+      <rect x="56" y="352" width="248" height="5" rx="1.5" fill="#1c2635" stroke="#35465d" stroke-width="0.9" />
+
+      <!-- Stand Socket & Vertical Steel Rod -->
+      <path d="M 94 352 L 118 352 L 114 338 L 98 338 Z" fill="#202b3c" stroke="#35465d" stroke-width="1" />
+      <rect x="103" y="34" width="6" height="308" rx="2" fill="#8ea0b4" />
+
+      <!-- Clamp Collar, Fastener & Arm -->
+      <rect x="100" y="102" width="12" height="14" rx="2" fill="#283548" stroke="#455872" stroke-width="1" />
+      <rect x="91" y="106" width="9" height="6" rx="1.5" fill="#cfa94c" />
+      <line x1="112" y1="109" x2="210" y2="109" stroke="#8ea0b4" stroke-width="4" stroke-linecap="round" />
+      <rect x="206" y="103" width="24" height="12" rx="3" fill="#283548" stroke="#455872" stroke-width="1" />
+
+      <!-- Hollow Graduated Burette & Clear Titrant -->
+      <rect x="214" y="48" width="12" height="124" fill="#bdd2e4" fill-opacity="0.24" />
+      <path d="M 213 52 Q 220 56 227 52" fill="none" stroke="#d6ecfc" stroke-width="1.4" />
+      <path d="M 211 22 L 229 22 M 212 22 L 212 178 L 217 186 L 217 204 L 218.5 220 M 228 22 L 228 178 L 223 186 L 223 204 L 221.5 220"
+            fill="url(#chemistry-glass-grad)" stroke="#9ad4f5" stroke-width="1.3" stroke-opacity="0.72" />
+      <!-- Subtle Graduation Ticks -->
+      <g stroke="#d6e6f4" stroke-width="1" opacity="0.45">
+        <line x1="215" y1="54" x2="225" y2="54" />
+        <line x1="217" y1="68" x2="223" y2="68" />
+        <line x1="215" y1="82" x2="225" y2="82" />
+        <line x1="217" y1="96" x2="223" y2="96" />
+        <line x1="215" y1="126" x2="225" y2="126" />
+        <line x1="217" y1="140" x2="223" y2="140" />
+        <line x1="215" y1="154" x2="225" y2="154" />
+      </g>
+
+      <!-- Stopcock Body & Closed Horizontal PTFE Handle -->
+      <rect x="213" y="188" width="14" height="14" rx="2" fill="#263448" stroke="#455872" stroke-width="1" />
+      <rect x="206" y="193" width="28" height="4.5" rx="2" fill="#d8dee6" />
+
+      <!-- Erlenmeyer Flask & Pale-Pink Endpoint Solution -->
+      <path d="M 173 324 L 267 324 L 274 342 Q 275 349 266 350 L 174 350 Q 165 349 166 342 Z"
+            fill="url(#chemistry-endpoint-liquid)" />
+      <ellipse cx="220" cy="324" rx="47" ry="4" fill="#ebb0cf" fill-opacity="0.45" />
+      <path d="M 205 246 L 235 246 M 207 246 L 207 272 Q 207 282 198 294 L 166 339 Q 161 350 175 352 L 265 352 Q 279 350 274 339 L 242 294 Q 233 282 233 272 L 233 246"
+            fill="url(#chemistry-glass-grad)" stroke="#9ad4f5" stroke-width="1.5" stroke-opacity="0.78" />
+    </svg>
+  </div>
+`;
+
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
     slug: "lab-optics",
@@ -696,7 +766,9 @@ export const coursePresentations: Record<string, CoursePresentation> = {
     slug: "lab-chemistry",
     lead: "دستورکار آزمایشگاه شیمی و گزارشکارهایی درباره تیتراسیون اسید–باز، اکسایش–کاهش، تعیین سختی آب و عدد آووگادرو.",
     secondary: "گزارش‌های کروماتوگرافی کاغذی، اسپکتروفوتومتری و قانون بقای جرم هم موجودند.",
-    visualKind: "text-only",
+    visualKind: "3d-scene",
+    visualLoader: () => import("./courseVisuals/chemistryTitration.js"),
+    fallbackSvg: CHEMISTRY_TITRATION_FALLBACK_SVG,
   },
   "lab-nuclear-physics": {
     slug: "lab-nuclear-physics",

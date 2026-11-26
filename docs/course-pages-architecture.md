@@ -1,15 +1,15 @@
 # Course Pages & Scientific 3D Visualizations Architecture
 
-> **Freshness Marker:** Verified against `github/develop` at `dbda727640a67134c31b529cf0da800c1744c50f` on 2026-11-21 UTC.
+> **Freshness Marker:** Verified on feature branch `feat/course-lab-chemistry-visual` (branched from `github/develop` at `50f683f50fcc609c440dc39d1aacb252c2958e64`) on 2026-11-26 UTC.
 
 ## 1. Overview & System Purpose
 
-This document provides a factual, maintainer-grade reference for the reusable course presentation architecture, the seven dedicated course-specific 3D scientific visualizations, and the download management subsystem implemented in the IUT Physics Library (`Ashin-Team/iutphtest`).
+This document provides a factual, maintainer-grade reference for the reusable course presentation architecture, the eight dedicated course-specific 3D scientific visualizations, and the download management subsystem implemented in the IUT Physics Library (`Ashin-Team/iutphtest`).
 
 ### Core Architecture Pillars
 
 1. **Reusable Course Presentation System (`src/coursePage.ts`):** A unified, non-blocking page engine powering dedicated detail views for all 11 curated courses (9 laboratory, 2 theory) defined in `src/collections.ts`.
-2. **Dedicated 3D Scientific Visualizations (`src/courseVisuals/`):** Seven courses feature dedicated, physically coherent, borderless Three.js simulations lazy-loaded via dynamic ES imports:
+2. **Dedicated 3D Scientific Visualizations (`src/courseVisuals/`):** Eight courses feature dedicated, physically coherent, borderless Three.js simulations lazy-loaded via dynamic ES imports:
    - `lab-optics` (`src/courseVisuals/optics.ts`): Young double-slit wave interference & Fraunhofer diffraction.
    - `lab-physics-1` (`src/courseVisuals/physics1Projectile.ts`): Pasco ME-6825B ballistic projectile motion & photogates.
    - `lab-physics-2` (`src/courseVisuals/physics2Induction.ts`): Faraday–Lenz electromagnetic induction, solenoid & galvanometer.
@@ -17,7 +17,8 @@ This document provides a factual, maintainer-grade reference for the reusable co
    - `lab-advanced-physics` (`src/courseVisuals/advancedPhysicsFlight.ts`): Subsonic wind tunnel flight physics & aerodynamic balance.
    - `lab-solid-state` (`src/courseVisuals/solidStateXrd.ts`): Bragg–Brentano powder X-ray diffractometer (XRD) & radiation cabinet.
    - `lab-modern-physics` (`src/courseVisuals/modernPhysicsThomson.ts`): J.J. Thomson electron specific charge ($e/m_e$) experiment, Helmholtz coils & electron-beam bulb.
-3. **Restrained Text-First Presentation & Grounded Editorial Copy (`src/coursePresentation.ts`):** Course hero copy is source-grounded in the curated resource catalog (`src/catalog.ts`), strictly describing available files and verified experiments rather than generic syllabus claims. Decorative topic chips (`.course-topics` / `.topic-pill`) have been completely eliminated. The 4 remaining courses (`lab-chemistry`, `lab-nuclear-physics`, `modern-physics`, and `physics-3`) use an elegant, restrained text-first layout (`visualKind: "text-only"`), completely eliminating speculative prose, synthetic artwork, and unverified mock visual scenes.
+   - `lab-chemistry` (`src/courseVisuals/chemistryTitration.ts`): Representative acid–base burette titration with discrete drop delivery, orbital flask swirling, transient phenolphthalein plume, and persistent pale-pink endpoint.
+3. **Restrained Text-First Presentation & Grounded Editorial Copy (`src/coursePresentation.ts`):** Course hero copy is source-grounded in the curated resource catalog (`src/catalog.ts`), strictly describing available files and verified experiments rather than generic syllabus claims. Decorative topic chips (`.course-topics` / `.topic-pill`) have been completely eliminated. The 3 remaining courses (`lab-nuclear-physics`, `modern-physics`, and `physics-3`) use an elegant, restrained text-first layout (`visualKind: "text-only"`), completely eliminating speculative prose, synthetic artwork, and unverified mock visual scenes.
 4. **Normalized Substring Search (`src/globalSearch.ts`):** Fast, deterministic substring search across courses and all 86 published resources with Arabic/Persian NFKC normalization, diacritic removal, and keyboard navigation (`Ctrl+K`, `Cmd+K`, `/`).
 5. **Centralized Download Manager (`src/downloadManager.ts`):** Centralized download verification, availability caching, hidden-iframe dispatch (`#download-frame`), and transient error recovery without full-page reloads.
 6. **Backward Compatibility Adapter (`src/main.ts`):** Preserves the bare `/library.html` route for existing bookmarks and automated tests, while steering primary homepage navigation cleanly toward educational collections (`#courses`).
@@ -31,7 +32,7 @@ This document provides a factual, maintainer-grade reference for the reusable co
 | URL Pattern | Engine | Purpose & Presentation |
 | :--- | :--- | :--- |
 | `/index.html` or `/` | `src/main.ts` | Homepage with original kinetic dipole hero, 11 educational collection cards, and global search. |
-| `/library.html?course=<slug>` | `src/coursePage.ts` | Dedicated course detail page. If the course configures a `visualLoader` (the 7 3D courses), lazily mounts its respective 3D scientific visualization; for the other 4 courses, renders a restrained text-first hero. |
+| `/library.html?course=<slug>` | `src/coursePage.ts` | Dedicated course detail page. If the course configures a `visualLoader` (the 8 3D courses), lazily mounts its respective 3D scientific visualization; for the other 3 courses, renders a restrained text-first hero. |
 | `/library.html` (bare) | `src/main.ts` | Backward-compatibility catalog displaying all 86 published resources across 11 courses. |
 | `/library.html?course=<invalid>` | `src/coursePage.ts` | Friendly Persian error boundary (`renderInvalidCourseError`) with a direct CTA returning to `#courses`. |
 | `/library.html?course=<slug>#resource-<id>` | `src/coursePage.ts` | Course deep link: scrolls directly to the target resource card and applies a temporary pulse highlight. |
@@ -74,12 +75,12 @@ The system catalogs exactly **11 courses** and **86 published resources** strict
 | 5 | `lab-advanced-physics` | آزمایشگاه فیزیک تکمیلی | laboratory | کارشناسی | 7 | 3D Flight Wind Tunnel Scene (`3d-scene`) |
 | 6 | `lab-solid-state` | آزمایشگاه حالت جامد | laboratory | کارشناسی | 15 | 3D Bragg–Brentano XRD Scene (`3d-scene`) |
 | 7 | `lab-modern-physics` | آزمایشگاه فیزیک جدید | laboratory | کارشناسی | 1 | 3D Thomson $e/m_e$ Helmholtz Scene (`3d-scene`) |
-| 8 | `lab-chemistry` | آزمایشگاه شیمی | laboratory | کارشناسی | 14 | Restrained text-first (`text-only`) |
+| 8 | `lab-chemistry` | آزمایشگاه شیمی | laboratory | کارشناسی | 14 | 3D Acid–Base Titration Scene (`3d-scene`) |
 | 9 | `lab-nuclear-physics` | آزمایشگاه فیزیک هسته‌ای | laboratory | کارشناسی | 1 | Restrained text-first (`text-only`) |
 | 10 | `modern-physics` | فیزیک جدید | theory | کارشناسی | 7 | Restrained text-first (`text-only`) |
 | 11 | `physics-3` | فیزیک پایه ۳ | theory | کارشناسی | 1 | Restrained text-first (`text-only`) |
 
-**Total Published Catalog Resources:** Exactly **86** (7 courses feature dedicated 3D scenes, 4 courses use restrained text-first layouts).
+**Total Published Catalog Resources:** Exactly **86** (8 courses feature dedicated 3D scenes, 3 courses use restrained text-first layouts).
 
 ---
 
@@ -99,7 +100,7 @@ export interface CoursePresentation {
 ```
 
 - Decorative course-topic chips (`.course-topics` / `.topic-pill`) are completely eliminated from all course heroes; hero descriptions are concise, source-grounded statements of the actual indexed inventory.
-- Seven courses configure `visualKind: "3d-scene"` with an explicit lazy `visualLoader` and custom static `fallbackSvg`:
+- Eight courses configure `visualKind: "3d-scene"` with an explicit lazy `visualLoader` and custom static `fallbackSvg`:
   - `lab-optics`: Young's double-slit wave interference simulation (`src/courseVisuals/optics.ts`).
   - `lab-physics-1`: Pasco ME-6825B projectile motion & photogates (`src/courseVisuals/physics1Projectile.ts`).
   - `lab-physics-2`: Faraday–Lenz induction, moving magnet & galvanometer (`src/courseVisuals/physics2Induction.ts`).
@@ -107,7 +108,8 @@ export interface CoursePresentation {
   - `lab-advanced-physics`: Subsonic wind tunnel flight physics & aerodynamic balance (`src/courseVisuals/advancedPhysicsFlight.ts`).
   - `lab-solid-state`: Bragg–Brentano powder X-ray diffractometer (XRD) (`src/courseVisuals/solidStateXrd.ts`).
   - `lab-modern-physics`: Thomson electron specific charge ($e/m_e$) experiment with Helmholtz coils and fine-beam bulb (`src/courseVisuals/modernPhysicsThomson.ts`).
-- The remaining 4 courses explicitly configure `visualKind: "text-only"` with no visual loader or synthetic graphic.
+  - `lab-chemistry`: Representative acid–base burette titration with Erlenmeyer flask, discrete drops, orbital swirl, and phenolphthalein endpoint (`src/courseVisuals/chemistryTitration.ts`).
+- The remaining 3 courses explicitly configure `visualKind: "text-only"` with no visual loader or synthetic graphic.
 
 ### 4.2 3D Visual Scene Interface (`src/courseVisuals/types.ts`)
 
@@ -146,7 +148,7 @@ To ensure optimal performance and prevent WebGL initialization from stalling use
 
 ## 6. Physical Models & Implementations of Course Visualizations
 
-All seven course visual modules reside in `src/courseVisuals/<slug>.ts`, export an analytical scientific model and `initCourseVisual(container)`, implement `CourseVisualScene`, support `dispose()`, and degrade gracefully to static SVG fallbacks if WebGL is unavailable.
+All eight course visual modules reside in `src/courseVisuals/<slug>.ts`, export an analytical scientific model and `initCourseVisual(container)`, implement `CourseVisualScene`, support `dispose()`, and degrade gracefully to static SVG fallbacks if WebGL is unavailable.
 
 ### 6.1 Optics Laboratory: Wave Interference & Fraunhofer Diffraction (`src/courseVisuals/optics.ts`)
 
@@ -313,6 +315,28 @@ Simulates J.J. Thomson's electron charge-to-mass ratio ($e/m_e$) experiment usin
 
 ---
 
+### 6.8 Chemistry Laboratory: Acid–Base Titration (`src/courseVisuals/chemistryTitration.ts`)
+
+Lazy-loaded 3D visualization for `lab-chemistry` depicting a representative strong-acid / strong-base titration near endpoint (conceptual HCl analyte / NaOH titrant with phenolphthalein indicator; an educational illustration rather than a transcription of the unread university manual).
+
+#### Scientific Model & Apparatus Arrangement
+1. **Single Coordinate Blueprint (`TITRATION_MODEL_ANCHORS`):**
+   - Grounded graphite base and matte deck (`deckTopY = 0.180`) on four brass/rubber leveling feet at $Y = 0$.
+   - Steel support stand (`standX = -0.90, standZ = -0.18`) seated in a flanged socket (`0.180..0.330`), carrying a coaxial clamp collar, brass thumbscrew fastener, transform-aligned clamp arm, and twin curved grip jaws (`clampGripCenterY = 3.15`) contacting the outer burette wall without entering the bore.
+   - Coaxial hollow graduated burette and open-neck Erlenmeyer flask (`axisX = 0.40, axisZ = 0.0`): continuous hollow `LatheGeometry` burette barrel (`2.32..4.10`, open rolled upper lip), PTFE stopcock (`2.15`), hollow tapered tip (`tipOutletWorldY = 1.94`), and positive air gap (`0.360`) above the open Erlenmeyer mouth (`flaskMouthWorldY = 1.58`, inner radius `0.140`).
+   - Interior liquid volumes (`buretteLiquidBody` with concave meniscus and `flaskLiquidBody` / `flaskLiquidSurface` derived from shared `sampleFlaskInnerRadius(y)`) remain strictly contained inside their glassware walls.
+2. **Schematic Near-Endpoint 16.0 s Choreography (`sampleTitrationCycle`):**
+   - Models five illustrative discrete additions (`TITRATION_SCHEDULE`) starting from a normalized near-endpoint acid reserve of `4.5` drop-equivalents. Droplet dimensions, liquid rise/descent, and timings are artistically amplified/compressed for visual legibility rather than quantitative mL or pH calibration.
+   - Doses 1–4 release individual colorless drops through the centered flask neck, followed by gentle horizontal orbital swirling (`maxSwirlOffset = 0.040`, `maxSwirlYawRad = 9.5°`) during which a localized transient pink plume spreads and neutralizes back to clear.
+   - Dose 5 shifts the normalized reserve negative (`-0.5`), homogenizing into a persistent, restrained pale-pink endpoint (`12.60..15.00 s`) with closed valve and settled flask, followed by a brief editorial dissolve reset (`15.00..16.00 s`) into a newly prepared sample.
+3. **Camera, Mobile Overlay & Accessibility:**
+   - Fixed frontal perspective camera (`35°` FOV, `3.5°` downward elevation, zero pointer/touch interaction) fitted dynamically to real transformed apparatus bounds including the swirl envelope.
+   - Responsive `<=899px` layout renders `.course-hero-stage` as an absolute overlay behind `.course-hero-copy`, `prefers-reduced-motion` renders the settled `13.5 s` endpoint snapshot without a loop, and WebGL failure reveals `CHEMISTRY_TITRATION_FALLBACK_SVG`.
+
+- **Dedicated Tests:** `tests/lab-chemistry-titration.spec.js` (29 tests covering deterministic 16 s schedule & boundaries, real transformed mechanical load-path & open-bore checks, interior liquid containment & droplet clearance, 22-viewport responsive/overlay matrix, fixed camera, reduced motion, and fallback SVG) and `tests/visual-qa.spec.js` (QA 85–101).
+
+---
+
 ## 7. Mobile Hero Integration & Whitespace Optimization
 
 On mobile viewports ($< 700\text{px}$):
@@ -361,7 +385,7 @@ node scripts/verify-smoke-selection.js
 
 ### 9.2 Current Test Suite Inventory
 
-Dynamic test discovery (`npx playwright test --list`) enumerates **322 total test cases across 17 spec files**:
+Dynamic test discovery (`npx playwright test --list`) enumerates **368 total test cases across 18 spec files**:
 
 | Test Spec File | Discovered Tests | Focus & Coverage Scope |
 | :--- | :-: | :--- |
@@ -375,21 +399,22 @@ Dynamic test discovery (`npx playwright test --list`) enumerates **322 total tes
 | `tests/solid-state-xrd.spec.js` | 19 | Bragg's law, silicon FCC diamond cubic selection rules, NIST SRM 640f Si (111)/(220)/(311) peak matching, goniometer kinematics. (Includes 1 `@smoke` test). |
 | `tests/solid-state-xrd-responsive.spec.js` | 15 | Responsive camera framing for XRD radiation cabinet across viewports. |
 | `tests/modern-physics-thomson.spec.js` | 30 | Analytical SI physics, Helmholtz field $B(I)=kI$, electron velocity solver, Lorentz radius $r(V,I)$, specific charge recovery, 12-second continuous cycle, mechanical load-path & centerline invariants, world-space beam buffer geometry, WebGL lifecycle, responsive framing & mobile overlay. (Includes 1 `@smoke` test). |
+| `tests/lab-chemistry-titration.spec.js` | 29 | Deterministic 16 s 5-dose near-endpoint titration schedule, real transformed mechanical load-path & open-bore audits, interior liquid containment & droplet trajectory, 22-viewport responsive/overlay matrix, fixed camera, reduced motion & fallback SVG. (Includes 1 `@smoke` test). |
 | `tests/hero.spec.js` | 9 | Homepage magnetic dipole field vector mathematics, pointer interaction, WebGL fallback, context loss recovery. (Includes 2 `@smoke` tests). |
 | `tests/ui.spec.js` | 40 | RTL layout across viewports, multi-column catalog grids, navigation, Persian search normalization, empty state reset, 11 course routes, compatibility adapter. (Includes 6 `@smoke` tests). |
 | `tests/backend.spec.js` | 6 | HTTPS configuration enforcement, 86-file/11-course catalog model validation, 4-level WebDAV path matching, health & download API endpoints. (Includes 4 `@smoke` tests). |
 | `tests/download.spec.js` | 3 | Hidden-iframe download flow, XML parser, 503 retry, live IUTBox smoke test. (Includes 1 `@smoke` test). |
 | `tests/challenger_stress_download.spec.js` | 6 | Concurrency stress testing, status code matrix (404/409/422 permanent disable), 503 retry, single-lock in-flight gate. |
 | `tests/motion.spec.js` | 12 | Page entrance motion, visibility observer pause/resume, availability preserving DOM focus, keyboard skip links. |
-| `tests/visual-qa.spec.js` | 88 | Automated screenshot capture across desktop, tablet, mobile viewports, animation states, reduced motion, and fallback SVG for all 7 course heroes and homepage hero. |
-| **Total Discovered Tests** | **322** | **Full repository test coverage across 17 spec files.** |
+| `tests/visual-qa.spec.js` | 105 | Automated screenshot capture across desktop, tablet, mobile viewports, animation states, reduced motion, and fallback SVG for all 8 course heroes and homepage hero. |
+| **Total Discovered Tests** | **368** | **Full repository test coverage across 18 spec files.** |
 
 ### 9.3 Tiered CI Contract (<120-Second Remote Target; Heavy Tests Local)
 
 1. **Remote Fast Gate (`.github/workflows/verify.yml`):**
    - Automatically executes on pull requests to `develop` or `main`, and on direct push to `develop`.
    - Steps: `checkout` $\to$ Node.js 20 $\to$ `npm ci` $\to$ `npx playwright install --with-deps chromium` $\to$ `npm run build` $\to$ `node scripts/verify-smoke-selection.js` $\to$ `npm run test:smoke`.
-   - Executes exactly the **20 deterministic smoke tests** verifying catalog count (86 files/11 courses), security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants.
+   - Executes exactly the **21 deterministic smoke tests** verifying catalog count (86 files/11 courses), security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants.
    - **Operational Target:** Under 120 seconds execution time on GitHub Actions.
    - Excludes heavy test batteries: `npm test` and `npm run test:visual` do NOT run in this fast gate.
 2. **Opt-In Full Remote Verification (`.github/workflows/full-verify.yml`):**
@@ -403,7 +428,7 @@ Dynamic test discovery (`npx playwright test --list`) enumerates **322 total tes
 
 ## 10. Actionable Guide: Adding a Future Course Hero
 
-When developing a dedicated 3D visualization for one of the remaining 4 text-only courses (`lab-chemistry`, `lab-nuclear-physics`, `modern-physics`, or `physics-3`), follow this established procedure:
+When developing a dedicated 3D visualization for one of the remaining 3 text-only courses (`lab-nuclear-physics`, `modern-physics`, or `physics-3`), follow this established procedure:
 
 1. **Verify Canonical Metadata (Read-Only):**
    - Check course slug, Persian title, and resource inventory in `src/collections.ts` and `src/catalog.ts`. **Do not modify** `src/collections.ts` or `src/catalog.ts`.
