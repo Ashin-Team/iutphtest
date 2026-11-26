@@ -431,7 +431,7 @@ const viewports = [
 ];
 
 for (const vp of viewports) {
-  test(`T11: Viewport ${vp.width}x${vp.height} (${vp.label}): full apparatus containment, zero horizontal overflow, and zero CTA overlap`, async ({
+  test(`T11: Viewport ${vp.width}x${vp.height} (${vp.label}): apparatus containment, zero horizontal overflow, and mobile overlay layering`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height });
@@ -447,22 +447,23 @@ for (const vp of viewports) {
 
       const stageRect = stage?.getBoundingClientRect();
       const copyRect = copy?.getBoundingClientRect();
+      const stageStyle = stage ? window.getComputedStyle(stage) : null;
+      const copyStyle = copy ? window.getComputedStyle(copy) : null;
       const ctaRect = cta?.getBoundingClientRect();
-
-      const ctaOverlapsStage =
-        Boolean(stageRect && ctaRect) &&
-        ctaRect.left < stageRect.right - 2 &&
-        ctaRect.right > stageRect.left + 2 &&
-        ctaRect.top < stageRect.bottom - 2 &&
-        ctaRect.bottom > stageRect.top + 2;
 
       return {
         overflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
         diag,
         stageHeight: stageRect?.height ?? 0,
-        copyBottom: copyRect?.bottom ?? 0,
         stageTop: stageRect?.top ?? 0,
-        ctaOverlapsStage,
+        stageBottom: stageRect?.bottom ?? 0,
+        copyTop: copyRect?.top ?? 0,
+        copyBottom: copyRect?.bottom ?? 0,
+        stagePosition: stageStyle?.position ?? "",
+        stagePointerEvents: stageStyle?.pointerEvents ?? "",
+        stageZ: Number(stageStyle?.zIndex || 0),
+        copyZ: Number(copyStyle?.zIndex || 0),
+        ctaVisible: Boolean(ctaRect && ctaRect.width > 0 && ctaRect.height >= 44),
       };
     });
 
@@ -470,11 +471,16 @@ for (const vp of viewports) {
     expect(layoutCheck.diag).toBeTruthy();
     expect(layoutCheck.diag.layoutMode).toBe(vp.expectedMode);
     expect(layoutCheck.diag.isFullyContained).toBe(true);
-    expect(layoutCheck.ctaOverlapsStage).toBe(false);
-    expect(layoutCheck.stageHeight).toBeGreaterThanOrEqual(190);
+    expect(layoutCheck.stageHeight).toBeGreaterThanOrEqual(250);
+    expect(layoutCheck.stagePointerEvents).toBe("none");
+    expect(layoutCheck.ctaVisible).toBe(true);
 
     if (vp.expectedMode !== "desktop") {
-      expect(layoutCheck.stageTop).toBeGreaterThanOrEqual(layoutCheck.copyBottom - 2);
+      // Mobile / tablet overlay: stage sits behind copy inside .course-hero-inner (not a separate block below)
+      expect(layoutCheck.stagePosition).toBe("absolute");
+      expect(layoutCheck.copyZ).toBeGreaterThan(layoutCheck.stageZ);
+      expect(layoutCheck.stageTop).toBeLessThanOrEqual(layoutCheck.copyTop + 4);
+      expect(layoutCheck.stageBottom).toBeGreaterThanOrEqual(layoutCheck.copyBottom - 4);
     }
   });
 }
@@ -533,9 +539,13 @@ test("T13: Complete mechanical load path audit via real transformed Box3 bounds 
     const socket = boxOf("tubeSocket");
     const foot0 = boxOf("footPad_0");
     const stem = boxOf("ceramicStem");
-    const arm = boxOf("stemSupportArm");
     const yoke = boxOf("gunMountYoke");
     const barrel = boxOf("gunBarrel");
+
+    // Verify centered stem/yoke/barrel alignment around shared apparatusCenterX
+    const stemCenterX = stem ? (stem.minX + stem.maxX) * 0.5 : -99;
+    const yokeCenterX = yoke ? (yoke.minX + yoke.maxX) * 0.5 : -99;
+    const barrelCenterX = barrel ? (barrel.minX + barrel.maxX) * 0.5 : -99;
 
     // Verify open muzzle bore (no opaque cap blocking center exit)
     const barrelMesh = scene.getObjectByName("gunBarrel");
@@ -580,11 +590,12 @@ test("T13: Complete mechanical load path audit via real transformed Box3 bounds 
       cradle1MinY: cradle1?.minY ?? -1,
       socketMinY: socket?.minY ?? -1,
       stemMaxY: stem?.maxY ?? 0,
-      armMinY: arm?.minY ?? 10,
-      armMaxY: arm?.maxY ?? 0,
       yokeMinY: yoke?.minY ?? 10,
       yokeMaxY: yoke?.maxY ?? 0,
       barrelMinY: barrel?.minY ?? 10,
+      stemCenterOffset: Math.abs(stemCenterX - THOMSON_MODEL_ANCHORS.apparatusCenterX),
+      yokeCenterOffset: Math.abs(yokeCenterX - THOMSON_MODEL_ANCHORS.apparatusCenterX),
+      barrelCenterOffset: Math.abs(barrelCenterX - THOMSON_MODEL_ANCHORS.apparatusCenterX),
       minMuzzleRadial,
       hasCrosshairRod,
     };
@@ -602,10 +613,12 @@ test("T13: Complete mechanical load path audit via real transformed Box3 bounds 
   expect(audit.cradle0MinY).toBeCloseTo(audit.deckMaxY, 2);
   expect(audit.cradle1MinY).toBeCloseTo(audit.deckMaxY, 2);
   expect(audit.socketMinY).toBeCloseTo(audit.deckMaxY, 2);
-  // Stem -> support arm -> yoke -> gun barrel connected load path & open muzzle bore
-  expect(audit.stemMaxY).toBeGreaterThanOrEqual(audit.armMinY - 0.002);
-  expect(audit.armMaxY).toBeGreaterThanOrEqual(audit.yokeMinY - 0.002);
+  // Centered stem -> centered yoke -> balanced gun barrel connected load path & open muzzle bore
+  expect(audit.stemMaxY).toBeGreaterThanOrEqual(audit.yokeMinY - 0.002);
   expect(audit.yokeMaxY).toBeGreaterThanOrEqual(audit.barrelMinY - 0.002);
+  expect(audit.stemCenterOffset).toBeLessThan(0.005);
+  expect(audit.yokeCenterOffset).toBeLessThan(0.005);
+  expect(audit.barrelCenterOffset).toBeLessThan(0.02);
   expect(audit.minMuzzleRadial).toBeGreaterThan(0.025);
   expect(audit.hasCrosshairRod).toBe(false);
 });

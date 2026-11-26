@@ -200,8 +200,17 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 // Single source of truth for apparatus dimensions & attachment anchors
+// Shared centerline for coils, bulb, neck, socket, stem, and gun housing is apparatusCenterX.
+// The compact horizontal gun barrel is balanced over apparatusCenterX (spanning [-0.075, +0.055]),
+// so the gun, vertical stem, and circular orbit all read aligned on the shared visual centerline
+// while the electron beam still launches tangentially along +X from the physical muzzle exit.
+const APPARATUS_CENTER_X = -0.62;
+const GUN_BARREL_LENGTH = 0.13;
+const GUN_MUZZLE_OFFSET_X = 0.055; // Slight forward exit past centerline so barrel mass balances evenly
+
 export const THOMSON_MODEL_ANCHORS = {
-  assemblyX: -0.62,
+  apparatusCenterX: APPARATUS_CENTER_X,
+  assemblyX: APPARATUS_CENTER_X,
   feetHeight: 0.055,
   chassisBottomY: 0.055,
   chassisHeight: 0.185,
@@ -214,13 +223,15 @@ export const THOMSON_MODEL_ANCHORS = {
   neckRadius: 0.195,
   neckInsertY: 0.40,
   socketTopY: 0.49,
-  gunMuzzleX: -0.62,
+  gunBarrelLength: GUN_BARREL_LENGTH,
+  gunMuzzleOffsetX: GUN_MUZZLE_OFFSET_X,
+  gunMuzzleX: APPARATUS_CENTER_X + GUN_MUZZLE_OFFSET_X,
   gunMuzzleY: 1.25, // bulbCenterY - 0.70
   gunMuzzleZ: 0.0,
-  gunBarrelOuterRadius: 0.062,
-  gunBarrelInnerRadius: 0.036,
-  gunBarrelRadius: 0.062,
-  gunStemTopY: 1.188, // gunMuzzleY - gunBarrelOuterRadius
+  gunBarrelOuterRadius: 0.058,
+  gunBarrelInnerRadius: 0.034,
+  gunBarrelRadius: 0.058,
+  gunStemTopY: 1.192, // gunMuzzleY - gunBarrelOuterRadius
   coilRadiusModel: 1.50,
   coilInnerRadiusModel: 1.425,
   coilOuterRadiusModel: 1.575,
@@ -361,8 +372,9 @@ export function computeThomsonGeometry(
   const coilBottomY = a.bulbCenterY - a.coilOuterRadiusModel + baseWorldOffset.y;
 
   // Worst-case distance across all continuous angles θ ∈ [0, 2π)
+  const deltaX = center.x - bulbCenter.x;
   const deltaY = center.y - bulbCenter.y;
-  const maxOrbitDistanceFromBulbCenter = r + Math.abs(deltaY);
+  const maxOrbitDistanceFromBulbCenter = r + Math.hypot(deltaX, deltaY);
   const isOrbitInsideBulb = maxOrbitDistanceFromBulbCenter < a.bulbRadius;
 
   return {
@@ -1192,55 +1204,51 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     );
     const filamentMat = this.trackDisposable(new THREE.MeshBasicMaterial({ color: 0xff8d3b }));
 
+    const cx = a.apparatusCenterX;
     const gx = a.gunMuzzleX;
     const gy = a.gunMuzzleY;
     const rOut = a.gunBarrelOuterRadius;
     const rIn = a.gunBarrelInnerRadius;
-    const barrelCenterX = gx - 0.14;
+    const barrelLength = a.gunBarrelLength;
+    const barrelCenterX = gx - barrelLength * 0.5;
 
-    // 1. Sealed Base Feedthrough inside Socket (centered at neck axis X = gx)
+    // 1. Sealed Base Feedthrough inside Socket (centered at bulb/neck axis cx)
     const feedthroughY = a.deckTopY + 0.06;
     const feedthroughGeo = this.trackDisposable(new THREE.CylinderGeometry(0.085, 0.095, 0.07, 20));
     const feedthroughMesh = new THREE.Mesh(feedthroughGeo, ceramicMat);
     feedthroughMesh.name = "sealedFeedthrough";
-    feedthroughMesh.position.set(gx, feedthroughY, 0);
+    feedthroughMesh.position.set(cx, feedthroughY, 0);
     this.gunGroup.add(feedthroughMesh);
 
-    // 2. Centered Vertical Ceramic Stem inside glass neck (generous clearance to neck wall rNeck=0.195)
-    const elbowY = gy - rOut - 0.045;
-    const stemLen = elbowY - feedthroughY;
+    // 2. Centered Vertical Ceramic Stem along shared visual centerline cx
+    const yokeBaseY = gy - rOut - 0.032;
+    const stemLen = yokeBaseY - feedthroughY;
     const stemGeo = this.trackDisposable(new THREE.CylinderGeometry(0.032, 0.042, stemLen, 18));
     const stemMesh = new THREE.Mesh(stemGeo, ceramicMat);
     stemMesh.name = "ceramicStem";
-    stemMesh.position.set(gx, feedthroughY + stemLen * 0.5, 0);
+    stemMesh.position.set(cx, feedthroughY + stemLen * 0.5, 0);
     this.gunGroup.add(stemMesh);
 
     const collarGeo = this.trackDisposable(new THREE.CylinderGeometry(0.048, 0.048, 0.03, 18));
     const collarMesh = new THREE.Mesh(collarGeo, ceramicMat);
     collarMesh.name = "stemCollar";
-    collarMesh.position.set(gx, a.socketTopY + 0.12, 0);
+    collarMesh.position.set(cx, a.socketTopY + 0.12, 0);
     this.gunGroup.add(collarMesh);
 
-    // 3. Horizontal Insulating Support Arm & Barrel Mounting Yoke (connects centered stem to gun barrel)
-    const armGeo = this.trackDisposable(new THREE.BoxGeometry(0.20, 0.036, 0.068));
-    const armMesh = new THREE.Mesh(armGeo, ceramicMat);
-    armMesh.name = "stemSupportArm";
-    armMesh.position.set(gx - 0.07, elbowY, 0);
-    this.gunGroup.add(armMesh);
-
-    const yokeGeo = this.trackDisposable(new THREE.BoxGeometry(0.11, 0.055, 0.086));
+    // 3. Centered Gun Support Yoke sitting directly atop stem at cx, cradling barrel underside
+    const yokeGeo = this.trackDisposable(new THREE.BoxGeometry(0.10, 0.055, 0.082));
     const yokeMesh = new THREE.Mesh(yokeGeo, darkMetalMat);
     yokeMesh.name = "gunMountYoke";
-    yokeMesh.position.set(barrelCenterX, gy - rOut - 0.015, 0);
+    yokeMesh.position.set(cx, gy - rOut - 0.015, 0);
     this.gunGroup.add(yokeMesh);
 
-    // Enclosed internal leads inside neck along centered stem to gun cathode
+    // Enclosed internal leads inside neck along centered stem to gun rear
     for (const zSign of [-1, 1]) {
       const leadPts = [
-        new THREE.Vector3(gx + zSign * 0.018, feedthroughY + 0.02, zSign * 0.022),
-        new THREE.Vector3(gx, a.socketTopY + 0.14, zSign * 0.040),
-        new THREE.Vector3(gx - 0.06, elbowY, zSign * 0.038),
-        new THREE.Vector3(gx - 0.24, gy - 0.01, zSign * 0.016),
+        new THREE.Vector3(cx + zSign * 0.016, feedthroughY + 0.02, zSign * 0.022),
+        new THREE.Vector3(cx, a.socketTopY + 0.14, zSign * 0.038),
+        new THREE.Vector3(cx - 0.02, gy - rOut - 0.03, zSign * 0.030),
+        new THREE.Vector3(gx - barrelLength + 0.02, gy - 0.008, zSign * 0.014),
       ];
       const leadGeo = this.trackDisposable(
         new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leadPts), 20, 0.005, 6, false),
@@ -1250,15 +1258,14 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
       this.gunGroup.add(leadMesh);
     }
 
-    // 4. Hollow Electron Gun Barrel (Lathe shell with genuine open central bore along +X)
-    const barrelLength = 0.28;
+    // 4. Compact Balanced Hollow Electron Gun Barrel (centered around cx, muzzle at gx = cx + 0.055)
     const housingPts = [
       new THREE.Vector2(0.0, -barrelLength),
       new THREE.Vector2(rOut, -barrelLength),
       new THREE.Vector2(rOut, 0.0),
       new THREE.Vector2(rIn, 0.0),
-      new THREE.Vector2(rIn, -barrelLength + 0.03),
-      new THREE.Vector2(0.0, -barrelLength + 0.03),
+      new THREE.Vector2(rIn, -barrelLength + 0.024),
+      new THREE.Vector2(0.0, -barrelLength + 0.024),
     ];
     const barrelGeo = this.trackDisposable(new THREE.LatheGeometry(housingPts, 28));
     barrelGeo.rotateZ(-Math.PI / 2);
@@ -1268,29 +1275,29 @@ export class ThomsonElectronBeamScene implements CourseVisualScene {
     this.gunGroup.add(barrelMesh);
 
     // 5. Rear Cathode Cap & Filament Dot inside open bore
-    const cathodeGeo = this.trackDisposable(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 14));
+    const cathodeGeo = this.trackDisposable(new THREE.CylinderGeometry(0.020, 0.020, 0.024, 14));
     cathodeGeo.rotateZ(Math.PI / 2);
     const cathodeMesh = new THREE.Mesh(cathodeGeo, darkMetalMat);
     cathodeMesh.name = "gunCathode";
-    cathodeMesh.position.set(gx - 0.23, gy, 0);
+    cathodeMesh.position.set(gx - barrelLength + 0.032, gy, 0);
     this.gunGroup.add(cathodeMesh);
 
-    const filamentGeo = this.trackDisposable(new THREE.SphereGeometry(0.012, 10, 10));
+    const filamentGeo = this.trackDisposable(new THREE.SphereGeometry(0.011, 10, 10));
     const filamentMesh = new THREE.Mesh(filamentGeo, filamentMat);
     filamentMesh.name = "gunFilament";
-    filamentMesh.position.set(gx - 0.21, gy, 0);
+    filamentMesh.position.set(gx - barrelLength + 0.045, gy, 0);
     this.gunGroup.add(filamentMesh);
 
-    // 6. Open-Aperture Focusing Ring (hollow bore)
-    const focusRingGeo = this.trackDisposable(new THREE.TorusGeometry(0.030, 0.006, 10, 24));
+    // 6. Open-Aperture Focusing Ring (hollow bore near barrel center)
+    const focusRingGeo = this.trackDisposable(new THREE.TorusGeometry(0.028, 0.0055, 10, 24));
     focusRingGeo.rotateY(Math.PI / 2);
     const focusRingMesh = new THREE.Mesh(focusRingGeo, darkMetalMat);
     focusRingMesh.name = "gunFocusRing";
-    focusRingMesh.position.set(gx - 0.14, gy, 0);
+    focusRingMesh.position.set(barrelCenterX, gy, 0);
     this.gunGroup.add(focusRingMesh);
 
     // 7. Anode Exit Aperture Ring at exact muzzle (gx, gy, 0)
-    const muzzleRingGeo = this.trackDisposable(new THREE.TorusGeometry(0.042, 0.010, 12, 24));
+    const muzzleRingGeo = this.trackDisposable(new THREE.TorusGeometry(0.039, 0.009, 12, 24));
     muzzleRingGeo.rotateY(Math.PI / 2);
     const muzzleRing = new THREE.Mesh(muzzleRingGeo, gunMetalMat);
     muzzleRing.name = "gunMuzzleAperture";
