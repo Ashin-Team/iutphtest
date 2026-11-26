@@ -303,15 +303,13 @@ Simulates J.J. Thomson's electron charge-to-mass ratio ($e/m_e$) experiment usin
      $$\frac{e}{m_e} = \frac{2 V}{k^2 I^2 r^2}$$
    - Linear slope formulation from $I$ versus $1/r$ trend:
      $$I = \frac{\sqrt{2 V / (e/m_e)}}{k} \cdot \frac{1}{r} \implies s = \frac{dI}{d(1/r)} \implies \frac{e}{m_e} = \frac{2 V}{k^2 s^2}$$
-3. **Physical 72-Part Mechanical Assembly:**
-   - Structural ruby base chassis with front control fascia, terminal binding posts, leveling feet, and amber LED indicator.
-   - Dual Helmholtz coil hoops with copper winding packs, coil clamping splices, and support struts.
-   - Clear spherical electron tube with neck collar and internal electron gun (heated cathode, anode disc, focusing cylinder, electrostatic deflection plates, ceramic mounting bushings).
-   - Dynamic moving-coil ammeter with needle deflection proportional to coil current $I$ and live canvas-texture digital readout.
-   - Fluorescent blue-cyan circular electron orbit with tangential launch from stationary gun muzzle ($y = 0.55$) and physical orbit clearance clamping ($r \le 7.6\,\text{cm}$).
-   - Mirror scale with diameter bracketing pegs to eliminate measurement parallax.
+3. **Connected Mechanical & Electrical Assembly (`apparatusCenterX = -0.62`, `controllerCenterX = 1.66`):**
+   - Dark graphite plinth and machined slate deck (`deckTopY = 0.32`) seated on brass/rubber leveling feet, carrying a subordinate right-hand control module with live canvas-texture OLED readout (`1.70 A`, `250 V · 1.32 mT` initial hold), rotary current knob, knurled terminals, and three insulated cables routed clear of the bulb onto coil terminal boots.
+   - Paired coaxial copper-wound Helmholtz coils (`coilRadiusModel = 1.50`, `coilSeparationModel = 1.50`) on contoured cradles and saddle rails with upper shoulder spacer struts.
+   - Continuous blown-glass fine-beam envelope (`bulbCenterY = 1.95`, `bulbRadius = 0.95`) with tapered neck seated in a recessed deck socket, centered vertical ceramic stem, support yoke (`0.068` width), enclosed copper leads, and compact hollow upstream electron gun (`gunBarrelLength = 0.13`, open anode aperture at `gunMuzzleX = -0.62`, `gunMuzzleY = 1.25`).
+   - Luminous blue-cyan circular electron orbit rendered via in-place `BufferGeometry` tubes (`beamCore` + `beamHalo`), centered horizontally on `apparatusCenterX = -0.62` and launching tangentially along `+X` from the muzzle exit across a 12-second continuous loop (`1.70 A` measurement hold $\to$ `1.00 A` large orbit $\to$ `2.00 A` compact orbit $\to$ `1.70 A`) with schematic diameter cue (`d = 8.05 cm` at `1.70 A`) and full halo containment inside `bulbRadius = 0.95`.
 
-- **Dedicated Tests:** `tests/modern-physics-thomson.spec.js` (Helmholtz field $B(I)$, velocity solver, Lorentz radius $r(V,I)$, specific charge recovery, 12-phase cycle, responsive camera framing, WebGL lifecycle, fallback SVG).
+- **Dedicated Tests:** `tests/modern-physics-thomson.spec.js` (Helmholtz field $B(I)$, velocity solver, Lorentz radius $r(V,I)$, specific charge recovery, 12-second continuous cycle, mechanical load-path & centerline invariants, world-space core/halo beam geometry, fixed frontal camera, responsive mobile overlay & framing, WebGL lifecycle, fallback SVG).
 
 ---
 
@@ -363,7 +361,7 @@ node scripts/verify-smoke-selection.js
 
 ### 9.2 Current Test Suite Inventory
 
-Dynamic test discovery (`npx playwright test --list`) enumerates **319 total test cases across 17 spec files**:
+Dynamic test discovery (`npx playwright test --list`) enumerates **322 total test cases across 17 spec files**:
 
 | Test Spec File | Discovered Tests | Focus & Coverage Scope |
 | :--- | :-: | :--- |
@@ -376,7 +374,7 @@ Dynamic test discovery (`npx playwright test --list`) enumerates **319 total tes
 | `tests/flight-responsive-framing.spec.js` | 15 | Responsive camera framing for flight wind tunnel apparatus across viewports. |
 | `tests/solid-state-xrd.spec.js` | 19 | Bragg's law, silicon FCC diamond cubic selection rules, NIST SRM 640f Si (111)/(220)/(311) peak matching, goniometer kinematics. (Includes 1 `@smoke` test). |
 | `tests/solid-state-xrd-responsive.spec.js` | 15 | Responsive camera framing for XRD radiation cabinet across viewports. |
-| `tests/modern-physics-thomson.spec.js` | 27 | Analytical SI physics, Helmholtz field $B(I)=kI$, electron velocity solver, Lorentz radius $r(V,I)$, specific charge recovery, 12-phase cycle, 72-part 3D assembly, WebGL lifecycle, responsive framing. (Includes 1 `@smoke` test). |
+| `tests/modern-physics-thomson.spec.js` | 30 | Analytical SI physics, Helmholtz field $B(I)=kI$, electron velocity solver, Lorentz radius $r(V,I)$, specific charge recovery, 12-second continuous cycle, mechanical load-path & centerline invariants, world-space beam buffer geometry, WebGL lifecycle, responsive framing & mobile overlay. (Includes 1 `@smoke` test). |
 | `tests/hero.spec.js` | 9 | Homepage magnetic dipole field vector mathematics, pointer interaction, WebGL fallback, context loss recovery. (Includes 2 `@smoke` tests). |
 | `tests/ui.spec.js` | 40 | RTL layout across viewports, multi-column catalog grids, navigation, Persian search normalization, empty state reset, 11 course routes, compatibility adapter. (Includes 6 `@smoke` tests). |
 | `tests/backend.spec.js` | 6 | HTTPS configuration enforcement, 86-file/11-course catalog model validation, 4-level WebDAV path matching, health & download API endpoints. (Includes 4 `@smoke` tests). |
@@ -384,7 +382,7 @@ Dynamic test discovery (`npx playwright test --list`) enumerates **319 total tes
 | `tests/challenger_stress_download.spec.js` | 6 | Concurrency stress testing, status code matrix (404/409/422 permanent disable), 503 retry, single-lock in-flight gate. |
 | `tests/motion.spec.js` | 12 | Page entrance motion, visibility observer pause/resume, availability preserving DOM focus, keyboard skip links. |
 | `tests/visual-qa.spec.js` | 88 | Automated screenshot capture across desktop, tablet, mobile viewports, animation states, reduced motion, and fallback SVG for all 7 course heroes and homepage hero. |
-| **Total Discovered Tests** | **319** | **Full repository test coverage across 17 spec files.** |
+| **Total Discovered Tests** | **322** | **Full repository test coverage across 17 spec files.** |
 
 ### 9.3 Tiered CI Contract (<120-Second Remote Target; Heavy Tests Local)
 
