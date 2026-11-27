@@ -33,7 +33,7 @@ npm run verify:iutbox # Verify configured IUTBox share and all 86 published reso
 
 - **86-File, 11-Course Educational Library**: Organizes resources across 9 laboratories and 2 theoretical courses (`lab-optics`, `lab-physics-1`, `lab-physics-2`, `lab-physics-3`, `lab-advanced-physics`, `lab-solid-state`, `lab-modern-physics`, `lab-chemistry`, `lab-nuclear-physics`, `modern-physics`, `physics-3`).
 - **Complete 86-Resource Publication**: All 86 audited catalog resources are published, including the four theoretical modern physics textbooks and solution manuals (Tipler 6th edition and Krane Persian translation) under `modern-physics` (`فیزیک جدید`). Exactly 86 resources are published across 11 courses.
-- **Dedicated 3D Scientific Visualizations & Text-First Layouts**: In addition to the homepage dipole hero, seven laboratory courses feature dedicated, lazy-loaded Three.js simulations depicting curriculum-specific physical phenomena (`lab-optics` for wave interference, `lab-physics-1` for ballistic projectile motion, `lab-physics-2` for Faraday–Lenz induction, `lab-physics-3` for linear thermal expansion, `lab-advanced-physics` for wind tunnel flight physics, `lab-solid-state` for powder XRD, and `lab-modern-physics` for Thomson's $e/m_e$ experiment). Four courses (`lab-chemistry`, `lab-nuclear-physics`, `modern-physics`, and `physics-3`) maintain an accessible, restrained text-first presentation. Course visualizations honor `prefers-reduced-motion` by rendering a settled, stationary scene without an animation loop; if WebGL is unavailable or fails to initialize, the page gracefully displays its accessible static SVG diagram fallback. See [`docs/course-pages-architecture.md`](./docs/course-pages-architecture.md) for full architectural specifications.
+- **Dedicated 3D Scientific Visualizations & Text-First Layouts**: In addition to the homepage dipole hero, eight laboratory courses feature dedicated, lazy-loaded Three.js simulations depicting curriculum-specific physical phenomena (`lab-optics` for wave interference, `lab-physics-1` for ballistic projectile motion, `lab-physics-2` for Faraday–Lenz induction, `lab-physics-3` for linear thermal expansion, `lab-advanced-physics` for wind tunnel flight physics, `lab-solid-state` for powder XRD, `lab-modern-physics` for Thomson's $e/m_e$ experiment, and `lab-chemistry` for acid–base burette titration). Three courses (`lab-nuclear-physics`, `modern-physics`, and `physics-3`) maintain an accessible, restrained text-first presentation. Course visualizations honor `prefers-reduced-motion` by rendering a settled, stationary scene without an animation loop; if WebGL is unavailable or fails to initialize, the page gracefully displays its accessible static SVG diagram fallback. See [`docs/course-pages-architecture.md`](./docs/course-pages-architecture.md) for full architectural specifications.
 - **Preserved Kinetic Physics Hero**: The Persian RTL dark visual interface features an interactive Three.js sculptural magnetic-dipole field hero and restrained instrument aesthetic, with full responsive layouts across 320px–1920px viewports.
 - **Direct download without IUTBox UI**: Clicking an enabled download button checks availability via `/api/download/:id/check` and dispatches via an unsandboxed hidden `<iframe>` to `/api/download/:id`, which responds with `302 Found` to the exact verified IUTBox WebDAV file URL (`Content-Disposition: attachment`). The user remains on `/library.html` and file bytes travel directly from IUTBox to the browser.
 - **Strict Curated Allowlist**: Only explicitly curated, published items in `src/catalog.ts` can be enumerated, checked, or downloaded. Uncurated or held files in the remote share are never auto-published or accessible via API.
@@ -71,16 +71,16 @@ Only the following environment variables are actually read and parsed by `src/se
 The repository enforces a **tiered quality gate** balancing fast remote CI with comprehensive local verification:
 
 ```sh
-# Fast deterministic smoke suite (20 tests, ~12–18s)
+# Fast deterministic smoke suite (21 tests, ~12–18s)
 npm run test:smoke
 
 # Verify smoke suite selection invariants
 node scripts/verify-smoke-selection.js
 
-# Full comprehensive test suite (322 discovered tests in 17 files)
+# Full comprehensive test suite (368 discovered tests in 18 files)
 npm test
 
-# Visual QA screenshot capture battery (88 screenshot tests)
+# Visual QA screenshot capture battery (105 screenshot tests)
 npm run test:visual
 
 # Run audit invariant validator (30/30 inventory checks)
@@ -94,11 +94,11 @@ npx playwright test tests/download.spec.js -g "LIVE IUTBox"
 ```
 
 ### Remote CI vs. Local Author Gate
-- **GitHub PR Fast Gate (`verify.yml`, <120s operational target):** Automatically executes on PRs targeting `develop` or `main` and pushes to `develop`. Runs `npm run build`, `node scripts/verify-smoke-selection.js`, and `npm run test:smoke` (20 critical assertions verifying catalog count, security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants).
-- **Opt-In Full Remote Gate (`full-verify.yml`):** Runs the full 322-test suite (`npm test`) on PRs targeting `develop` when the `run-full-ci` label is attached to the PR. (Runs automatically on PRs targeting `main` for release gating).
+- **GitHub PR Fast Gate (`verify.yml`, <120s operational target):** Automatically executes on PRs targeting `develop` or `main` and pushes to `develop`. Runs `npm run build`, `node scripts/verify-smoke-selection.js`, and `npm run test:smoke` (21 critical assertions verifying catalog count, security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants).
+- **Opt-In Full Remote Gate (`full-verify.yml`):** Runs the full 368-test suite (`npm test`) on PRs targeting `develop` when the `run-full-ci` label is attached to the PR. (Runs automatically on PRs targeting `main` for release gating).
 - **Local Author Gate:** Local execution of `npm test` and `npm run test:visual` before submitting visual or structural code changes. Screenshot outputs in `.local/` must be manually reviewed; green automated tests never replace human visual inspection.
 
-### Test coverage breakdown (17 spec files):
+### Test coverage breakdown (18 spec files):
 - `tests/ui.spec.js`: Both pages across 8 viewports (`320px`–`1920px`), RTL, local fonts, 44px touch targets, 1–4 column responsive grid, category filtering, course navigation, and Persian/Arabic search normalization.
 - `tests/backend.spec.js`: Environment config validation, WebDAV `207 Multi-Status` parsing, 86-resource data model, full publication of all 86 resources, 4-level deep paths, non-PDF types (.xlsx, .docx, .jpg), traversal protection, `Depth: infinity` to `Depth: 1` fallback, caching, and API security.
 - `tests/download.spec.js` & `tests/challenger_stress_download.spec.js`: Hidden-iframe browser download flow, error status code handling, concurrency stress, single in-flight lock, and optional live IUTBox smoke test.
@@ -111,7 +111,8 @@ npx playwright test tests/download.spec.js -g "LIVE IUTBox"
   - `tests/advanced-physics-flight.spec.js` & `tests/flight-responsive-framing.spec.js`: Wind tunnel aerodynamics, airfoil lift/drag polar models, sector force meter.
   - `tests/solid-state-xrd.spec.js` & `tests/solid-state-xrd-responsive.spec.js`: Bragg's law, silicon XRD reflection rules, NIST peak matching, goniometer kinematics.
   - `tests/modern-physics-thomson.spec.js`: Thomson specific charge ($e/m_e$) analytical model, Helmholtz field, world-space beam buffers centered on bulb axis, fixed frontal camera, responsive mobile overlay.
-- `tests/visual-qa.spec.js`: 88 automated screenshot captures across viewports, animation states, reduced motion, and fallback SVGs.
+  - `tests/lab-chemistry-titration.spec.js`: Acid–base burette titration deterministic schedule, real transformed mechanical load-path & open-bore audits, liquid containment, droplet trajectory, responsive mobile overlay & framing.
+- `tests/visual-qa.spec.js`: 105 automated screenshot captures across viewports, animation states, reduced motion, and fallback SVGs.
 
 ## Production deployment & service management
 

@@ -1033,3 +1033,184 @@ test("QA 84: capture Modern Physics Thomson desktop transition breakpoint (900x9
   await page.waitForTimeout(500);
   await captureThomson(page, "modern-physics-breakpoint-900.png");
 });
+
+// ============================================================================
+// Chemistry Lab Acid-Base Titration Hero Captures (QA 85 – QA 101)
+// ============================================================================
+
+async function captureChemistry(page, filename) {
+  const p1 = path.join(outDir, filename);
+  const p2 = path.join(docsDir, filename);
+  await page.screenshot({ path: p1, fullPage: false });
+  try {
+    await page.screenshot({ path: p2, fullPage: false });
+  } catch {
+    // safe ignore if docsDir unavailable
+  }
+}
+
+async function waitChemistryFrame(page, timeSeconds) {
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".course-hero-stage")?.getAttribute("data-ready") === "true" &&
+      Boolean(document.querySelector(".course-hero-stage")?.__chemistryTitrationSim),
+  );
+  if (timeSeconds !== null && timeSeconds !== undefined) {
+    await page.evaluate((t) => {
+      const stage = document.querySelector(".course-hero-stage");
+      stage?.__chemistryTitrationSim?.setTimeOverride(t);
+    }, timeSeconds);
+  }
+  await page.waitForTimeout(350);
+}
+
+test("QA 85: capture Chemistry Titration desktop initial frame (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 0.0);
+  await captureChemistry(page, "chemistry-titration-desktop-initial.png");
+});
+
+test("QA 86: capture Chemistry Titration desktop falling drop (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 1.32); // Dose 1 mid-flight through air gap/neck
+  await captureChemistry(page, "chemistry-titration-desktop-drop.png");
+});
+
+test("QA 87: capture Chemistry Titration desktop transient pink plume (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 8.85); // Dose 4 near-endpoint transient plume
+  await captureChemistry(page, "chemistry-titration-desktop-transient.png");
+});
+
+test("QA 88: capture Chemistry Titration desktop mixed-clear state (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 10.05); // Settled clear after dose 4 mixing
+  await captureChemistry(page, "chemistry-titration-desktop-mixed-clear.png");
+});
+
+test("QA 89: capture Chemistry Titration desktop stable pale-pink endpoint (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 13.5); // Endpoint hold
+  await captureChemistry(page, "chemistry-titration-desktop-endpoint.png");
+});
+
+test("QA 90: capture Chemistry Titration desktop 1366x768", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 0.0);
+  await captureChemistry(page, "chemistry-titration-desktop-1366.png");
+});
+
+test("QA 91: capture Chemistry Titration desktop 1920x1080", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 0.0);
+  await captureChemistry(page, "chemistry-titration-desktop-1920.png");
+});
+
+test("QA 92: capture Chemistry Titration desktop breakpoint (900x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 0.0);
+  await captureChemistry(page, "chemistry-titration-breakpoint-900.png");
+});
+
+test("QA 93: capture Chemistry Titration tablet 768x1024", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 0.0);
+  await captureChemistry(page, "chemistry-titration-tablet-768.png");
+});
+
+test("QA 94: capture Chemistry Titration mobile 320x700", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 0.0);
+  await captureChemistry(page, "chemistry-titration-mobile-320.png");
+});
+
+test("QA 95: capture Chemistry Titration mobile 360x800", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 0.0);
+  await captureChemistry(page, "chemistry-titration-mobile-360.png");
+});
+
+test("QA 96: capture Chemistry Titration mobile 360x800 endpoint", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 13.5);
+  await captureChemistry(page, "chemistry-titration-mobile-360-endpoint.png");
+});
+
+test("QA 97: capture Chemistry Titration mobile 390x844", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 0.0);
+  await captureChemistry(page, "chemistry-titration-mobile-390.png");
+});
+
+test("QA 98: capture Chemistry Titration mobile 430x900", async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 900 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, 0.0);
+  await captureChemistry(page, "chemistry-titration-mobile-430.png");
+});
+
+test("QA 99: capture Chemistry Titration desktop reduced-motion endpoint frame (1440x900)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await waitChemistryFrame(page, null);
+  await captureChemistry(page, "chemistry-titration-reduced-motion.png");
+});
+
+test("QA 100: capture Chemistry Titration desktop WebGL failure fallback SVG (1440x900)", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = function (type) {
+      if (type.includes("webgl")) return null;
+      return null;
+    };
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=lab-chemistry");
+  const fallback = page.locator(".course-static-fallback");
+  await expect(fallback).toBeVisible();
+  await page.waitForTimeout(300);
+  await captureChemistry(page, "chemistry-titration-webgl-fallback.png");
+});
+
+test("QA 101: capture Chemistry Titration mobile WebGL failure fallback SVG (360x800)", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = function (type) {
+      if (type.includes("webgl")) return null;
+      return null;
+    };
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=lab-chemistry");
+  const fallback = page.locator(".course-static-fallback");
+  await expect(fallback).toBeVisible();
+  await page.waitForTimeout(300);
+  await captureChemistry(page, "chemistry-titration-mobile-fallback.png");
+});
