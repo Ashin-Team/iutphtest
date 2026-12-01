@@ -2168,6 +2168,35 @@ footer p {
   pointer-events: none;
 }
 
+/* Nuclear Physics Lab desktop hero stage refinement */
+.course-hero-lab-nuclear-physics .course-hero-inner {
+  min-height: 440px;
+}
+.course-hero-lab-nuclear-physics .course-hero-stage {
+  height: 440px;
+  min-height: 440px;
+  flex: 1 1 50%;
+  min-width: 0;
+}
+.course-hero-lab-nuclear-physics .course-static-fallback {
+  width: 100%;
+  height: 100%;
+}
+.course-hero-lab-nuclear-physics .course-static-fallback svg {
+  width: 100%;
+  height: 100%;
+  max-width: 580px;
+  max-height: 420px;
+}
+.nuclear-mca-hero-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  pointer-events: none;
+}
+
 
 /* Course Catalog Section */
 .course-catalog-section {
@@ -2654,6 +2683,50 @@ footer p {
   }
   .course-hero-lab-chemistry .course-hero-copy h1,
   .course-hero-lab-chemistry .course-hero-copy .course-lead {
+    text-shadow: 0 2px 14px rgba(4, 7, 14, 0.96);
+  }
+
+  /* Nuclear Physics Lab mobile-integrated MCA spectroscopy hero composition */
+  .course-hero-lab-nuclear-physics {
+    padding: 4px 0 10px;
+    margin-bottom: 0;
+  }
+  .course-hero-lab-nuclear-physics .course-hero-inner {
+    position: relative;
+    min-height: 350px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 6px 0 14px;
+  }
+  .course-hero-lab-nuclear-physics .course-hero-stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: auto;
+    flex: none;
+    pointer-events: none;
+    z-index: 1;
+    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+  }
+  .course-hero-lab-nuclear-physics .course-hero-copy {
+    position: relative;
+    z-index: 2;
+    max-width: 480px;
+    margin: 0 auto;
+    text-align: center;
+    align-items: center;
+    background: radial-gradient(ellipse 90% 80% at center, rgba(11, 16, 26, 0.44) 0%, rgba(11, 16, 26, 0.18) 75%, transparent 100%);
+    padding: 8px 16px;
+    border-radius: 16px;
+    backdrop-filter: blur(0.8px);
+    -webkit-backdrop-filter: blur(0.8px);
+  }
+  .course-hero-lab-nuclear-physics .course-hero-copy h1,
+  .course-hero-lab-nuclear-physics .course-hero-copy .course-lead {
     text-shadow: 0 2px 14px rgba(4, 7, 14, 0.96);
   }
 }
