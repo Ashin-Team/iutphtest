@@ -760,7 +760,7 @@ const NUCLEAR_MCA_FALLBACK_SVG = `
       <!-- Integrated MCA Housing & Spectrum Display -->
       <rect x="354" y="64" width="166" height="146" rx="5" fill="#1d2736" stroke="#3c4d63" stroke-width="1.4" />
       <rect x="366" y="76" width="142" height="86" rx="3" fill="#101b28" stroke="#2a3c52" stroke-width="1.2" />
-      <text x="372" y="88" fill="#f2f5fa" font-size="8" font-family="monospace">Cs-137 • SIM</text>
+      <text x="372" y="88" fill="#f2f5fa" font-size="8" font-family="monospace">Cs-137 • SIM • ×32/ev</text>
       <text x="502" y="88" fill="#56d8f5" font-size="8" font-family="monospace" text-anchor="end">N=512</text>
       <!-- Axes & Synthetic Cs-137 Spectrum Shape -->
       <line x1="376" y1="95" x2="376" y2="148" stroke="#384e68" stroke-width="1" />

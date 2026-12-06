@@ -17,6 +17,7 @@ test("A01-A22: nuclear MCA pure spectroscopy math, Compton edge, channel mapping
       channelCenterKeV,
       createSyntheticEventLedger,
       sampleMcaCycle,
+      computeMcaResetDisplayOpacity,
     } = await import("/src/courseVisuals/nuclearPhysicsMca.ts");
 
     const c = NUCLEAR_MCA_CONSTANTS;
@@ -97,7 +98,7 @@ test("A01-A22: nuclear MCA pure spectroscopy math, Compton edge, channel mapping
       (r) => ledgerA1.events.filter((e) => e.id === r.id).length === 1,
     );
 
-    // Snapshot & timeline invariants
+    // Snapshot & timeline invariants (derived from constants)
     const t0 = sampleMcaCycle(0, ledgerA1);
     const tBeforeArrival = sampleMcaCycle(
       c.firstBatchStartSeconds + c.mcaArrivalLocalTime - 0.02,
@@ -107,9 +108,39 @@ test("A01-A22: nuclear MCA pure spectroscopy math, Compton edge, channel mapping
       c.firstBatchStartSeconds + c.mcaArrivalLocalTime + 0.005,
       ledgerA1,
     );
-    const tHold = sampleMcaCycle(13.5, ledgerA1);
-    const tNegWrap = sampleMcaCycle(-2.5, ledgerA1); // equiv to 13.5
+    const holdProbeTime = (c.holdStartSeconds + c.holdEndSeconds) * 0.5;
+    const tHold = sampleMcaCycle(holdProbeTime, ledgerA1);
+    const tNegWrap = sampleMcaCycle(holdProbeTime - c.cycleDurationSeconds, ledgerA1);
     const tRewind = sampleMcaCycle(0.0, ledgerA1);
+
+    // Atomic reset boundary & continuous reset displayOpacity checks (A4, A5)
+    const tBeforeReset = sampleMcaCycle(c.resetTimeSeconds - 0.02, ledgerA1);
+    const tAfterReset = sampleMcaCycle(c.resetTimeSeconds + 0.02, ledgerA1);
+    const resetFadeOpacities = [0.1, 0.4, 0.7, 0.95].map((p) =>
+      computeMcaResetDisplayOpacity("reset-fade", p),
+    );
+    const resetReadyOpacities = [0.1, 0.5, 0.9].map((p) =>
+      computeMcaResetDisplayOpacity("reset-ready", p),
+    );
+    const timelineSumMatches =
+      Math.abs(
+        c.gammaFlightDuration +
+          c.scintillationDuration +
+          c.pmtCascadeDuration +
+          c.cableSignalDuration -
+          c.mcaArrivalLocalTime,
+      ) < 1e-9;
+    const phaseDurationsPositive =
+      c.gammaFlightDuration > 0 &&
+      c.scintillationDuration > 0 &&
+      c.pmtCascadeDuration > 0 &&
+      c.cableSignalDuration > 0 &&
+      c.resetTimeSeconds > c.resetFadeStartSeconds &&
+      c.cycleDurationSeconds > c.resetTimeSeconds;
+    const yTicksExact =
+      Number.isInteger(ledgerA1.yTickStep) &&
+      Number.isInteger(ledgerA1.yTickCount) &&
+      ledgerA1.yTickStep * ledgerA1.yTickCount === ledgerA1.yAxisMax;
 
     const snapshotSumsMatch = ledgerA1.snapshots.every(
       (s) => s.counts.reduce((acc, v) => acc + v, 0) === s.totalCount,
@@ -164,6 +195,13 @@ test("A01-A22: nuclear MCA pure spectroscopy math, Compton edge, channel mapping
       tRewindTotal: tRewind.totalCount,
       tHoldCounts: tHold.counts,
       tNegWrapCounts: tNegWrap.counts,
+      tBeforeResetTotal: tBeforeReset.totalCount,
+      tAfterResetTotal: tAfterReset.totalCount,
+      resetFadeOpacities,
+      resetReadyOpacities,
+      timelineSumMatches,
+      phaseDurationsPositive,
+      yTicksExact,
       snapshotSumsMatch,
       nonDecreasingPerBin,
       yAxisMax: ledgerA1.yAxisMax,
@@ -210,6 +248,16 @@ test("A01-A22: nuclear MCA pure spectroscopy math, Compton edge, channel mapping
   expect(audit.batch1Kind).toBe("compton");
   expect(audit.batch0Energy).toBeGreaterThan(audit.batch1Energy);
   expect(audit.batch0Pulse).toBeGreaterThan(audit.batch1Pulse);
+  expect(audit.tBeforeResetTotal).toBe(audit.expectedFinalTotal);
+  expect(audit.tAfterResetTotal).toBe(192);
+  expect(audit.resetFadeOpacities[0]).toBeGreaterThan(audit.resetFadeOpacities[1]);
+  expect(audit.resetFadeOpacities[1]).toBeGreaterThan(audit.resetFadeOpacities[2]);
+  expect(audit.resetFadeOpacities[2]).toBeGreaterThan(audit.resetFadeOpacities[3]);
+  expect(audit.resetReadyOpacities[0]).toBeLessThan(audit.resetReadyOpacities[1]);
+  expect(audit.resetReadyOpacities[1]).toBeLessThan(audit.resetReadyOpacities[2]);
+  expect(audit.timelineSumMatches).toBe(true);
+  expect(audit.phaseDurationsPositive).toBe(true);
+  expect(audit.yTicksExact).toBe(true);
 });
 
 // ============================================================================
@@ -223,7 +271,7 @@ test("B01-B25: real transformed meshes verify grounded feet, source stand, coaxi
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
 
   const audit = await page.evaluate(async () => {
-    const { THREE, NUCLEAR_MCA_MODEL_ANCHORS } = await import(
+    const { THREE, NUCLEAR_MCA_MODEL_ANCHORS, NUCLEAR_MCA_CONSTANTS } = await import(
       "/src/courseVisuals/nuclearPhysicsMca.ts"
     );
     const stage = document.querySelector(".course-hero-stage");
@@ -231,7 +279,14 @@ test("B01-B25: real transformed meshes verify grounded feet, source stand, coaxi
     if (!sim) return null;
 
     const scene = sim.getScene();
-    sim.setTimeOverride(0.95); // active cable signal phase
+    const c = NUCLEAR_MCA_CONSTANTS;
+    const cableMidTime =
+      c.firstBatchStartSeconds +
+      c.gammaFlightDuration +
+      c.scintillationDuration +
+      c.pmtCascadeDuration +
+      c.cableSignalDuration * 0.5;
+    sim.setTimeOverride(cableMidTime); // active cable signal phase
     scene.updateMatrixWorld(true);
     const a = NUCLEAR_MCA_MODEL_ANCHORS;
 
@@ -247,6 +302,7 @@ test("B01-B25: real transformed meshes verify grounded feet, source stand, coaxi
       "sourceStandStem",
       "sourceTokenCradle",
       "sourceToken",
+      "sourceTokenLabel",
       "sourceCueAnchor",
       "detectorFrontCollar",
       "detectorEntranceWindow",
@@ -258,9 +314,15 @@ test("B01-B25: real transformed meshes verify grounded feet, source stand, coaxi
       "naiCrystal",
       "opticalCoupler",
       "pmtPhotocathode",
+      "pmtSupportRail_0",
+      "pmtSupportRail_1",
       "pmtDynode_0",
       "pmtDynode_4",
+      "pmtDynodePin_0",
+      "pmtDynodePin_4",
       "pmtCollectorAnode",
+      "pmtCollectorSupportStem",
+      "pmtCollectorInsulatorCollar",
       "detectorCradleA",
       "detectorCradleB",
       "analyzerHousing",
@@ -336,7 +398,7 @@ test("B01-B25: real transformed meshes verify grounded feet, source stand, coaxi
       screenObj.getWorldQuaternion(new THREE.Quaternion()),
     );
 
-    // Dynodes inside PMT envelope check
+    // Dynodes inside PMT envelope & G01 real transformed pin->rail & pin->tilted-plate contacts
     const dynodesInside = [0, 1, 2, 3, 4].every((i) => {
       const b = boxOf(`pmtDynode_${i}`);
       if (!b) return false;
@@ -344,6 +406,106 @@ test("B01-B25: real transformed meshes verify grounded feet, source stand, coaxi
       const dz = Math.max(Math.abs(b.minZ - a.axisZ), Math.abs(b.maxZ - a.axisZ));
       return Math.hypot(dy, dz) < a.detectorInnerRadius && b.minX > a.pmtStartX && b.maxX < a.pmtEndX;
     });
+
+    const checkPinContacts = (pinObj, dynObj, railCenterY, railCenterZ) => {
+      if (!pinObj || !dynObj) return { railDist: 999, plateDist: 999, connected: false };
+      pinObj.updateMatrixWorld(true);
+      dynObj.updateMatrixWorld(true);
+      const posAttr = pinObj.geometry.attributes.position;
+      let minPinLocalY = Infinity;
+      let maxPinLocalY = -Infinity;
+      for (let v = 0; v < posAttr.count; v++) {
+        const y = posAttr.getY(v);
+        if (y < minPinLocalY) minPinLocalY = y;
+        if (y > maxPinLocalY) maxPinLocalY = y;
+      }
+      const pA = new THREE.Vector3(0, minPinLocalY, 0).applyMatrix4(pinObj.matrixWorld);
+      const pB = new THREE.Vector3(0, maxPinLocalY, 0).applyMatrix4(pinObj.matrixWorld);
+
+      const railDistA = Math.hypot(pA.y - railCenterY, pA.z - railCenterZ);
+      const railDistB = Math.hypot(pB.y - railCenterY, pB.z - railCenterZ);
+      const railEnd = railDistA <= railDistB ? pA : pB;
+      const plateEnd = railDistA <= railDistB ? pB : pA;
+      const railDist = Math.min(railDistA, railDistB);
+
+      const invDyn = dynObj.matrixWorld.clone().invert();
+      const plateLocal = plateEnd.clone().applyMatrix4(invDyn);
+      const halfX = 0.085 * 0.5;
+      const halfY = 0.018 * 0.5;
+      const halfZ = 0.14 * 0.5;
+      const dxOut = Math.max(0, Math.abs(plateLocal.x) - halfX);
+      const dyOut = Math.max(0, Math.abs(plateLocal.y) - halfY);
+      const dzOut = Math.max(0, Math.abs(plateLocal.z) - halfZ);
+      const plateDist = Math.hypot(dxOut, dyOut, dzOut);
+
+      return {
+        railDist,
+        plateDist,
+        connected: railDist <= 0.014 && plateDist <= 0.002,
+      };
+    };
+
+    const pinContacts = [0, 1, 2, 3, 4].map((i) => {
+      const sign = i % 2 === 0 ? 1 : -1;
+      const pinObj = scene.getObjectByName(`pmtDynodePin_${i}`);
+      const dynObj = scene.getObjectByName(`pmtDynode_${i}`);
+      return checkPinContacts(pinObj, dynObj, a.axisY + sign * 0.15, a.axisZ - 0.12);
+    });
+
+    // Negative control for G01: perturb pin_0 by +0.04 in Y and verify contact check rejects it
+    const pin0 = scene.getObjectByName("pmtDynodePin_0");
+    const dyn0 = scene.getObjectByName("pmtDynode_0");
+    const origY = pin0 ? pin0.position.y : 0;
+    let negativeControlRejected = false;
+    if (pin0 && dyn0) {
+      pin0.position.y = origY + 0.04;
+      const badCheck = checkPinContacts(pin0, dyn0, a.axisY + 0.15, a.axisZ - 0.12);
+      negativeControlRejected = !badCheck.connected;
+      pin0.position.y = origY;
+      pin0.updateMatrixWorld(true);
+    }
+
+    // G02 Collector support stem & ceramic rails socketing check
+    const collectorStemBox = boxOf("pmtCollectorSupportStem");
+    const collectorCollarBox = boxOf("pmtCollectorInsulatorCollar");
+    const rearCollarBox = boxOf("detectorRearCollar");
+    const rail0Box = boxOf("pmtSupportRail_0");
+    const rail1Box = boxOf("pmtSupportRail_1");
+    const collectorSupported = Boolean(
+      collectorStemBox &&
+        collectorCollarBox &&
+        rearCollarBox &&
+        anodeBox &&
+        collectorStemBox.minX <= anodeBox.maxX &&
+        collectorStemBox.maxX >= rearCollarBox.minX &&
+        collectorCollarBox.minX <= rearCollarBox.minX &&
+        collectorCollarBox.maxX >= rearCollarBox.minX,
+    );
+    const railsSocketed = Boolean(
+      rail0Box &&
+        rail1Box &&
+        pcBox &&
+        rearCollarBox &&
+        rail0Box.minX <= pcBox.maxX &&
+        rail0Box.maxX >= rearCollarBox.minX &&
+        rail1Box.minX <= pcBox.maxX &&
+        rail1Box.maxX >= rearCollarBox.minX,
+    );
+
+    // G04 Curved source badge vertices flush with sourceToken radius
+    const badgeObj = scene.getObjectByName("sourceTokenLabel");
+    let sourceBadgeCurvedFlush = false;
+    if (badgeObj) {
+      badgeObj.updateMatrixWorld(true);
+      const bPos = badgeObj.geometry.attributes.position;
+      let maxErr = 0;
+      for (let v = 0; v < bPos.count; v++) {
+        const wPt = new THREE.Vector3().fromBufferAttribute(bPos, v).applyMatrix4(badgeObj.matrixWorld);
+        const rad = Math.hypot(wPt.y - a.axisY, wPt.z - a.axisZ);
+        maxErr = Math.max(maxErr, Math.abs(rad - (a.sourceHolderRadius + 0.0018)));
+      }
+      sourceBadgeCurvedFlush = maxErr < 0.001;
+    }
 
     // Cable endpoint & obstacle clearance checks
     const curves = sim.getCableCurves();
@@ -397,6 +559,11 @@ test("B01-B25: real transformed meshes verify grounded feet, source stand, coaxi
       stripBox,
       screenNormalZ: screenNormal.z,
       dynodesInside,
+      pinContacts,
+      negativeControlRejected,
+      collectorSupported,
+      railsSocketed,
+      sourceBadgeCurvedFlush,
       cableEndpoints: stats.cableEndpoints,
       minCableY,
       cablesClearObstacles,
@@ -433,6 +600,11 @@ test("B01-B25: real transformed meshes verify grounded feet, source stand, coaxi
   expect(Math.abs(audit.crystalBox.maxX - audit.couplerBox.minX)).toBeLessThan(0.004);
   expect(Math.abs(audit.couplerBox.maxX - audit.pcBox.minX)).toBeLessThan(0.004);
   expect(audit.dynodesInside).toBe(true);
+  expect(audit.pinContacts.every((p) => p.connected)).toBe(true);
+  expect(audit.negativeControlRejected).toBe(true);
+  expect(audit.collectorSupported).toBe(true);
+  expect(audit.railsSocketed).toBe(true);
+  expect(audit.sourceBadgeCurvedFlush).toBe(true);
 
   // Cradles grounded on deck and reach sleeve outer radius without entering interior
   for (const cradle of [audit.cradleABox, audit.cradleBBox]) {
@@ -475,56 +647,179 @@ test("C01-C18: causal animation phases, rewind determinism, stable GPU resources
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
 
-  const simAudit = await page.evaluate(() => {
+  const simAudit = await page.evaluate(async () => {
+    const { NUCLEAR_MCA_CONSTANTS, NUCLEAR_MCA_MODEL_ANCHORS } = await import(
+      "/src/courseVisuals/nuclearPhysicsMca.ts"
+    );
     const sim = document.querySelector(".course-hero-stage")?.__nuclearMcaSim;
     if (!sim) return null;
 
+    const c = NUCLEAR_MCA_CONSTANTS;
+    const a = NUCLEAR_MCA_MODEL_ANCHORS;
+    const scene = sim.getScene();
     const camBefore = sim.getCamera().position.toArray();
     const rotBefore = sim.getCamera().rotation.toArray();
 
+    const b0 = c.firstBatchStartSeconds;
+    const tGamma = b0 + c.gammaFlightDuration * 0.5;
+    const tScint = b0 + c.gammaFlightDuration + c.scintillationDuration * 0.5;
+    const tPmtBase = b0 + c.gammaFlightDuration + c.scintillationDuration;
+    const tCable = tPmtBase + c.pmtCascadeDuration + c.cableSignalDuration * 0.5;
+    const tArrivedPeak = b0 + c.mcaArrivalLocalTime + 0.04;
+    const tArrivedCompton = b0 + c.batchIntervalSeconds + c.mcaArrivalLocalTime + 0.04;
+    const tHold1 = c.holdStartSeconds + 0.4;
+    const tHold2 = c.holdStartSeconds + 1.0;
+
     // Check phases sequentially
-    sim.setTimeOverride(0.36); // gamma flight
+    sim.setTimeOverride(tGamma); // gamma flight
     const sGamma = sim.getSample();
-    const gammaPos = sim.getScene().getObjectByName("gammaCueGroup")?.position.x ?? 0;
-    const pulseAtGamma = sim.getScene().getObjectByName("signalPulseCue")?.visible ?? true;
+    const gammaPos = scene.getObjectByName("gammaCueGroup")?.position.x ?? 0;
+    const pulseAtGamma = scene.getObjectByName("signalPulseCue")?.visible ?? true;
 
-    sim.setTimeOverride(0.55); // scintillation
+    sim.setTimeOverride(tScint); // scintillation
     const sScint = sim.getSample();
-    const flashVisible = sim.getScene().getObjectByName("crystalFlashCore")?.visible ?? false;
-    const flashX = sim.getScene().getObjectByName("crystalFlashCore")?.position.x ?? 0;
+    const flashCore = scene.getObjectByName("crystalFlashCore");
+    const flashOuter = scene.getObjectByName("crystalFlashOuter");
+    const flashHalo = scene.getObjectByName("crystalFlashHalo");
+    const flashVisible = flashCore?.visible ?? false;
+    const flashX = flashCore?.position.x ?? 0;
+    // P03: Check full flash core/outer/halo envelope fits strictly inside crystal cylinder bounds
+    const flashCoreMaxR = 0.075 * (flashCore?.scale.x ?? 1);
+    const flashOuterMaxR = 0.135 * (flashOuter?.scale.x ?? 1);
+    const flashHaloHalf = 0.5 * (flashHalo?.scale.x ?? 0);
+    const flashContainedInCrystal =
+      flashX - Math.max(flashCoreMaxR, flashOuterMaxR, flashHaloHalf) >= a.crystalStartX &&
+      flashX + Math.max(flashCoreMaxR, flashOuterMaxR, flashHaloHalf) <= a.crystalEndX &&
+      Math.max(flashCoreMaxR, flashOuterMaxR, flashHaloHalf) <= a.crystalRadius;
 
-    sim.setTimeOverride(0.71); // pmt cascade
+    // P01: Check stage-wise PMT multiplication (1 -> 2 -> 3 -> 4 -> 5 -> 6) across all 6 stages
+    const pmtStageCounts = [];
+    let pmtElectronsContained = true;
+    for (let st = 0; st < 6; st++) {
+      sim.setTimeOverride(tPmtBase + ((st + 0.5) / 6) * c.pmtCascadeDuration);
+      let visCount = 0;
+      for (let i = 0; i < 6; i++) {
+        const el = scene.getObjectByName(`pmtElectron_${i}`);
+        if (el?.visible) {
+          visCount += 1;
+          const r = Math.hypot(el.position.y - a.axisY, el.position.z - a.axisZ);
+          if (
+            r >= a.pmtEnvelopeRadius ||
+            el.position.x < a.pmtStartX ||
+            el.position.x > a.pmtEndX
+          ) {
+            pmtElectronsContained = false;
+          }
+        }
+      }
+      pmtStageCounts.push(visCount);
+    }
+    sim.setTimeOverride(tPmtBase + c.pmtCascadeDuration * 0.5);
     const sPmt = sim.getSample();
-    const pmtDotVisible = sim.getScene().getObjectByName("pmtElectron_0")?.visible ?? false;
+    const pmtDotVisible = scene.getObjectByName("pmtElectron_0")?.visible ?? false;
 
-    sim.setTimeOverride(0.95); // cable signal
+    sim.setTimeOverride(tCable); // cable signal
     const sCable = sim.getSample();
-    const cablePulseVisible = sim.getScene().getObjectByName("signalPulseCue")?.visible ?? false;
+    const cablePulseVisible = scene.getObjectByName("signalPulseCue")?.visible ?? false;
 
-    sim.setTimeOverride(1.12); // arrived at MCA
+    // Pixel helper for M01 (verify zero full-height violet spike above highlighted bar)
+    const screenObj = scene.getObjectByName("analyzerScreen");
+    const screenTex = screenObj?.material?.map;
+    const screenTexUuidStart = screenTex?.uuid ?? "";
+    const inspectHighlightAboveBar = (sample) => {
+      const canvas = screenObj?.material?.map?.image;
+      const ctx = canvas?.getContext("2d");
+      if (!ctx || sample.highlightedChannel === null) return { ok: false, maxAboveR: 999 };
+      const plotLeft = 68;
+      const plotRight = canvas.width - 22;
+      const plotTop = 62;
+      const plotBottom = canvas.height - 86;
+      const plotW = plotRight - plotLeft;
+      const plotH = plotBottom - plotTop;
+      const ch = sample.highlightedChannel;
+      const cnt = sample.counts[ch];
+      const barH = Math.min(plotH - 2, (cnt / sample.yAxisMax) * plotH);
+      const by = plotBottom - barH;
+      const sampleX = Math.round(plotLeft + (ch + 0.5) * (plotW / sample.counts.length));
+      const endY = Math.floor(by) - 10;
+      let maxBrightViolet = 0;
+      for (let py = plotTop + 4; py < endY; py++) {
+        const px = ctx.getImageData(sampleX, py, 1, 1).data;
+        if (px[0] > 120 && px[2] > 170) {
+          maxBrightViolet += 1;
+        }
+      }
+      return { ok: maxBrightViolet === 0, maxBrightViolet };
+    };
+
+    sim.setTimeOverride(tArrivedPeak); // arrived at MCA (Batch 0 photopeak)
     const sArrived = sim.getSample();
+    const peakPixelCheck = inspectHighlightAboveBar(sArrived);
 
-    sim.setTimeOverride(13.5); // endpoint hold
+    sim.setTimeOverride(tArrivedCompton); // arrived at MCA (Batch 1 Compton)
+    const sCompton = sim.getSample();
+    const comptonPixelCheck = inspectHighlightAboveBar(sCompton);
+
+    // M02 & M07: endpoint hold (zero extra repaints), reset fade opacity & atomic swap
+    sim.setTimeOverride(tHold1);
     const sHold = sim.getSample();
-    const statsHold = sim.getDiagnosticsStats();
+    const statsHold1 = sim.getDiagnosticsStats();
+    sim.setTimeOverride(tHold2);
+    const statsHold2 = sim.getDiagnosticsStats();
+
+    sim.setTimeOverride(c.resetFadeStartSeconds + 0.12);
+    const sFade1 = sim.getSample();
+    sim.setTimeOverride(c.resetTimeSeconds - 0.05);
+    const sFade2 = sim.getSample();
+    sim.setTimeOverride(c.resetTimeSeconds + 0.08);
+    const sReady1 = sim.getSample();
+    sim.setTimeOverride(c.cycleDurationSeconds - 0.08);
+    const sReady2 = sim.getSample();
 
     // Rewind back to 0.0 and verify exact baseline restoration & stable geometry/texture counts
     sim.setTimeOverride(0.0);
     const sRewind = sim.getSample();
     const statsRewind = sim.getDiagnosticsStats();
+    const screenTexUuidEnd = scene.getObjectByName("analyzerScreen")?.material?.map?.uuid ?? "";
 
     return {
       camBefore,
       rotBefore,
       sGamma: { phase: sGamma.phase, total: sGamma.totalCount, gammaPos, pulseAtGamma },
-      sScint: { phase: sScint.phase, total: sScint.totalCount, flashVisible, flashX },
+      sScint: {
+        phase: sScint.phase,
+        total: sScint.totalCount,
+        flashVisible,
+        flashX,
+        flashContainedInCrystal,
+      },
       sPmt: { phase: sPmt.phase, total: sPmt.totalCount, pmtDotVisible },
+      pmtStageCounts,
+      pmtElectronsContained,
       sCable: { phase: sCable.phase, total: sCable.totalCount, cablePulseVisible },
-      sArrived: { phase: sArrived.phase, total: sArrived.totalCount, highlighted: sArrived.highlightedChannel },
+      sArrived: {
+        phase: sArrived.phase,
+        total: sArrived.totalCount,
+        highlighted: sArrived.highlightedChannel,
+      },
+      peakPixelCheck,
+      comptonPixelCheck,
       sHold: { phase: sHold.phase, total: sHold.totalCount },
+      holdNoExtraRepaint: statsHold1.graphRepaints === statsHold2.graphRepaints,
+      resetSequence: {
+        fade1Op: sFade1.displayOpacity,
+        fade1Total: sFade1.totalCount,
+        fade2Op: sFade2.displayOpacity,
+        fade2Total: sFade2.totalCount,
+        ready1Op: sReady1.displayOpacity,
+        ready1Total: sReady1.totalCount,
+        ready2Op: sReady2.displayOpacity,
+        ready2Total: sReady2.totalCount,
+      },
       sRewind: { phase: sRewind.phase, total: sRewind.totalCount },
-      statsHold,
+      statsHold: statsHold1,
       statsRewind,
+      sameScreenTexture: screenTexUuidStart !== "" && screenTexUuidStart === screenTexUuidEnd,
     };
   });
 
@@ -536,18 +831,31 @@ test("C01-C18: causal animation phases, rewind determinism, stable GPU resources
   expect(simAudit.sScint.flashVisible).toBe(true);
   expect(simAudit.sScint.flashX).toBeGreaterThan(-1.56);
   expect(simAudit.sScint.flashX).toBeLessThan(-0.96);
+  expect(simAudit.sScint.flashContainedInCrystal).toBe(true);
   expect(simAudit.sPmt.phase).toBe("pmt-cascade");
   expect(simAudit.sPmt.pmtDotVisible).toBe(true);
+  expect(simAudit.pmtStageCounts).toEqual([1, 2, 3, 4, 5, 6]);
+  expect(simAudit.pmtElectronsContained).toBe(true);
   expect(simAudit.sCable.phase).toBe("cable-signal");
   expect(simAudit.sCable.cablePulseVisible).toBe(true);
   expect(simAudit.sCable.total).toBe(192); // no count change before arrival
   expect(simAudit.sArrived.phase).toBe("mca-readout");
   expect(simAudit.sArrived.total).toBe(224);
   expect(simAudit.sArrived.highlighted).not.toBeNull();
+  expect(simAudit.peakPixelCheck.ok).toBe(true);
+  expect(simAudit.comptonPixelCheck.ok).toBe(true);
   expect(simAudit.sHold.total).toBe(512);
+  expect(simAudit.holdNoExtraRepaint).toBe(true);
+  expect(simAudit.resetSequence.fade1Total).toBe(512);
+  expect(simAudit.resetSequence.fade2Total).toBe(512);
+  expect(simAudit.resetSequence.fade1Op).toBeGreaterThan(simAudit.resetSequence.fade2Op);
+  expect(simAudit.resetSequence.ready1Total).toBe(192);
+  expect(simAudit.resetSequence.ready2Total).toBe(192);
+  expect(simAudit.resetSequence.ready2Op).toBeGreaterThan(simAudit.resetSequence.ready1Op);
   expect(simAudit.sRewind.total).toBe(192);
   expect(simAudit.statsRewind.geometries).toBe(simAudit.statsHold.geometries);
   expect(simAudit.statsRewind.textures).toBe(simAudit.statsHold.textures);
+  expect(simAudit.sameScreenTexture).toBe(true);
 
   // Pointer/mouse immunity
   await page.mouse.move(140, 180);
@@ -578,19 +886,25 @@ const viewports = [
   { width: 375, height: 667, expectedMode: "mobile", label: "compact-ios-375" },
   { width: 390, height: 844, expectedMode: "mobile", label: "modern-phone-390" },
   { width: 412, height: 915, expectedMode: "mobile", label: "large-android-412" },
+  { width: 414, height: 896, expectedMode: "mobile", label: "iphone-plus-414" },
   { width: 430, height: 900, expectedMode: "mobile", label: "large-phone-430" },
+  { width: 480, height: 800, expectedMode: "mobile", label: "phablet-480" },
   { width: 520, height: 800, expectedMode: "mobile", label: "small-tablet-520" },
+  { width: 540, height: 720, expectedMode: "mobile", label: "surface-duo-540" },
   { width: 568, height: 320, expectedMode: "mobile", label: "landscape-phone-568x320" },
+  { width: 600, height: 800, expectedMode: "mobile", label: "compact-tablet-600" },
   { width: 699, height: 900, expectedMode: "mobile", label: "breakpoint-699" },
   { width: 700, height: 900, expectedMode: "tablet", label: "breakpoint-700" },
   { width: 768, height: 1024, expectedMode: "tablet", label: "tablet-768" },
   { width: 820, height: 1180, expectedMode: "tablet", label: "tablet-820" },
   { width: 899, height: 900, expectedMode: "tablet", label: "breakpoint-899" },
   { width: 900, height: 900, expectedMode: "desktop", label: "breakpoint-900" },
+  { width: 901, height: 900, expectedMode: "desktop", label: "post-breakpoint-901" },
   { width: 1024, height: 768, expectedMode: "desktop", label: "small-desktop-1024" },
   { width: 1280, height: 720, expectedMode: "desktop", label: "short-desktop-1280" },
   { width: 1366, height: 768, expectedMode: "desktop", label: "laptop-1366" },
   { width: 1440, height: 900, expectedMode: "desktop", label: "reference-desktop-1440" },
+  { width: 1600, height: 900, expectedMode: "desktop", label: "wide-hd-1600" },
   { width: 1920, height: 1080, expectedMode: "desktop", label: "wide-desktop-1920" },
 ];
 

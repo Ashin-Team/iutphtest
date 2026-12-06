@@ -1257,7 +1257,7 @@ test("QA 103: capture Nuclear MCA desktop gamma flight (1440x900)", async ({ pag
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 0.36); // Batch 0 mid gamma flight
+  await waitNuclearFrame(page, 0.42); // Batch 0 mid gamma flight
   await captureNuclear(page, "nuclear-mca-desktop-gamma.png");
 });
 
@@ -1265,7 +1265,7 @@ test("QA 104: capture Nuclear MCA desktop scintillation bloom (1440x900)", async
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 0.55); // Batch 0 scintillation inside NaI(Tl) crystal
+  await waitNuclearFrame(page, 0.68); // Batch 0 scintillation inside NaI(Tl) crystal
   await captureNuclear(page, "nuclear-mca-desktop-scintillation.png");
 });
 
@@ -1273,7 +1273,7 @@ test("QA 105: capture Nuclear MCA desktop PMT dynode cascade (1440x900)", async 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 0.71); // Batch 0 PMT dynode cascade
+  await waitNuclearFrame(page, 1.12); // Batch 0 PMT stage-wise dynode cascade
   await captureNuclear(page, "nuclear-mca-desktop-pmt.png");
 });
 
@@ -1281,7 +1281,7 @@ test("QA 106: capture Nuclear MCA desktop cable signal pulse (1440x900)", async 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 0.95); // Batch 0 signal pulse traversing cable
+  await waitNuclearFrame(page, 1.39); // Batch 0 signal pulse traversing cable
   await captureNuclear(page, "nuclear-mca-desktop-signal.png");
 });
 
@@ -1289,7 +1289,7 @@ test("QA 107: capture Nuclear MCA desktop endpoint hold (1440x900)", async ({ pa
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 13.5); // Endpoint hold (N = 512)
+  await waitNuclearFrame(page, 15.6); // Endpoint hold (N = 512)
   await captureNuclear(page, "nuclear-mca-desktop-endpoint.png");
 });
 
@@ -1297,7 +1297,7 @@ test("QA 108: capture Nuclear MCA desktop 1366x768", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 13.5);
+  await waitNuclearFrame(page, 15.6);
   await captureNuclear(page, "nuclear-mca-desktop-1366.png");
 });
 
@@ -1305,7 +1305,7 @@ test("QA 109: capture Nuclear MCA desktop 1920x1080", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 13.5);
+  await waitNuclearFrame(page, 15.6);
   await captureNuclear(page, "nuclear-mca-desktop-1920.png");
 });
 
@@ -1313,7 +1313,7 @@ test("QA 110: capture Nuclear MCA overlay breakpoint 899x900", async ({ page }) 
   await page.setViewportSize({ width: 899, height: 900 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 13.5);
+  await waitNuclearFrame(page, 15.6);
   await captureNuclear(page, "nuclear-mca-breakpoint-899.png");
 });
 
@@ -1321,7 +1321,7 @@ test("QA 111: capture Nuclear MCA desktop breakpoint 900x900", async ({ page }) 
   await page.setViewportSize({ width: 900, height: 900 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 13.5);
+  await waitNuclearFrame(page, 15.6);
   await captureNuclear(page, "nuclear-mca-breakpoint-900.png");
 });
 
@@ -1329,7 +1329,7 @@ test("QA 112: capture Nuclear MCA tablet 768x1024", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 13.5);
+  await waitNuclearFrame(page, 15.6);
   await captureNuclear(page, "nuclear-mca-tablet-768.png");
 });
 
@@ -1337,7 +1337,7 @@ test("QA 113: capture Nuclear MCA mobile 320x700", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 13.5);
+  await waitNuclearFrame(page, 15.6);
   await captureNuclear(page, "nuclear-mca-mobile-320.png");
 });
 
@@ -1345,7 +1345,7 @@ test("QA 114: capture Nuclear MCA mobile 360x800 active scintillation", async ({
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 0.55);
+  await waitNuclearFrame(page, 0.68);
   await captureNuclear(page, "nuclear-mca-mobile-360.png");
 });
 
@@ -1353,7 +1353,7 @@ test("QA 115: capture Nuclear MCA mobile 360x800 endpoint", async ({ page }) => 
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 13.5);
+  await waitNuclearFrame(page, 15.6);
   await captureNuclear(page, "nuclear-mca-mobile-360-endpoint.png");
 });
 
@@ -1361,7 +1361,7 @@ test("QA 116: capture Nuclear MCA mobile 390x844", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 13.5);
+  await waitNuclearFrame(page, 15.6);
   await captureNuclear(page, "nuclear-mca-mobile-390.png");
 });
 
@@ -1369,7 +1369,7 @@ test("QA 117: capture Nuclear MCA mobile 430x900", async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 900 });
   await page.goto("/library.html?course=lab-nuclear-physics");
   await expect(page.locator(".nuclear-mca-hero-canvas")).toBeVisible();
-  await waitNuclearFrame(page, 13.5);
+  await waitNuclearFrame(page, 15.6);
   await captureNuclear(page, "nuclear-mca-mobile-430.png");
 });
 

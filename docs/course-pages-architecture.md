@@ -1,6 +1,6 @@
 # Course Pages & Scientific 3D Visualizations Architecture
 
-> **Freshness Marker:** Verified on feature branch `feat/course-lab-nuclear-physics-visual` (branched from `github/develop` at `8398dad2a20b43579f968527f70a62818e3fd282`) on 2026-12-01 UTC.
+> **Freshness Marker:** Verified on feature branch `feat/course-lab-nuclear-physics-visual` (branched from `github/develop` at `8398dad2a20b43579f968527f70a62818e3fd282`) on 2026-12-06 UTC.
 
 ## 1. Overview & System Purpose
 
@@ -349,15 +349,16 @@ Lazy-loaded 3D visualization for `lab-nuclear-physics` depicting Experiment 8 (*
    - Passive symbolic `Cs-137` reference token on a grounded pedestal stand (`sourceCenterX = -2.22`, `axisY = 1.26`, `sourceCueStartX = -2.10`) with positive air gap to the detector entrance window (`detectorFrontX = -1.62`).
    - Coaxial horizontal cylindrical detector (`axisY = 1.26`, `axisZ = 0.0`) supported by two contoured saddle cradles (`cradleAX = -1.18`, `cradleBX = -0.16`) contacting the outer sleeve without intruding into the interior: entrance window, NaI(Tl) crystal (`-1.56..-0.96`), optical coupler (`-0.96..-0.89`), photocathode (`-0.89..-0.86`), 5 staggered dynodes on ceramic support rails, collector anode, rear cap (`rearCapEndX = +0.32`), and twin bulkhead connectors.
    - Integrated MCA/display unit (`analyzerLeftX = +0.68`, `analyzerRightX = +2.64`) seated flush on deck (`0.26`), with a 4-bar perimeter bezel, live `768×448` `CanvasTexture` spectrum display (`screenFaceZ = 0.588`), control strip, and two `CubicBezierCurve3` cables (Signal in front `z > 0.14`, HV supply in back `z < -0.12`) derived from transformed port anchors.
-2. **Schematic 16.0 s Causal Event Timeline & Synthetic Spectrum (`createSyntheticEventLedger`, `sampleMcaCycle`):**
-   - Deterministic seeded PRNG (`defaultSeed = 137662`) generates 512 synthetic Cs-137 events over $[0, 800]\,\text{keV}$ across 128 channels ($6.25\,\text{keV/bin}$): 192 pre-acquired baseline events plus 10 compressed acquisition batches of 32 events each (`0.25 + 1.23·i` s, one visible representative event per batch).
-   - Photopeak events ($\approx 62\%$) are sampled around $E_\gamma = 662\,\text{keV}$ with illustrative finite width $\sigma = 19.5\,\text{keV}$; partial-energy Compton continuum events ($\approx 38\%$) are bounded between $30\,\text{keV}$ and the computed Compton edge $E_C = E_\gamma(1 - 1/(1 + 2E_\gamma/511)) \approx 477.65\,\text{keV}$.
-   - **Explicit Abstractions:** The schematic cutaway (real NaI(Tl)/PMT assemblies are sealed and light-tight), false-color violet gamma marker, time-compressed 16.0 s sequence, optical/electron cues, and integrated MCA/monitor unit are educational simplifications rather than measured detector calibration, efficiency, or hardware fabrication specifications.
+2. **Schematic 18.0 s Causal Event Timeline & Synthetic Spectrum (`createSyntheticEventLedger`, `sampleMcaCycle`):**
+   - Deterministic seeded PRNG (`defaultSeed = 137662`) generates 512 synthetic Cs-137 events over $[0, 800]\,\text{keV}$ across 128 channels ($6.25\,\text{keV/bin}$): 192 pre-acquired baseline events plus 10 compressed acquisition batches of 32 events each (`0.30 + 1.44·i` s, one visible representative event per batch labeled `×32/ev` on the instrument header).
+   - Within each representative cycle (`1.24 s` arrival), a muted-violet gamma marker (`0.24 s`) enters the NaI(Tl) crystal to trigger a restrained volumetric scintillation glow and optical photon transport (`0.28 s`) onto the photocathode front face, followed by stage-wise PMT electron multiplication (`1 → 2 → 3 → 4 → 5 → 6` packets across the 5 physically mounted dynodes to the collector anode over `0.42 s`) and a sleek cyan electrical signal cue (`0.30 s`) along the signal cable to the MCA input port.
+   - Photopeak events ($\approx 62\%$) are sampled around $E_\gamma = 662\,\text{keV}$ with illustrative finite width $\sigma = 19.5\,\text{keV}$; partial-energy Compton continuum events ($\approx 38\%$) are bounded between $30\,\text{keV}$ and the computed Compton edge $E_C = E_\gamma(1 - 1/(1 + 2E_\gamma/511)) \approx 477.65\,\text{keV}$. At `16.70..18.00 s`, `NEW RUN` executes a smooth opacity-only display transition with an atomic integer count swap (`512 → 192`) at `17.25 s`.
+   - **Explicit Abstractions:** The schematic cutaway (real NaI(Tl)/PMT assemblies are sealed and light-tight), false-color violet gamma marker, time-compressed 18.0 s sequence, capped 5-dynode stage multiplication, optical/electron cues, and integrated MCA/monitor unit are educational simplifications rather than measured detector calibration, efficiency, or hardware fabrication specifications.
 3. **Camera, Mobile Overlay & Accessibility:**
    - Fixed frontal perspective camera (`35°` FOV, `4.0°` downward elevation, zero pointer/touch sensitivity) dynamically fitted to real transformed apparatus bounds.
-   - Responsive `<=899px` layout renders `.course-hero-stage` as an absolute overlay (`z-index: 1`) behind `.course-hero-copy` (`z-index: 2`), `prefers-reduced-motion` renders the settled `13.5 s` (`N = 512`, `HOLD`) endpoint snapshot without an RAF loop, and WebGL failure reveals `NUCLEAR_MCA_FALLBACK_SVG`.
+   - Responsive `<=899px` layout renders `.course-hero-stage` as an absolute overlay (`z-index: 1`) behind `.course-hero-copy` (`z-index: 2`), `prefers-reduced-motion` renders the settled `15.6 s` (`N = 512`, `HOLD`) endpoint snapshot without an RAF loop, and WebGL failure reveals `NUCLEAR_MCA_FALLBACK_SVG`.
 
-- **Dedicated Tests:** `tests/lab-nuclear-physics-mca.spec.js` (28 tests covering A01–A22 pure spectroscopy math & causal ledger, B01–B25 real transformed mechanical load paths & cable clearances, C01–C18 animation synchronization & pointer immunity, D01–D14 22-viewport responsive/overlay matrix, and E01–E18 lifecycle/reduced-motion/fallback) and `tests/visual-qa.spec.js` (QA 102–120).
+- **Dedicated Tests:** `tests/lab-nuclear-physics-mca.spec.js` (34 tests covering A01–A22 pure spectroscopy math & causal ledger, B01–B25 real transformed mechanical load paths, dynode/collector/cable contacts & negative control, C01–C18 animation synchronization, screen pixel & reset-fade audits & pointer immunity, D01–D14 28-viewport responsive/overlay matrix, and E01–E18 lifecycle/reduced-motion/fallback) and `tests/visual-qa.spec.js` (QA 102–120).
 
 ---
 
@@ -409,7 +410,7 @@ node scripts/verify-smoke-selection.js
 
 ### 9.2 Current Test Suite Inventory
 
-Dynamic test discovery (`npx playwright test --list`) enumerates **415 total test cases across 19 spec files**:
+Dynamic test discovery (`npx playwright test --list`) enumerates **421 total test cases across 19 spec files**:
 
 | Test Spec File | Discovered Tests | Focus & Coverage Scope |
 | :--- | :-: | :--- |
@@ -424,7 +425,7 @@ Dynamic test discovery (`npx playwright test --list`) enumerates **415 total tes
 | `tests/solid-state-xrd-responsive.spec.js` | 15 | Responsive camera framing for XRD radiation cabinet across viewports. |
 | `tests/modern-physics-thomson.spec.js` | 30 | Analytical SI physics, Helmholtz field $B(I)=kI$, electron velocity solver, Lorentz radius $r(V,I)$, specific charge recovery, 12-second continuous cycle, mechanical load-path & centerline invariants, world-space beam buffer geometry, WebGL lifecycle, responsive framing & mobile overlay. (Includes 1 `@smoke` test). |
 | `tests/lab-chemistry-titration.spec.js` | 29 | Deterministic 16 s 5-dose near-endpoint titration schedule, real transformed mechanical load-path & open-bore audits, interior liquid containment & droplet trajectory, 22-viewport responsive/overlay matrix, fixed camera, reduced motion & fallback SVG. (Includes 1 `@smoke` test). |
-| `tests/lab-nuclear-physics-mca.spec.js` | 28 | Synthetic 512-event Cs-137 ledger, Compton edge & channel mapping, real transformed mechanical load-path & cable clearances, causal animation phases, 22-viewport responsive/overlay matrix, fixed camera, reduced motion & fallback SVG. (Includes 1 `@smoke` test). |
+| `tests/lab-nuclear-physics-mca.spec.js` | 34 | Synthetic 512-event Cs-137 ledger, Compton edge & channel mapping, real transformed mechanical load-path, dynode/collector/cable contacts & negative control, causal 18.0 s animation phases, screen pixel & reset-fade audits, 28-viewport responsive/overlay matrix, fixed camera, reduced motion & fallback SVG. (Includes 1 `@smoke` test). |
 | `tests/hero.spec.js` | 9 | Homepage magnetic dipole field vector mathematics, pointer interaction, WebGL fallback, context loss recovery. (Includes 2 `@smoke` tests). |
 | `tests/ui.spec.js` | 40 | RTL layout across viewports, multi-column catalog grids, navigation, Persian search normalization, empty state reset, 11 course routes, compatibility adapter. (Includes 6 `@smoke` tests). |
 | `tests/backend.spec.js` | 6 | HTTPS configuration enforcement, 86-file/11-course catalog model validation, 4-level WebDAV path matching, health & download API endpoints. (Includes 4 `@smoke` tests). |
@@ -432,7 +433,7 @@ Dynamic test discovery (`npx playwright test --list`) enumerates **415 total tes
 | `tests/challenger_stress_download.spec.js` | 6 | Concurrency stress testing, status code matrix (404/409/422 permanent disable), 503 retry, single-lock in-flight gate. |
 | `tests/motion.spec.js` | 12 | Page entrance motion, visibility observer pause/resume, availability preserving DOM focus, keyboard skip links. |
 | `tests/visual-qa.spec.js` | 124 | Automated screenshot capture across desktop, tablet, mobile viewports, animation states, reduced motion, and fallback SVG for all 9 course heroes and homepage hero. |
-| **Total Discovered Tests** | **415** | **Full repository test coverage across 19 spec files.** |
+| **Total Discovered Tests** | **421** | **Full repository test coverage across 19 spec files.** |
 
 ### 9.3 Tiered CI Contract (<120-Second Remote Target; Heavy Tests Local)
 

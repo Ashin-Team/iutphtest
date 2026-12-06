@@ -54,20 +54,20 @@ export const NUCLEAR_MCA_CONSTANTS = Object.freeze({
   batchSize: 32,
   totalFinalCount: 192 + 10 * 32, // 512 events
   defaultSeed: 137662,
-  cycleDurationSeconds: 16.0,
-  reducedMotionTimeSeconds: 13.5,
-  firstBatchStartSeconds: 0.25,
-  batchIntervalSeconds: 1.23,
-  gammaFlightDuration: 0.23,
-  scintillationDuration: 0.15,
-  pmtCascadeDuration: 0.18,
-  cableSignalDuration: 0.29,
-  mcaArrivalLocalTime: 0.85,
-  readoutSettleLocalTime: 1.13,
-  holdStartSeconds: 12.45,
-  holdEndSeconds: 14.9,
-  resetFadeStartSeconds: 14.9,
-  resetTimeSeconds: 15.3,
+  cycleDurationSeconds: 18.0,
+  reducedMotionTimeSeconds: 15.6,
+  firstBatchStartSeconds: 0.3,
+  batchIntervalSeconds: 1.44,
+  gammaFlightDuration: 0.24,
+  scintillationDuration: 0.28,
+  pmtCascadeDuration: 0.42,
+  cableSignalDuration: 0.3,
+  mcaArrivalLocalTime: 0.24 + 0.28 + 0.42 + 0.3, // 1.24s (derived from phase sum)
+  readoutSettleLocalTime: 1.38,
+  holdStartSeconds: 14.7, // firstBatchStartSeconds + 10 * batchIntervalSeconds
+  holdEndSeconds: 16.7,
+  resetFadeStartSeconds: 16.7,
+  resetTimeSeconds: 17.25,
 });
 
 export const NUCLEAR_MCA_MODEL_ANCHORS = Object.freeze({
@@ -165,6 +165,8 @@ export interface SyntheticEventLedger {
   readonly representatives: readonly SyntheticMcaEvent[];
   readonly snapshots: readonly McaHistogramSnapshot[];
   readonly yAxisMax: number;
+  readonly yTickStep: number;
+  readonly yTickCount: number;
 }
 
 export interface McaCycleSample {
@@ -178,6 +180,8 @@ export interface McaCycleSample {
   readonly totalCount: number;
   readonly counts: readonly number[];
   readonly yAxisMax: number;
+  readonly yTickStep: number;
+  readonly yTickCount: number;
   readonly representativeEvent: SyntheticMcaEvent | null;
   readonly gammaCueVisible: boolean;
   readonly gammaCueProgress: number;
@@ -191,6 +195,7 @@ export interface McaCycleSample {
   readonly lastEventEnergyKeV: number | null;
   readonly pulseHeightNormalized: number;
   readonly isResetFade: boolean;
+  readonly displayOpacity: number;
 }
 
 export interface NuclearMcaFramingDiagnostics {
@@ -436,7 +441,9 @@ export function createSyntheticEventLedger(
   for (let i = 0; i < finalCounts.length; i++) {
     if (finalCounts[i] > maxBinCount) maxBinCount = finalCounts[i];
   }
-  const yAxisMax = Math.max(10, Math.ceil((maxBinCount * 1.18) / 5) * 5);
+  const yTickStep = maxBinCount <= 55 ? 10 : 20;
+  const yTickCount = Math.max(3, Math.ceil((maxBinCount * 1.12) / yTickStep));
+  const yAxisMax = yTickStep * yTickCount;
 
   return Object.freeze({
     seed,
@@ -444,11 +451,28 @@ export function createSyntheticEventLedger(
     representatives: Object.freeze(representatives),
     snapshots: Object.freeze(snapshots),
     yAxisMax,
+    yTickStep,
+    yTickCount,
   });
 }
 
 export const DEFAULT_NUCLEAR_MCA_LEDGER: SyntheticEventLedger =
   createSyntheticEventLedger(NUCLEAR_MCA_CONSTANTS.defaultSeed);
+
+export function computeMcaResetDisplayOpacity(
+  phase: McaTimelinePhase,
+  phaseProgress: number,
+): number {
+  const u = Math.max(0, Math.min(1, Number.isFinite(phaseProgress) ? phaseProgress : 0));
+  const smooth = u * u * (3 - 2 * u);
+  if (phase === "reset-fade") {
+    return 1.0 - 0.92 * smooth;
+  }
+  if (phase === "reset-ready") {
+    return 0.08 + 0.92 * smooth;
+  }
+  return 1.0;
+}
 
 export function sampleMcaCycle(
   timeSeconds: number,
@@ -566,6 +590,7 @@ export function sampleMcaCycle(
     lastArrivedEnergyKeV !== null
       ? Math.max(0, Math.min(1, lastArrivedEnergyKeV / c.eMaxDisplayKeV))
       : 0;
+  const displayOpacity = computeMcaResetDisplayOpacity(phase, phaseProgress);
 
   return {
     timeSeconds: t,
@@ -578,6 +603,8 @@ export function sampleMcaCycle(
     totalCount: snapshot.totalCount,
     counts: snapshot.counts,
     yAxisMax: ledger.yAxisMax,
+    yTickStep: ledger.yTickStep,
+    yTickCount: ledger.yTickCount,
     representativeEvent,
     gammaCueVisible,
     gammaCueProgress,
@@ -591,6 +618,7 @@ export function sampleMcaCycle(
     lastEventEnergyKeV: lastArrivedEnergyKeV,
     pulseHeightNormalized,
     isResetFade,
+    displayOpacity,
   };
 }
 
@@ -663,13 +691,20 @@ export class NuclearMcaScene implements CourseVisualScene {
 
   private crystalFlashCore: THREE.Mesh | null = null;
   private crystalFlashCoreMat: THREE.MeshBasicMaterial | null = null;
+  private crystalFlashOuter: THREE.Mesh | null = null;
+  private crystalFlashOuterMat: THREE.MeshBasicMaterial | null = null;
   private crystalFlashHalo: THREE.Sprite | null = null;
   private crystalFlashHaloMat: THREE.SpriteMaterial | null = null;
   private crystalBodyMat: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial | null = null;
+  private photocathodeMat: THREE.MeshStandardMaterial | null = null;
 
   private opticalDots: THREE.Mesh[] = [];
   private opticalDotMat: THREE.MeshBasicMaterial | null = null;
 
+  private dynodeMeshes: THREE.Mesh[] = [];
+  private pmtStageAnchors: THREE.Vector3[] = [];
+  private dynodeImpactGlow: THREE.Mesh | null = null;
+  private dynodeImpactMat: THREE.MeshBasicMaterial | null = null;
   private pmtElectrons: THREE.Mesh[] = [];
   private pmtElectronMat: THREE.MeshBasicMaterial | null = null;
 
@@ -819,6 +854,7 @@ export class NuclearMcaScene implements CourseVisualScene {
       this.applyMcaState(sample);
       this.render();
     } else {
+      this.lastTimeSeconds = performance.now() * 0.001;
       const sample = sampleMcaCycle(this.accumulatedTimeSeconds, this.ledger);
       this.applyMcaState(sample);
       this.render();
@@ -870,15 +906,39 @@ export class NuclearMcaScene implements CourseVisualScene {
       }
     }
 
+    const boxOfName = (name: string): THREE.Box3 | null => {
+      const obj = this.scene.getObjectByName(name);
+      return obj ? new THREE.Box3().setFromObject(obj) : null;
+    };
+    const foot0Box = boxOfName("footPad_0");
+    const foot1Box = boxOfName("footPad_1");
+    const sleeveBox = boxOfName("detectorCutawaySleeve");
+    const analyzerBox = boxOfName("analyzerHousing");
+    const sourceWorld = new THREE.Vector3();
+    this.sourceCueAnchor.getWorldPosition(sourceWorld);
+    const sigMid = this.signalCurve
+      ? this.signalCurve.getPointAt(0.5)
+      : new THREE.Vector3(0.5, 1.0, 0.2);
+
     const a = NUCLEAR_MCA_MODEL_ANCHORS;
     const landmarkCoords: Record<string, readonly [number, number, number]> = {
-      baseLeftFoot: [min.x, 0, max.z],
-      baseRightFoot: [max.x, 0, max.z],
-      sourceToken: [a.sourceCenterX - 0.12, a.axisY, a.axisZ],
-      detectorTop: [-0.7, a.axisY + a.detectorOuterRadius, a.axisZ],
-      analyzerTopRight: [a.analyzerRightX, a.analyzerTopY, a.analyzerFrontZ],
-      analyzerBottomRight: [a.analyzerRightX, a.analyzerBottomY, a.analyzerFrontZ],
-      signalCableMid: [0.5025, 1.01, 0.21],
+      baseLeftFoot: foot0Box
+        ? [foot0Box.min.x, foot0Box.min.y, foot0Box.max.z]
+        : [min.x, 0, max.z],
+      baseRightFoot: foot1Box
+        ? [foot1Box.max.x, foot1Box.min.y, foot1Box.max.z]
+        : [max.x, 0, max.z],
+      sourceToken: [sourceWorld.x, sourceWorld.y, sourceWorld.z],
+      detectorTop: sleeveBox
+        ? [(sleeveBox.min.x + sleeveBox.max.x) * 0.5, sleeveBox.max.y, (sleeveBox.min.z + sleeveBox.max.z) * 0.5]
+        : [-0.7, a.axisY + a.detectorOuterRadius, a.axisZ],
+      analyzerTopRight: analyzerBox
+        ? [analyzerBox.max.x, analyzerBox.max.y, analyzerBox.max.z]
+        : [a.analyzerRightX, a.analyzerTopY, a.analyzerFrontZ],
+      analyzerBottomRight: analyzerBox
+        ? [analyzerBox.max.x, analyzerBox.min.y, analyzerBox.max.z]
+        : [a.analyzerRightX, a.analyzerBottomY, a.analyzerFrontZ],
+      signalCableMid: [sigMid.x, sigMid.y, sigMid.z],
     };
 
     const landmarks: NuclearMcaFramingDiagnostics["landmarks"] = {};
@@ -1230,9 +1290,9 @@ export class NuclearMcaScene implements CourseVisualScene {
     footMesh.position.set(a.sourceCenterX, a.deckTopY + footH * 0.5, a.axisZ);
     this.sourceGroup.add(footMesh);
 
-    // Vertical stem (y = 0.31 .. 1.19)
+    // Vertical stem (y = 0.31 .. 1.10, overlaps cleanly into cradle cup bottom 1.035)
     const stemBottomY = a.deckTopY + footH;
-    const stemTopY = a.axisY - a.sourceHolderRadius + 0.02; // 1.19 (overlaps cleanly into cradle)
+    const stemTopY = a.axisY - a.sourceHolderRadius + 0.02; // 1.10
     const stemH = stemTopY - stemBottomY;
     const stemGeo = this.trackDisposable(new THREE.CylinderGeometry(0.052, 0.06, stemH, 24));
     const stemMesh = new THREE.Mesh(stemGeo, standMat);
@@ -1307,16 +1367,26 @@ export class NuclearMcaScene implements CourseVisualScene {
     }
     const labelTex = this.trackDisposable(new THREE.CanvasTexture(labelCanvas));
     labelTex.colorSpace = THREE.SRGBColorSpace;
-    const badgeGeo = this.trackDisposable(new THREE.PlaneGeometry(0.19, 0.095));
+    // Curved cylindrical decal conforming flush to token outer radius (G04)
+    const rBadge = a.sourceHolderRadius + 0.0018;
+    const badgeGeo = this.trackDisposable(new THREE.PlaneGeometry(0.18, 0.09, 1, 12));
+    const badgePos = badgeGeo.attributes.position;
+    for (let i = 0; i < badgePos.count; i++) {
+      const py = badgePos.getY(i);
+      const theta = py / rBadge;
+      badgePos.setY(i, rBadge * Math.sin(theta));
+      badgePos.setZ(i, rBadge * Math.cos(theta));
+    }
+    badgeGeo.computeVertexNormals();
     const badgeMat = this.trackDisposable(
       new THREE.MeshBasicMaterial({ map: labelTex, toneMapped: false }),
     );
     const badgeMesh = new THREE.Mesh(badgeGeo, badgeMat);
     badgeMesh.name = "sourceTokenLabel";
-    badgeMesh.position.set(a.sourceCenterX, a.axisY, a.axisZ + a.sourceHolderRadius + 0.002);
+    badgeMesh.position.set(a.sourceCenterX, a.axisY, a.axisZ);
     this.sourceGroup.add(badgeMesh);
 
-    // Exact surface cue anchor on detector-facing face (-2.10, 1.35, 0)
+    // Exact surface cue anchor on detector-facing face (-2.10, axisY, 0)
     this.sourceCueAnchor.name = "sourceCueAnchor";
     this.sourceCueAnchor.position.set(frontFaceX, a.axisY, a.axisZ);
     this.sourceGroup.add(this.sourceCueAnchor);
@@ -1590,22 +1660,24 @@ export class NuclearMcaScene implements CourseVisualScene {
       new THREE.CylinderGeometry(a.pmtEnvelopeRadius, a.pmtEnvelopeRadius, pcLen, 40),
     );
     pcGeo.rotateZ(-Math.PI / 2);
-    const pcMat = this.trackDisposable(
+    this.photocathodeMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
         color: 0xb69564,
         emissive: 0x261d10,
+        emissiveIntensity: 1.0,
         roughness: 0.3,
         metalness: 0.62,
       }),
     );
-    const pcMesh = new THREE.Mesh(pcGeo, pcMat);
+    const pcMesh = new THREE.Mesh(pcGeo, this.photocathodeMat);
     pcMesh.name = "pmtPhotocathode";
     pcMesh.position.set((pcStart + pcEnd) * 0.5, a.axisY, a.axisZ);
     this.detectorGroup.add(pcMesh);
 
     // 8. PMT Internal Ceramic Support Rails + 5 Staggered Dynodes + Collector Anode
-    const railStart = pcEnd;
-    const railEnd = a.pmtEndX - 0.06;
+    // Socket rails cleanly into photocathode (-0.875) and rear collar (+0.065) (G02)
+    const railStart = pcStart + 0.015;
+    const railEnd = a.pmtEndX - 0.035;
     const railLen = railEnd - railStart;
     const railGeo = this.trackDisposable(new THREE.CylinderGeometry(0.014, 0.014, railLen, 12));
     railGeo.rotateZ(-Math.PI / 2);
@@ -1618,47 +1690,89 @@ export class NuclearMcaScene implements CourseVisualScene {
     );
 
     const railYOffsets = [0.15, -0.15];
+    const railZ = a.axisZ - 0.12;
     railYOffsets.forEach((dy, idx) => {
       const rail = new THREE.Mesh(railGeo, railMat);
       rail.name = `pmtSupportRail_${idx}`;
-      rail.position.set((railStart + railEnd) * 0.5, a.axisY + dy, a.axisZ - 0.12);
+      rail.position.set((railStart + railEnd) * 0.5, a.axisY + dy, railZ);
       this.detectorGroup.add(rail);
     });
 
-    const dynodeMat = this.trackDisposable(
-      new THREE.MeshStandardMaterial({
-        color: 0x99aec2,
-        roughness: 0.32,
-        metalness: 0.7,
-      }),
-    );
     const dynodeGeo = this.trackDisposable(new THREE.BoxGeometry(0.085, 0.018, 0.14));
-    const pinGeo = this.trackDisposable(new THREE.CylinderGeometry(0.009, 0.009, 0.12, 10));
-    pinGeo.rotateX(Math.PI / 2);
+    const upVec = new THREE.Vector3(0, 1, 0);
+    this.dynodeMeshes = [];
+    this.pmtStageAnchors = [new THREE.Vector3(pcEnd + 0.004, a.axisY, a.axisZ)];
 
     DYNODE_X_POSITIONS.forEach((dx, idx) => {
       const sign = idx % 2 === 0 ? 1 : -1;
       const dy = sign * 0.085;
-      const dyn = new THREE.Mesh(dynodeGeo, dynodeMat);
+      const dynMat = this.trackDisposable(
+        new THREE.MeshStandardMaterial({
+          color: 0xa2b6ca,
+          emissive: 0x382814,
+          emissiveIntensity: 0.0,
+          roughness: 0.3,
+          metalness: 0.68,
+        }),
+      );
+      const dyn = new THREE.Mesh(dynodeGeo, dynMat);
       dyn.name = `pmtDynode_${idx}`;
       dyn.position.set(dx, a.axisY + dy, a.axisZ);
       dyn.rotation.z = sign * -0.45;
       this.detectorGroup.add(dyn);
+      this.dynodeMeshes.push(dyn);
 
-      // Physical mounting pin from dynode back to support rail (no floating plates)
+      // Electron landing anchor on the interaction face of each dynode
+      this.pmtStageAnchors.push(
+        new THREE.Vector3(dx, a.axisY + dy - sign * 0.022, a.axisZ + 0.014),
+      );
+
+      // Connected mounting arm from ceramic rail centerline to back of tilted dynode plate (G01)
+      const railAnchor = new THREE.Vector3(dx, a.axisY + sign * 0.15, railZ);
+      const plateAnchor = new THREE.Vector3(dx, a.axisY + dy, a.axisZ - 0.052);
+      const delta = plateAnchor.clone().sub(railAnchor);
+      const pinLen = delta.length() + 0.012; // 0.006 overlap at rail & plate
+      const pinGeo = this.trackDisposable(new THREE.CylinderGeometry(0.009, 0.009, pinLen, 10));
       const pin = new THREE.Mesh(pinGeo, railMat);
       pin.name = `pmtDynodePin_${idx}`;
-      pin.position.set(dx, a.axisY + sign * 0.12, a.axisZ - 0.06);
+      pin.position.copy(railAnchor).addScaledVector(delta, 0.5);
+      pin.quaternion.setFromUnitVectors(upVec, delta.clone().normalize());
       this.detectorGroup.add(pin);
     });
 
-    // Collector / Anode Plate (+0.015)
-    const anodeGeo = this.trackDisposable(new THREE.CylinderGeometry(0.11, 0.11, 0.032, 24));
+    // Collector / Anode Plate (+0.01) & Rear Insulating Feedthrough Support (G02)
+    const anodeX = 0.01;
+    const anodeThickness = 0.032;
+    const anodeGeo = this.trackDisposable(
+      new THREE.CylinderGeometry(0.11, 0.11, anodeThickness, 24),
+    );
     anodeGeo.rotateZ(-Math.PI / 2);
     const anodeMesh = new THREE.Mesh(anodeGeo, brassPortMat);
     anodeMesh.name = "pmtCollectorAnode";
-    anodeMesh.position.set(0.01, a.axisY, a.axisZ);
+    anodeMesh.position.set(anodeX, a.axisY, a.axisZ);
     this.detectorGroup.add(anodeMesh);
+    this.pmtStageAnchors.push(
+      new THREE.Vector3(anodeX - anodeThickness * 0.5 - 0.002, a.axisY, a.axisZ),
+    );
+
+    const stemFeedStart = anodeX + 0.004;
+    const stemFeedEnd = a.pmtEndX - 0.03; // +0.07 inside rear collar (+0.04..+0.10)
+    const stemFeedLen = stemFeedEnd - stemFeedStart;
+    const stemFeedGeo = this.trackDisposable(
+      new THREE.CylinderGeometry(0.024, 0.024, stemFeedLen, 16),
+    );
+    stemFeedGeo.rotateZ(-Math.PI / 2);
+    const stemFeedMesh = new THREE.Mesh(stemFeedGeo, railMat);
+    stemFeedMesh.name = "pmtCollectorSupportStem";
+    stemFeedMesh.position.set((stemFeedStart + stemFeedEnd) * 0.5, a.axisY, a.axisZ);
+    this.detectorGroup.add(stemFeedMesh);
+
+    const insCollarGeo = this.trackDisposable(new THREE.CylinderGeometry(0.048, 0.048, 0.016, 20));
+    insCollarGeo.rotateZ(-Math.PI / 2);
+    const insCollarMesh = new THREE.Mesh(insCollarGeo, shellRimMat);
+    insCollarMesh.name = "pmtCollectorInsulatorCollar";
+    insCollarMesh.position.set(cutawayEnd, a.axisY, a.axisZ); // flush at rear collar face (+0.04)
+    this.detectorGroup.add(insCollarMesh);
   }
 
   // ==========================================================================
@@ -1677,7 +1791,7 @@ export class NuclearMcaScene implements CourseVisualScene {
     );
 
     const buildSaddle = (centerX: number, name: string): THREE.Mesh => {
-      const rSaddle = a.detectorOuterRadius + 0.002; // 0.402
+      const rSaddle = a.detectorOuterRadius + 0.001; // 0.401 tight flush seat
       const halfArc = 0.62; // ~35.5 deg each side of -Y (clears +/-52 deg cutaway)
       const hornZ = rSaddle * Math.sin(halfArc);
       const hornY = a.axisY - rSaddle * Math.cos(halfArc);
@@ -1724,9 +1838,9 @@ export class NuclearMcaScene implements CourseVisualScene {
 
     const housingMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x1d2736,
-        roughness: 0.44,
-        metalness: 0.4,
+        color: 0x222f40,
+        roughness: 0.42,
+        metalness: 0.42,
       }),
     );
     const bezelMat = this.trackDisposable(
@@ -1809,7 +1923,7 @@ export class NuclearMcaScene implements CourseVisualScene {
 
     this.analyzerGroup.add(bezelTop, bezelBottom, bezelLeft, bezelRight);
 
-    // CanvasTexture screen (768x448 -> aspect 1.7143 matches 1.54/0.90 = 1.7111)
+    // CanvasTexture screen (768x448 -> aspect 1.7143 matches 1.72/1.00 = 1.72)
     this.screenCanvas = document.createElement("canvas");
     this.screenCanvas.width = 768;
     this.screenCanvas.height = 448;
@@ -1834,13 +1948,21 @@ export class NuclearMcaScene implements CourseVisualScene {
     screenMesh.position.set(scrCx, scrCy, a.screenFaceZ);
     this.analyzerGroup.add(screenMesh);
 
-    // Control strip panel inside front face (y in [0.43, 0.78])
+    // Control strip panel inside front face (y in [0.41, 0.76]) with crisp trim frame
     const stripH = a.controlStripYMax - a.controlStripYMin;
     const stripCy = (a.controlStripYMin + a.controlStripYMax) * 0.5;
+    const stripFrameGeo = this.trackDisposable(
+      new THREE.BoxGeometry(scrW + 0.02, stripH + 0.02, 0.012),
+    );
+    const stripFrame = new THREE.Mesh(stripFrameGeo, bezelMat);
+    stripFrame.name = "analyzerControlStripFrame";
+    stripFrame.position.set(scrCx, stripCy, a.analyzerFrontZ + 0.001);
+    this.analyzerGroup.add(stripFrame);
+
     const stripGeo = this.trackDisposable(new THREE.BoxGeometry(scrW, stripH, 0.018));
     const stripMesh = new THREE.Mesh(stripGeo, stripMat);
     stripMesh.name = "analyzerControlStrip";
-    stripMesh.position.set(scrCx, stripCy, a.analyzerFrontZ + 0.002);
+    stripMesh.position.set(scrCx, stripCy, a.analyzerFrontZ + 0.003);
     this.analyzerGroup.add(stripMesh);
 
     // 1 small rotary knob + 2 tiny status indicators
@@ -1869,7 +1991,7 @@ export class NuclearMcaScene implements CourseVisualScene {
     acqLed.position.set(a.screenXMin + 0.24, stripCy, a.analyzerFrontZ + 0.014);
     this.analyzerGroup.add(acqLed);
 
-    // Bulkhead Connectors on Analyzer Left Face (x = 0.70 .. 0.76)
+    // Bulkhead Connectors on Analyzer Left Face (x = 0.62 .. 0.68)
     const portLen = a.analyzerLeftX - a.signalAnalyzerPortLocal.x; // 0.06
     const portGeo = this.trackDisposable(new THREE.CylinderGeometry(0.034, 0.038, portLen, 20));
     portGeo.rotateZ(Math.PI / 2);
@@ -1965,17 +2087,17 @@ export class NuclearMcaScene implements CourseVisualScene {
     hvMesh.name = "cableHv";
     this.cableGroup.add(hvMesh);
 
-    // Compact coaxial strain-relief boots aligned with port axes
+    // Compact coaxial strain-relief boots aligned with port axes (0.006 overlap onto port collar)
     const bootGeo = this.trackDisposable(
-      new THREE.CylinderGeometry(a.cableRadius + 0.008, a.cableRadius + 0.008, 0.045, 16),
+      new THREE.CylinderGeometry(a.cableRadius + 0.008, a.cableRadius + 0.008, 0.048, 16),
     );
     bootGeo.rotateZ(-Math.PI / 2);
 
     const boots: ReadonlyArray<[string, THREE.Vector3, number]> = [
-      ["cableSignalStartBoot", sigStart, 0.022],
-      ["cableSignalEndBoot", sigEnd, -0.022],
-      ["cableHvStartBoot", hvStart, 0.022],
-      ["cableHvEndBoot", hvEnd, -0.022],
+      ["cableSignalStartBoot", sigStart, 0.018],
+      ["cableSignalEndBoot", sigEnd, -0.018],
+      ["cableHvStartBoot", hvStart, 0.018],
+      ["cableHvEndBoot", hvEnd, -0.018],
     ];
     for (const [name, anchor, offsetX] of boots) {
       const bMesh = new THREE.Mesh(bootGeo, bootMat);
@@ -2026,33 +2148,50 @@ export class NuclearMcaScene implements CourseVisualScene {
     this.gammaMarkerGroup.visible = false;
     this.cueGroup.add(this.gammaMarkerGroup);
 
-    // 2. Scintillation bloom inside NaI(Tl) crystal (#b0eeff pale blue-cyan)
-    const flashGeo = this.trackDisposable(new THREE.SphereGeometry(0.18, 24, 18));
+    // 2. Restrained volumetric scintillation cue inside NaI(Tl) crystal (#b0eeff) (P03)
+    const flashCoreGeo = this.trackDisposable(new THREE.SphereGeometry(0.075, 20, 16));
     this.crystalFlashCoreMat = this.trackDisposable(
       new THREE.MeshBasicMaterial({
-        color: 0xb0eeff,
+        color: 0xd8f7ff,
         transparent: true,
         opacity: 0.0,
         depthWrite: false,
         toneMapped: false,
       }),
     );
-    this.crystalFlashCore = new THREE.Mesh(flashGeo, this.crystalFlashCoreMat);
+    this.crystalFlashCore = new THREE.Mesh(flashCoreGeo, this.crystalFlashCoreMat);
     this.crystalFlashCore.name = "crystalFlashCore";
     this.crystalFlashCore.position.set(-1.32, a.axisY, a.axisZ);
     this.crystalFlashCore.visible = false;
     this.crystalFlashCore.renderOrder = 3;
     this.cueGroup.add(this.crystalFlashCore);
 
-    // Soft sprite halo strictly sized to stay inside crystal radius (0.31)
+    const flashOuterGeo = this.trackDisposable(new THREE.SphereGeometry(0.135, 20, 16));
+    this.crystalFlashOuterMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({
+        color: 0x7fdcf5,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    this.crystalFlashOuter = new THREE.Mesh(flashOuterGeo, this.crystalFlashOuterMat);
+    this.crystalFlashOuter.name = "crystalFlashOuter";
+    this.crystalFlashOuter.position.set(-1.32, a.axisY, a.axisZ);
+    this.crystalFlashOuter.visible = false;
+    this.crystalFlashOuter.renderOrder = 3;
+    this.cueGroup.add(this.crystalFlashOuter);
+
+    // Soft sprite halo strictly sized to stay well inside crystal radius (0.31)
     const haloCanvas = document.createElement("canvas");
     haloCanvas.width = 128;
     haloCanvas.height = 128;
     const hCtx = haloCanvas.getContext("2d");
     if (hCtx) {
-      const grad = hCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
-      grad.addColorStop(0, "rgba(176, 238, 255, 0.92)");
-      grad.addColorStop(0.42, "rgba(86, 216, 245, 0.42)");
+      const grad = hCtx.createRadialGradient(64, 64, 2, 64, 64, 62);
+      grad.addColorStop(0, "rgba(176, 238, 255, 0.72)");
+      grad.addColorStop(0.45, "rgba(86, 216, 245, 0.25)");
       grad.addColorStop(1, "rgba(86, 216, 245, 0.0)");
       hCtx.fillStyle = grad;
       hCtx.fillRect(0, 0, 128, 128);
@@ -2071,13 +2210,13 @@ export class NuclearMcaScene implements CourseVisualScene {
     this.crystalFlashHalo = new THREE.Sprite(this.crystalFlashHaloMat);
     this.crystalFlashHalo.name = "crystalFlashHalo";
     this.crystalFlashHalo.position.set(-1.32, a.axisY, a.axisZ);
-    this.crystalFlashHalo.scale.set(0.46, 0.46, 1);
+    this.crystalFlashHalo.scale.set(0.28, 0.28, 1);
     this.crystalFlashHalo.visible = false;
     this.crystalFlashHalo.renderOrder = 4;
     this.cueGroup.add(this.crystalFlashHalo);
 
-    // 3. Pooled Optical Photon Dots (crystal -> photocathode at -0.89)
-    const optGeo = this.trackDisposable(new THREE.SphereGeometry(0.017, 10, 8));
+    // 3. Pooled Optical Photon Dots (crystal -> photocathode front face at -0.89)
+    const optGeo = this.trackDisposable(new THREE.SphereGeometry(0.015, 10, 8));
     this.opticalDotMat = this.trackDisposable(
       new THREE.MeshBasicMaterial({
         color: 0xb0eeff,
@@ -2095,11 +2234,11 @@ export class NuclearMcaScene implements CourseVisualScene {
       this.cueGroup.add(dot);
     }
 
-    // 4. Pooled PMT Electron Multiplication Packets (warm amber #d3ad77)
-    const elecGeo = this.trackDisposable(new THREE.SphereGeometry(0.016, 10, 8));
+    // 4. Pooled PMT Electron Multiplication Packets + Local Dynode Impact Glow (P01)
+    const elecGeo = this.trackDisposable(new THREE.SphereGeometry(0.015, 10, 8));
     this.pmtElectronMat = this.trackDisposable(
       new THREE.MeshBasicMaterial({
-        color: 0xd3ad77,
+        color: 0xd9b37c,
         transparent: true,
         opacity: 0.0,
         toneMapped: false,
@@ -2108,13 +2247,29 @@ export class NuclearMcaScene implements CourseVisualScene {
     for (let i = 0; i < 6; i++) {
       const elec = new THREE.Mesh(elecGeo, this.pmtElectronMat);
       elec.name = `pmtElectron_${i}`;
-      elec.position.set(a.pmtStartX + 0.04, a.axisY, a.axisZ);
+      elec.position.set(a.pmtStartX + 0.034, a.axisY, a.axisZ);
       elec.visible = false;
       this.pmtElectrons.push(elec);
       this.cueGroup.add(elec);
     }
 
-    // 5. Cable Signal Pulse Sleeve (#56d8f5) sampling exact signalCurve
+    const impactGeo = this.trackDisposable(new THREE.SphereGeometry(0.018, 12, 10));
+    this.dynodeImpactMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({
+        color: 0xffe0a6,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    this.dynodeImpactGlow = new THREE.Mesh(impactGeo, this.dynodeImpactMat);
+    this.dynodeImpactGlow.name = "pmtDynodeImpactGlow";
+    this.dynodeImpactGlow.position.set(DYNODE_X_POSITIONS[0], a.axisY, a.axisZ);
+    this.dynodeImpactGlow.visible = false;
+    this.cueGroup.add(this.dynodeImpactGlow);
+
+    // 5. Sleek Cable Signal Pulse Cue (#56d8f5) sampling exact signalCurve (P05)
     this.signalPulseGroup.name = "signalPulseCue";
     this.signalPulseCoreMat = this.trackDisposable(
       new THREE.MeshBasicMaterial({
@@ -2128,20 +2283,25 @@ export class NuclearMcaScene implements CourseVisualScene {
       new THREE.MeshBasicMaterial({
         color: 0x56d8f5,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.38,
         depthWrite: false,
         toneMapped: false,
       }),
     );
     const pCoreGeo = this.trackDisposable(
-      new THREE.CylinderGeometry(a.cableRadius + 0.008, a.cableRadius + 0.008, 0.1, 14),
+      new THREE.CylinderGeometry(a.cableRadius + 0.003, a.cableRadius + 0.003, 0.075, 14),
     );
     const pHaloGeo = this.trackDisposable(
-      new THREE.CylinderGeometry(a.cableRadius + 0.022, a.cableRadius + 0.022, 0.14, 14),
+      new THREE.CylinderGeometry(a.cableRadius + 0.011, a.cableRadius + 0.011, 0.105, 14),
     );
     const pCore = new THREE.Mesh(pCoreGeo, this.signalPulseCoreMat);
     const pHalo = new THREE.Mesh(pHaloGeo, this.signalPulseHaloMat);
     this.signalPulseGroup.add(pCore, pHalo);
+    this.signalPulseGroup.position.set(
+      a.signalDetectorPortLocal.x,
+      a.signalDetectorPortLocal.y,
+      a.signalDetectorPortLocal.z,
+    );
     this.signalPulseGroup.visible = false;
     this.cueGroup.add(this.signalPulseGroup);
   }
@@ -2153,7 +2313,11 @@ export class NuclearMcaScene implements CourseVisualScene {
   private renderScreenTexture(sample: McaCycleSample): void {
     if (!this.screenCtx || !this.screenCanvas || !this.screenTexture) return;
 
-    const key = `${sample.snapshotIndex}|${sample.highlightedChannel ?? -1}|${sample.statusLabel}|${sample.isResetFade ? 1 : 0}|${sample.lastEventEnergyKeV !== null ? Math.round(sample.lastEventEnergyKeV) : -1}`;
+    const fadeBucket =
+      sample.phase === "reset-fade" || sample.phase === "reset-ready"
+        ? Math.round(sample.displayOpacity * 24)
+        : 24;
+    const key = `${sample.snapshotIndex}|${sample.highlightedChannel ?? -1}|${sample.statusLabel}|${fadeBucket}|${sample.lastEventEnergyKeV !== null ? Math.round(sample.lastEventEnergyKeV) : -1}`;
     if (key === this.lastScreenKey) return;
     this.lastScreenKey = key;
     this.graphRepaints += 1;
@@ -2167,28 +2331,42 @@ export class NuclearMcaScene implements CourseVisualScene {
     ctx.fillRect(0, 0, w, h);
 
     // Subtle inner screen frame
-    ctx.strokeStyle = "#223449";
+    ctx.strokeStyle = "#24374d";
     ctx.lineWidth = 2;
     ctx.strokeRect(8, 8, w - 16, h - 16);
 
-    // Header bar
+    // Header bar: isotope + SIM + explicit x32 batch indicator + live N count
     ctx.fillStyle = "#f2f5fa";
     ctx.font = "bold 28px Consolas, Monaco, monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText("Cs-137  •  SIM", 24, 34);
+    ctx.fillText("Cs-137  •  SIM", 24, 33);
 
-    // Live count readout (top right)
+    // Compact batch-grouping badge (M03: clarifies 1 visible cue = +32 batch)
+    ctx.fillStyle = "#172739";
+    ctx.fillRect(268, 18, 96, 28);
+    ctx.strokeStyle = "#36506b";
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(268, 18, 96, 28);
+    ctx.fillStyle = "#9fd4ea";
+    ctx.font = "bold 18px Consolas, Monaco, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("×32/ev", 316, 33);
+
+    // Live count readout (top right, fades coherently with bars during NEW RUN)
+    ctx.save();
+    ctx.globalAlpha = sample.displayOpacity;
     ctx.fillStyle = "#56d8f5";
-    ctx.font = "bold 28px Consolas, Monaco, monospace";
+    ctx.font = "bold 30px Consolas, Monaco, monospace";
     ctx.textAlign = "right";
-    ctx.fillText(`N = ${sample.totalCount}`, w - 24, 34);
+    ctx.fillText(`N = ${sample.totalCount}`, w - 24, 33);
+    ctx.restore();
 
     // Plot area (>= 74% of screen width & generous vertical span)
-    const plotLeft = 72;
-    const plotRight = w - 24;
-    const plotTop = 64;
-    const plotBottom = h - 82;
+    const plotLeft = 68;
+    const plotRight = w - 22;
+    const plotTop = 62;
+    const plotBottom = h - 86;
     const plotW = plotRight - plotLeft;
     const plotH = plotBottom - plotTop;
 
@@ -2196,72 +2374,77 @@ export class NuclearMcaScene implements CourseVisualScene {
     ctx.fillStyle = "#0a131f";
     ctx.fillRect(plotLeft, plotTop, plotW, plotH);
 
-    // Quiet horizontal grid lines & y-axis labels (fixed yAxisMax)
+    // Quiet horizontal grid lines & exact integer y-axis labels (M05)
     const yMax = sample.yAxisMax;
-    const yTicks = 4;
-    ctx.font = "bold 17px Consolas, Monaco, monospace";
+    const yTickCount = sample.yTickCount;
+    const yTickStep = sample.yTickStep;
+    ctx.font = "bold 19px Consolas, Monaco, monospace";
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
-    for (let i = 0; i <= yTicks; i++) {
-      const frac = i / yTicks;
+    for (let i = 0; i <= yTickCount; i++) {
+      const val = i * yTickStep;
+      const frac = val / yMax;
       const y = plotBottom - frac * plotH;
-      ctx.strokeStyle = i === 0 ? "#486280" : "#1a2b3e";
+      ctx.strokeStyle = i === 0 ? "#4c6786" : "#1a2b3e";
       ctx.lineWidth = i === 0 ? 2 : 1.2;
       ctx.beginPath();
       ctx.moveTo(plotLeft, y);
       ctx.lineTo(plotRight, y);
       ctx.stroke();
 
-      const val = Math.round(frac * yMax);
-      ctx.fillStyle = "#9eb5cc";
-      ctx.fillText(String(val), plotLeft - 10, y);
+      ctx.fillStyle = "#a6bdd3";
+      ctx.fillText(String(val), plotLeft - 9, y);
     }
 
-    // Quiet vertical grid lines & x-axis ticks (0, 200, 400, 600, 800 keV)
+    // Quiet vertical grid lines & sparse readable x-axis ticks (0, 400, 800 keV)
     const eMax = NUCLEAR_MCA_CONSTANTS.eMaxDisplayKeV;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     for (const eTick of [0, 200, 400, 600, 800]) {
       const x = plotLeft + (eTick / eMax) * plotW;
-      ctx.strokeStyle = eTick === 0 ? "#486280" : "#1a2b3e";
+      ctx.strokeStyle = eTick === 0 ? "#4c6786" : "#1a2b3e";
       ctx.lineWidth = eTick === 0 ? 2 : 1.2;
       ctx.beginPath();
       ctx.moveTo(x, plotTop);
       ctx.lineTo(x, plotBottom);
       ctx.stroke();
 
-      ctx.fillStyle = "#9eb5cc";
-      ctx.font = "bold 17px Consolas, Monaco, monospace";
-      ctx.fillText(String(eTick), x, plotBottom + 6);
+      if (eTick === 0 || eTick === 400 || eTick === 800) {
+        ctx.fillStyle = "#a6bdd3";
+        ctx.font = "bold 18px Consolas, Monaco, monospace";
+        ctx.fillText(String(eTick), x, plotBottom + 5);
+      }
     }
 
     // Restrained vertical reference marker at 662 keV connected to energy axis
     const x662 = plotLeft + (NUCLEAR_MCA_CONSTANTS.eGammaKeV / eMax) * plotW;
     ctx.save();
     ctx.setLineDash([6, 5]);
-    ctx.strokeStyle = "rgba(179, 169, 255, 0.7)";
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = "rgba(179, 169, 255, 0.55)";
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(x662, plotTop + 26);
     ctx.lineTo(x662, plotBottom);
     ctx.stroke();
     ctx.restore();
 
-    ctx.fillStyle = "#c2baff";
-    ctx.font = "bold 19px Consolas, Monaco, monospace";
+    ctx.fillStyle = "#c8c0ff";
+    ctx.font = "bold 20px Consolas, Monaco, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.fillText("662", x662, plotTop + 23);
+    ctx.fillText("662", x662, plotTop + 24);
 
     // Subtle Compton region label over lower continuum
-    const xComptonLabel = plotLeft + (240 / eMax) * plotW;
-    ctx.fillStyle = "#8aa5bf";
-    ctx.font = "bold 16px Consolas, Monaco, monospace";
+    const xComptonLabel = plotLeft + (235 / eMax) * plotW;
+    ctx.fillStyle = "#8faac4";
+    ctx.font = "bold 18px Consolas, Monaco, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    ctx.fillText("Compton", xComptonLabel, plotTop + 14);
+    ctx.fillText("Compton", xComptonLabel, plotTop + 12);
 
-    // Render 128 histogram bars from exact ledger prefix counts
+    // Render 128 histogram bars from exact ledger prefix counts (M01 + M02)
+    ctx.save();
+    ctx.globalAlpha = sample.displayOpacity;
     const binCount = sample.counts.length;
     const binPixelW = plotW / binCount;
     for (let ch = 0; ch < binCount; ch++) {
@@ -2271,38 +2454,43 @@ export class NuclearMcaScene implements CourseVisualScene {
       const barH = Math.min(plotH - 2, (cnt / yMax) * plotH);
       const bx = plotLeft + ch * binPixelW;
       const by = plotBottom - barH;
+      const barW = Math.max(2.4, binPixelW - 0.6);
       const isHighlighted = sample.highlightedChannel === ch;
 
       ctx.fillStyle = isHighlighted
-        ? "#f0fcff"
+        ? "#f2f8ff"
         : ch >= 94
           ? "#56d8f5"
           : "#42b4d0";
-      ctx.fillRect(bx + 0.3, by, Math.max(2.2, binPixelW - 0.6), barH);
+      ctx.fillRect(bx + 0.3, by, barW, barH);
 
       if (isHighlighted) {
-        ctx.strokeStyle = "#b3a9ff";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(bx - 0.5, plotTop + 2, binPixelW + 1, plotH - 2);
+        // Modest cap constrained strictly to actual bar height (never full-plot spike)
+        ctx.fillStyle = "#b3a9ff";
+        ctx.fillRect(bx + 0.2, Math.max(plotTop + 1, by - 3), barW + 0.2, 3);
+
+        // Small axis tick directly below baseline for channel position cue
+        ctx.fillRect(bx + binPixelW * 0.5 - 1.5, plotBottom + 1, 3, 6);
       }
     }
+    ctx.restore();
 
     // Axis titles
-    ctx.fillStyle = "#b4c6d8";
+    ctx.fillStyle = "#b8cadc";
     ctx.font = "bold 16px Consolas, Monaco, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.fillText("Energy (keV)", plotLeft + plotW * 0.5, h - 41);
+    ctx.fillText("Energy (keV)", plotLeft + plotW * 0.5, h - 38);
 
     ctx.save();
-    ctx.translate(20, plotTop + plotH * 0.5);
+    ctx.translate(18, plotTop + plotH * 0.5);
     ctx.rotate(-Math.PI / 2);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("Counts", 0, 0);
     ctx.restore();
 
-    // Bottom compact status + pulse-height readout bar
+    // Bottom compact status + deposited-energy readout bar
     const statusY = h - 20;
     const badgeColor =
       sample.statusLabel === "HOLD"
@@ -2310,21 +2498,23 @@ export class NuclearMcaScene implements CourseVisualScene {
         : sample.statusLabel === "NEW RUN"
           ? "#d3ad77"
           : "#56d8f5";
-    ctx.fillStyle = "rgba(32, 48, 68, 0.9)";
-    ctx.fillRect(24, statusY - 12, 98, 24);
+    ctx.fillStyle = "rgba(32, 48, 68, 0.92)";
+    ctx.fillRect(24, statusY - 13, 108, 26);
     ctx.strokeStyle = badgeColor;
     ctx.lineWidth = 1.6;
-    ctx.strokeRect(24, statusY - 12, 98, 24);
+    ctx.strokeRect(24, statusY - 13, 108, 26);
 
     ctx.fillStyle = badgeColor;
-    ctx.font = "bold 16px Consolas, Monaco, monospace";
+    ctx.font = "bold 17px Consolas, Monaco, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(sample.statusLabel, 73, statusY);
+    ctx.fillText(sample.statusLabel, 78, statusY);
 
-    // Pulse height bar & numeric readout derived strictly from last arrived event energy
-    const barX = 140;
-    const barMaxW = 240;
+    // Proportional deposited-energy bar & numeric readout (fades with run during reset)
+    ctx.save();
+    ctx.globalAlpha = sample.displayOpacity;
+    const barX = 148;
+    const barMaxW = 200;
     ctx.fillStyle = "#172536";
     ctx.fillRect(barX, statusY - 7, barMaxW, 14);
     if (sample.pulseHeightNormalized > 0) {
@@ -2334,21 +2524,22 @@ export class NuclearMcaScene implements CourseVisualScene {
           : "#7db8d6";
       ctx.fillRect(barX, statusY - 7, barMaxW * sample.pulseHeightNormalized, 14);
     }
-    ctx.strokeStyle = "#344b66";
+    ctx.strokeStyle = "#364f6b";
     ctx.lineWidth = 1.2;
     ctx.strokeRect(barX, statusY - 7, barMaxW, 14);
 
-    ctx.fillStyle = "#d4e2f0";
-    ctx.font = "bold 17px Consolas, Monaco, monospace";
+    ctx.fillStyle = "#dce8f4";
+    ctx.font = "bold 19px Consolas, Monaco, monospace";
     ctx.textAlign = "left";
     const pulseText =
       sample.lastEventEnergyKeV !== null
-        ? `Pulse: ${Math.round(sample.lastEventEnergyKeV)} keV`
-        : "Pulse: --- keV";
+        ? `Edep: ${Math.round(sample.lastEventEnergyKeV)} keV`
+        : "Edep: --- keV";
     ctx.fillText(pulseText, barX + barMaxW + 16, statusY);
+    ctx.restore();
 
-    ctx.fillStyle = "#8aa2ba";
-    ctx.font = "bold 15px Consolas, Monaco, monospace";
+    ctx.fillStyle = "#94acc4";
+    ctx.font = "bold 16px Consolas, Monaco, monospace";
     ctx.textAlign = "right";
     ctx.fillText("Illustrative", w - 24, statusY);
 
@@ -2377,47 +2568,60 @@ export class NuclearMcaScene implements CourseVisualScene {
       this.gammaMarkerGroup.visible = false;
     }
 
-    // 2. Crystal Scintillation Bloom & Optical Photons (crystal -> photocathode -0.89)
+    // 2. Restrained Crystal Scintillation Bloom & Optical Photons (crystal -> photocathode -0.89)
     if (
       sample.scintillationIntensity > 0.01 &&
       this.crystalFlashCore &&
       this.crystalFlashCoreMat &&
+      this.crystalFlashOuter &&
+      this.crystalFlashOuterMat &&
       this.crystalFlashHalo &&
       this.crystalFlashHaloMat
     ) {
       const inten = sample.scintillationIntensity;
       this.crystalFlashCore.visible = true;
       this.crystalFlashCore.position.set(sample.gammaCueTargetX, a.axisY, a.axisZ);
-      const coreScale = 0.55 + 0.55 * inten;
+      const coreScale = 0.65 + 0.4 * inten;
       this.crystalFlashCore.scale.set(coreScale, coreScale, coreScale);
-      this.crystalFlashCoreMat.opacity = Math.min(0.85, 0.65 * inten);
+      this.crystalFlashCoreMat.opacity = Math.min(0.75, 0.58 * inten);
+
+      this.crystalFlashOuter.visible = true;
+      this.crystalFlashOuter.position.set(sample.gammaCueTargetX, a.axisY, a.axisZ);
+      const outerScale = 0.65 + 0.35 * inten;
+      this.crystalFlashOuter.scale.set(outerScale, outerScale, outerScale);
+      this.crystalFlashOuterMat.opacity = Math.min(0.28, 0.26 * inten);
 
       this.crystalFlashHalo.visible = true;
       this.crystalFlashHalo.position.set(sample.gammaCueTargetX, a.axisY, a.axisZ);
-      const haloScale = 0.28 + 0.22 * inten;
+      const haloScale = 0.18 + 0.12 * inten;
       this.crystalFlashHalo.scale.set(haloScale, haloScale, 1);
-      this.crystalFlashHaloMat.opacity = Math.min(0.85, 0.72 * inten);
+      this.crystalFlashHaloMat.opacity = Math.min(0.42, 0.4 * inten);
 
       if (this.crystalBodyMat) {
-        this.crystalBodyMat.emissiveIntensity = 0.4 + 0.85 * inten;
+        this.crystalBodyMat.emissiveIntensity = 0.4 + 0.72 * inten;
       }
     } else {
       if (this.crystalFlashCore) this.crystalFlashCore.visible = false;
+      if (this.crystalFlashOuter) this.crystalFlashOuter.visible = false;
       if (this.crystalFlashHalo) this.crystalFlashHalo.visible = false;
       if (this.crystalBodyMat) this.crystalBodyMat.emissiveIntensity = 0.4;
     }
 
+    let photocathodeGlow = 0;
     if (sample.phase === "scintillation" && this.opticalDotMat) {
       const p = sample.opticalProgress;
-      const alpha = Math.sin(Math.PI * Math.min(1, p));
+      const alpha = Math.min(1, p * 4.5) * Math.min(1, (1 - p) * 3.5);
       this.opticalDotMat.opacity = 0.92 * alpha;
       for (let i = 0; i < this.opticalDots.length; i++) {
         const dot = this.opticalDots[i];
         const [oy, oz] = OPTICAL_DOT_OFFSETS[i];
-        const localP = Math.min(1, Math.max(0, p * 1.15 - i * 0.03));
+        const localP = Math.min(1, Math.max(0, p * 1.12 - i * 0.025));
         const x = THREE.MathUtils.lerp(sample.gammaCueTargetX, a.pmtStartX, localP);
         dot.visible = alpha > 0.02;
         dot.position.set(x, a.axisY + oy * localP, a.axisZ + oz * localP);
+      }
+      if (p > 0.65) {
+        photocathodeGlow = Math.max(photocathodeGlow, (p - 0.65) / 0.35);
       }
     } else {
       for (let i = 0; i < this.opticalDots.length; i++) {
@@ -2425,25 +2629,77 @@ export class NuclearMcaScene implements CourseVisualScene {
       }
     }
 
-    // 3. PMT Electron Multiplication Cascade (-0.86 -> dynodes -> anode +0.01)
-    if (sample.phase === "pmt-cascade" && this.pmtElectronMat) {
-      const p = sample.pmtCascadeProgress;
-      const alpha = Math.sin(Math.PI * Math.min(1, p));
-      this.pmtElectronMat.opacity = 0.92 * alpha;
+    // 3. Stage-wise PMT Electron Multiplication across real dynode anchors (1->2->3->4->5->6) (P01)
+    for (let d = 0; d < this.dynodeMeshes.length; d++) {
+      const dMat = this.dynodeMeshes[d].material;
+      if (dMat instanceof THREE.MeshStandardMaterial) {
+        dMat.emissiveIntensity = 0.0;
+      }
+    }
+    if (this.dynodeImpactGlow) this.dynodeImpactGlow.visible = false;
+
+    if (
+      sample.phase === "pmt-cascade" &&
+      this.pmtElectronMat &&
+      this.pmtStageAnchors.length === 7
+    ) {
+      const p = Math.max(0, Math.min(0.9999, sample.pmtCascadeProgress));
+      const stageF = p * 6;
+      const stageIdx = Math.min(5, Math.floor(stageF));
+      const localU = stageF - stageIdx;
+      const activeCount = stageIdx + 1; // 1 -> 2 -> 3 -> 4 -> 5 -> 6
+
+      const fromPt = this.pmtStageAnchors[stageIdx];
+      const toPt = this.pmtStageAnchors[stageIdx + 1];
+
+      const envFade = Math.min(1, p * 6) * Math.min(1, (1 - p) * 6);
+      this.pmtElectronMat.opacity = 0.94 * Math.max(0.35, envFade);
+
+      if (stageIdx === 0 && localU < 0.4) {
+        photocathodeGlow = Math.max(photocathodeGlow, 1 - localU / 0.4);
+      }
+
+      if (stageIdx >= 1 && localU < 0.48) {
+        const hitDynIdx = stageIdx - 1;
+        const pulse = 1 - localU / 0.48;
+        const hitMat = this.dynodeMeshes[hitDynIdx]?.material;
+        if (hitMat instanceof THREE.MeshStandardMaterial) {
+          hitMat.emissiveIntensity = 1.35 * pulse;
+        }
+        if (this.dynodeImpactGlow && this.dynodeImpactMat) {
+          this.dynodeImpactGlow.visible = true;
+          this.dynodeImpactGlow.position.copy(fromPt);
+          const gs = 0.75 + 0.45 * pulse;
+          this.dynodeImpactGlow.scale.set(gs, gs, gs);
+          this.dynodeImpactMat.opacity = 0.68 * pulse;
+        }
+      }
+
+      const arcSin = Math.sin(Math.PI * localU);
       for (let i = 0; i < this.pmtElectrons.length; i++) {
         const elec = this.pmtElectrons[i];
-        const stagger = Math.min(1, Math.max(0, p * 1.25 - i * 0.045));
-        const x = THREE.MathUtils.lerp(a.pmtStartX + 0.04, 0.01, stagger);
-        // Zig-zag softly across staggered dynode chain within PMT inner envelope
-        const dynWave = Math.sin(stagger * Math.PI * 5.0) * 0.075 * (1 - stagger * 0.65);
-        const zSpread = ((i % 3) - 1) * 0.035;
-        elec.visible = alpha > 0.02;
-        elec.position.set(x, a.axisY + dynWave, a.axisZ + zSpread);
+        if (i < activeCount) {
+          const spreadIdx = i - (activeCount - 1) * 0.5;
+          const zSpread = spreadIdx * 0.022 * arcSin;
+          const yArc = 0.014 * arcSin * (i % 2 === 0 ? 1 : -1);
+          elec.visible = true;
+          elec.position.set(
+            THREE.MathUtils.lerp(fromPt.x, toPt.x, localU),
+            THREE.MathUtils.lerp(fromPt.y, toPt.y, localU) + yArc,
+            THREE.MathUtils.lerp(fromPt.z, toPt.z, localU) + zSpread,
+          );
+        } else {
+          elec.visible = false;
+        }
       }
     } else {
       for (let i = 0; i < this.pmtElectrons.length; i++) {
         this.pmtElectrons[i].visible = false;
       }
+    }
+
+    if (this.photocathodeMat) {
+      this.photocathodeMat.emissiveIntensity = 1.0 + 1.45 * photocathodeGlow;
     }
 
     // 4. Signal Cable Pulse along EXACT signalCurve
@@ -2650,9 +2906,9 @@ export class NuclearMcaScene implements CourseVisualScene {
       this.accumulatedTimeSeconds =
         (this.accumulatedTimeSeconds + delta) % NUCLEAR_MCA_CONSTANTS.cycleDurationSeconds;
       this.applyMcaState(sampleMcaCycle(this.accumulatedTimeSeconds, this.ledger));
+      this.render();
     }
 
-    this.render();
     this.animationFrameId = requestAnimationFrame(this.loop);
   };
 

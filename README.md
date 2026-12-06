@@ -77,7 +77,7 @@ npm run test:smoke
 # Verify smoke suite selection invariants
 node scripts/verify-smoke-selection.js
 
-# Full comprehensive test suite (415 discovered tests in 19 files)
+# Full comprehensive test suite (421 discovered tests in 19 files)
 npm test
 
 # Visual QA screenshot capture battery (124 screenshot tests)
@@ -95,7 +95,7 @@ npx playwright test tests/download.spec.js -g "LIVE IUTBox"
 
 ### Remote CI vs. Local Author Gate
 - **GitHub PR Fast Gate (`verify.yml`, <120s operational target):** Automatically executes on PRs targeting `develop` or `main` and pushes to `develop`. Runs `npm run build`, `node scripts/verify-smoke-selection.js`, and `npm run test:smoke` (22 critical assertions verifying catalog count, security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants).
-- **Opt-In Full Remote Gate (`full-verify.yml`):** Runs the full 415-test suite (`npm test`) on PRs targeting `develop` when the `run-full-ci` label is attached to the PR. (Runs automatically on PRs targeting `main` for release gating).
+- **Opt-In Full Remote Gate (`full-verify.yml`):** Runs the full 421-test suite (`npm test`) on PRs targeting `develop` when the `run-full-ci` label is attached to the PR. (Runs automatically on PRs targeting `main` for release gating).
 - **Local Author Gate:** Local execution of `npm test` and `npm run test:visual` before submitting visual or structural code changes. Screenshot outputs in `.local/` must be manually reviewed; green automated tests never replace human visual inspection.
 
 ### Test coverage breakdown (19 spec files):
@@ -112,7 +112,7 @@ npx playwright test tests/download.spec.js -g "LIVE IUTBox"
   - `tests/solid-state-xrd.spec.js` & `tests/solid-state-xrd-responsive.spec.js`: Bragg's law, silicon XRD reflection rules, NIST peak matching, goniometer kinematics.
   - `tests/modern-physics-thomson.spec.js`: Thomson specific charge ($e/m_e$) analytical model, Helmholtz field, world-space beam buffers centered on bulb axis, fixed frontal camera, responsive mobile overlay.
   - `tests/lab-chemistry-titration.spec.js`: Acid–base burette titration deterministic schedule, real transformed mechanical load-path & open-bore audits, liquid containment, droplet trajectory, responsive mobile overlay & framing.
-  - `tests/lab-nuclear-physics-mca.spec.js`: NaI(Tl) + MCA gamma-ray spectroscopy deterministic synthetic Cs-137 ledger, Compton edge & channel mapping, real transformed mechanical load-path & connected cable audits, causal animation timeline, 22-viewport responsive overlay & framing, lifecycle & fallback SVG.
+  - `tests/lab-nuclear-physics-mca.spec.js`: NaI(Tl) + MCA gamma-ray spectroscopy deterministic synthetic Cs-137 ledger, Compton edge & channel mapping, real transformed mechanical load-path & dynode/collector/cable contacts, causal 18.0 s animation timeline, 28-viewport responsive overlay & framing, lifecycle & fallback SVG.
 - `tests/visual-qa.spec.js`: 124 automated screenshot captures across viewports, animation states, reduced motion, and fallback SVGs.
 
 ## Production deployment & service management
