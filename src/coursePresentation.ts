@@ -4,11 +4,12 @@
  * Defines course-specific editorial copy and lazy-loaded visual configuration
  * without duplicating canonical course identity or resource catalogs.
  *
- * Eight laboratory courses feature dedicated 3D visualizations: Optics (lab-optics),
+ * Nine laboratory courses feature dedicated 3D visualizations: Optics (lab-optics),
  * Physics 1 (lab-physics-1), Physics 2 (lab-physics-2), Physics 3 (lab-physics-3),
  * Advanced Physics (lab-advanced-physics), Solid State (lab-solid-state),
- * Modern Physics (lab-modern-physics), and Chemistry (lab-chemistry).
- * The remaining three courses maintain a restrained, accessible text-first presentation.
+ * Modern Physics (lab-modern-physics), Chemistry (lab-chemistry), and
+ * Nuclear Physics (lab-nuclear-physics).
+ * The remaining two theoretical courses maintain a restrained, accessible text-first presentation.
  */
 
 export interface CoursePresentation {
@@ -707,6 +708,77 @@ const CHEMISTRY_TITRATION_FALLBACK_SVG = `
   </div>
 `;
 
+const NUCLEAR_MCA_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 560 260" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" direction="ltr">
+      <defs>
+        <linearGradient id="nuclear-mca-base" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#263445" />
+          <stop offset="100%" stop-color="#1a2432" />
+        </linearGradient>
+        <linearGradient id="nuclear-mca-crystal" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#9bc4d9" stop-opacity="0.72" />
+          <stop offset="55%" stop-color="#b0eeff" stop-opacity="0.88" />
+          <stop offset="100%" stop-color="#87b5cc" stop-opacity="0.65" />
+        </linearGradient>
+        <linearGradient id="nuclear-mca-spectrum" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="#56d8f5" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#56d8f5" stop-opacity="0.88" />
+        </linearGradient>
+      </defs>
+      <!-- Grounded Feet & Graphite Plinth -->
+      <rect x="42" y="226" width="22" height="8" rx="2" fill="#a99471" />
+      <rect x="496" y="226" width="22" height="8" rx="2" fill="#a99471" />
+      <rect x="24" y="210" width="512" height="16" rx="3" fill="url(#nuclear-mca-base)" stroke="#435367" stroke-width="1.2" />
+      <!-- Passive Cs-137 Source Token & Grounded Stand -->
+      <rect x="64" y="205" width="26" height="5" rx="1.5" fill="#3b4b5e" />
+      <rect x="73" y="135" width="8" height="70" fill="#46586e" />
+      <rect x="63" y="106" width="28" height="32" rx="4" fill="#2b384a" stroke="#7d90a6" stroke-width="1.2" />
+      <text x="77" y="125" fill="#c8d5e3" font-size="8" font-family="monospace" text-anchor="middle">Cs-137</text>
+      <!-- Gamma Path Cue -->
+      <line x1="94" y1="122" x2="132" y2="122" stroke="#b3a9ff" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.8" />
+      <!-- Detector Cradles -->
+      <path d="M 156 210 L 164 156 L 184 156 L 192 210 Z" fill="#2b3849" stroke="#3c4d63" stroke-width="1" />
+      <path d="M 248 210 L 256 156 L 276 156 L 284 210 Z" fill="#2b3849" stroke="#3c4d63" stroke-width="1" />
+      <!-- Horizontal Detector Housing & Schematic Cutaway -->
+      <rect x="130" y="88" width="166" height="68" rx="6" fill="#344456" stroke="#53667c" stroke-width="1.4" />
+      <rect x="136" y="94" width="152" height="56" rx="3" fill="#131c28" stroke="#243345" stroke-width="1" />
+      <!-- NaI(Tl) Crystal + Optical Coupler + Photocathode + Dynodes -->
+      <rect x="138" y="98" width="52" height="48" rx="2" fill="url(#nuclear-mca-crystal)" />
+      <circle cx="164" cy="122" r="10" fill="#b0eeff" opacity="0.55" />
+      <rect x="190" y="98" width="8" height="48" fill="#7cb0ca" opacity="0.65" />
+      <rect x="198" y="98" width="4" height="48" fill="#b69564" />
+      <line x1="212" y1="112" x2="222" y2="117" stroke="#99aec2" stroke-width="2.5" />
+      <line x1="226" y1="132" x2="236" y2="127" stroke="#99aec2" stroke-width="2.5" />
+      <line x1="240" y1="112" x2="250" y2="117" stroke="#99aec2" stroke-width="2.5" />
+      <line x1="254" y1="132" x2="264" y2="127" stroke="#99aec2" stroke-width="2.5" />
+      <rect x="272" y="113" width="6" height="18" rx="1" fill="#b49f79" />
+      <!-- Rear Cap & Connected Cables -->
+      <rect x="296" y="96" width="18" height="52" rx="3" fill="#243345" stroke="#435367" stroke-width="1.2" />
+      <path d="M 314 114 C 332 114, 336 168, 354 168" fill="none" stroke="#56d8f5" stroke-width="3" opacity="0.8" />
+      <path d="M 314 132 C 332 132, 336 184, 354 184" fill="none" stroke="#6d5351" stroke-width="3" />
+      <!-- Integrated MCA Housing & Spectrum Display -->
+      <rect x="354" y="64" width="166" height="146" rx="5" fill="#1d2736" stroke="#3c4d63" stroke-width="1.4" />
+      <rect x="366" y="76" width="142" height="86" rx="3" fill="#101b28" stroke="#2a3c52" stroke-width="1.2" />
+      <text x="372" y="88" fill="#f2f5fa" font-size="8" font-family="monospace">Cs-137 • SIM • ×32/ev</text>
+      <text x="502" y="88" fill="#56d8f5" font-size="8" font-family="monospace" text-anchor="end">N=512</text>
+      <!-- Axes & Synthetic Cs-137 Spectrum Shape -->
+      <line x1="376" y1="95" x2="376" y2="148" stroke="#384e68" stroke-width="1" />
+      <line x1="376" y1="148" x2="500" y2="148" stroke="#384e68" stroke-width="1" />
+      <path d="M 378 148 L 382 140 L 420 139 L 444 137 L 451 146 L 466 146 L 474 134 L 479 102 L 484 134 L 491 148 Z"
+            fill="url(#nuclear-mca-spectrum)" stroke="#56d8f5" stroke-width="1.3" />
+      <line x1="479" y1="96" x2="479" y2="148" stroke="#b3a9ff" stroke-width="1" stroke-dasharray="2 2" opacity="0.7" />
+      <text x="479" y="157" fill="#a8b8c9" font-size="7" font-family="monospace" text-anchor="middle">662 keV</text>
+      <text x="415" y="157" fill="#7d97b0" font-size="7" font-family="monospace" text-anchor="middle">Compton</text>
+      <!-- Control Strip -->
+      <rect x="366" y="170" width="142" height="28" rx="2" fill="#131c28" />
+      <circle cx="380" cy="184" r="3" fill="#4ca6ba" />
+      <circle cx="392" cy="184" r="3" fill="#56d8f5" />
+      <circle cx="490" cy="184" r="7" fill="#73889e" />
+    </svg>
+  </div>
+`;
+
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
     slug: "lab-optics",
@@ -773,7 +845,9 @@ export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-nuclear-physics": {
     slug: "lab-nuclear-physics",
     lead: "دستورکار آزمایشگاه فیزیک هسته‌ای در قالب یک فایل آموزشی.",
-    visualKind: "text-only",
+    visualKind: "3d-scene",
+    visualLoader: () => import("./courseVisuals/nuclearPhysicsMca.js"),
+    fallbackSvg: NUCLEAR_MCA_FALLBACK_SVG,
   },
   "modern-physics": {
     slug: "modern-physics",
