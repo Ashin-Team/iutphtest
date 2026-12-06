@@ -1411,3 +1411,214 @@ test("QA 120: capture Nuclear MCA mobile WebGL failure fallback SVG (360x800)", 
   await page.waitForTimeout(300);
   await captureNuclear(page, "nuclear-mca-mobile-fallback.png");
 });
+
+// ============================================================================
+// Physics III (Theory) Coupled Mass-Spring Oscillators Captures (QA 121 – QA 139)
+// ============================================================================
+
+async function capturePhysics3Coupled(page, filename, clipTarget) {
+  const p1 = path.join(outDir, filename);
+  const p2 = path.join(docsDir, filename);
+  if (clipTarget) {
+    await clipTarget.screenshot({ path: p1 });
+    try {
+      await clipTarget.screenshot({ path: p2 });
+    } catch {
+      // safe ignore if docsDir unavailable
+    }
+    return;
+  }
+  await page.screenshot({ path: p1, fullPage: false });
+  try {
+    await page.screenshot({ path: p2, fullPage: false });
+  } catch {
+    // safe ignore if docsDir unavailable
+  }
+}
+
+async function waitPhysics3CoupledFrame(page, timeSeconds) {
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".course-hero-stage")?.getAttribute("data-ready") === "true" &&
+      Boolean(document.querySelector(".course-hero-stage")?.__physics3CoupledSim),
+  );
+  if (timeSeconds !== null && timeSeconds !== undefined) {
+    await page.evaluate((t) => {
+      const stage = document.querySelector(".course-hero-stage");
+      stage?.__physics3CoupledSim?.setTimeOverride(t);
+    }, timeSeconds);
+  }
+  await page.evaluate(() => document.fonts?.ready);
+  await page.waitForTimeout(250);
+}
+
+test("QA 121: capture Physics 3 coupled oscillators desktop initial t=0 (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, 0.0);
+  await capturePhysics3Coupled(page, "physics3-coupled-desktop-initial.png");
+});
+
+test("QA 122: capture Physics 3 coupled oscillators desktop moving t=pi (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, Math.PI);
+  await capturePhysics3Coupled(page, "physics3-coupled-desktop-moving.png");
+});
+
+test("QA 123: capture Physics 3 coupled oscillators desktop transfer t=2*pi (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, 2 * Math.PI);
+  await capturePhysics3Coupled(page, "physics3-coupled-desktop-transfer.png");
+});
+
+test("QA 124: capture Physics 3 coupled oscillators desktop return t=3*pi (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, 3 * Math.PI);
+  await capturePhysics3Coupled(page, "physics3-coupled-desktop-return.png");
+});
+
+test("QA 125: capture Physics 3 coupled oscillators tight stage crop compression t=0 (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=physics-3");
+  const stage = page.locator(".course-hero-stage");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, 0.0); // Exact central spring min length Lmid = 0.96
+  await capturePhysics3Coupled(page, "physics3-coupled-desktop-compression.png", stage);
+});
+
+test("QA 126: capture Physics 3 coupled oscillators tight stage crop extension t=pi/2 (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=physics-3");
+  const stage = page.locator(".course-hero-stage");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, Math.PI * 0.5); // Exact central spring max length Lmid = 1.68
+  await capturePhysics3Coupled(page, "physics3-coupled-desktop-extension.png", stage);
+});
+
+test("QA 127: capture Physics 3 coupled oscillators desktop 1366x768 t=pi", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, Math.PI);
+  await capturePhysics3Coupled(page, "physics3-coupled-desktop-1366.png");
+});
+
+test("QA 128: capture Physics 3 coupled oscillators desktop 1920x1080 t=2*pi", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, 2 * Math.PI);
+  await capturePhysics3Coupled(page, "physics3-coupled-desktop-1920.png");
+});
+
+test("QA 129: capture Physics 3 coupled oscillators overlay breakpoint 899x900 t=pi", async ({ page }) => {
+  await page.setViewportSize({ width: 899, height: 900 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, Math.PI);
+  await capturePhysics3Coupled(page, "physics3-coupled-breakpoint-899.png");
+});
+
+test("QA 130: capture Physics 3 coupled oscillators desktop breakpoint 900x900 t=pi", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, Math.PI);
+  await capturePhysics3Coupled(page, "physics3-coupled-breakpoint-900.png");
+});
+
+test("QA 131: capture Physics 3 coupled oscillators tablet 768x1024 t=0", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, 0.0);
+  await capturePhysics3Coupled(page, "physics3-coupled-tablet-768.png");
+});
+
+test("QA 132: capture Physics 3 coupled oscillators mobile 320x640 t=0", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, 0.0);
+  await capturePhysics3Coupled(page, "physics3-coupled-mobile-320.png");
+});
+
+test("QA 133: capture Physics 3 coupled oscillators mobile 360x800 t=pi", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, Math.PI);
+  await capturePhysics3Coupled(page, "physics3-coupled-mobile-360.png");
+});
+
+test("QA 134: capture Physics 3 coupled oscillators mobile 360x800 transfer t=2*pi", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, 2 * Math.PI);
+  await capturePhysics3Coupled(page, "physics3-coupled-mobile-360-transfer.png");
+});
+
+test("QA 135: capture Physics 3 coupled oscillators mobile 390x844 t=0", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, 0.0);
+  await capturePhysics3Coupled(page, "physics3-coupled-mobile-390.png");
+});
+
+test("QA 136: capture Physics 3 coupled oscillators mobile 430x932 t=3*pi", async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 932 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, 3 * Math.PI);
+  await capturePhysics3Coupled(page, "physics3-coupled-mobile-430.png");
+});
+
+test("QA 137: capture Physics 3 coupled oscillators desktop reduced-motion static pose (1440x900)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await waitPhysics3CoupledFrame(page, null);
+  await capturePhysics3Coupled(page, "physics3-coupled-reduced-motion.png");
+});
+
+test("QA 138: capture Physics 3 coupled oscillators desktop WebGL failure fallback SVG (1440x900)", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = function (type) {
+      if (type.includes("webgl")) return null;
+      return null;
+    };
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=physics-3");
+  const fallback = page.locator(".course-static-fallback");
+  await expect(fallback).toBeVisible();
+  await page.evaluate(() => document.fonts?.ready);
+  await page.waitForTimeout(250);
+  await capturePhysics3Coupled(page, "physics3-coupled-webgl-fallback.png");
+});
+
+test("QA 139: capture Physics 3 coupled oscillators mobile WebGL failure fallback SVG (360x800)", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = function (type) {
+      if (type.includes("webgl")) return null;
+      return null;
+    };
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=physics-3");
+  const fallback = page.locator(".course-static-fallback");
+  await expect(fallback).toBeVisible();
+  await page.evaluate(() => document.fonts?.ready);
+  await page.waitForTimeout(250);
+  await capturePhysics3Coupled(page, "physics3-coupled-mobile-fallback.png");
+});

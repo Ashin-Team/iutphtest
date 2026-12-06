@@ -796,19 +796,25 @@ test("optics laboratory page remains unaffected and still loads its double-slit 
   await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 10000 });
 });
 
-test("text-only course page (physics-3) never loads 3D visual or mounts stage", async ({
+test("theory course page (physics-3) mounts coupled oscillators hero and never loads lab thermal expansion or optics canvas", async ({
   page,
 }) => {
   await page.goto("/library.html?course=physics-3");
 
-  // No 3D stage or canvas on text-only courses
-  await expect(page.locator(".course-hero-stage")).toHaveCount(0);
+  // Theory Physics 3 mounts its own coupled oscillators canvas, never lab thermal expansion or optics
+  await expect(page.locator(".course-hero-stage")).toHaveCount(1);
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
   await expect(page.locator(".thermal-expansion-hero-canvas")).toHaveCount(0);
   await expect(page.locator(".optics-hero-canvas")).toHaveCount(0);
 
   // Content is visible
   await expect(page.locator(".course-hero h1")).toHaveText("فیزیک پایه ۳");
   await expect(page.locator(".resource")).toHaveCount(1);
+
+  // Remaining text-only theory course (modern-physics) never loads any 3D stage
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".course-hero-stage")).toHaveCount(0);
+  await expect(page.locator("canvas")).toHaveCount(0);
 });
 
 test("lab-physics-3 mobile layout at 360px and 390px (Samsung A54 class) preserves Persian RTL hierarchy and touch targets", async ({

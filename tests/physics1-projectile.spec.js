@@ -586,7 +586,7 @@ test("optics and physics-3 pages remain unaffected and do not load physics 1 mod
   await expect(page.locator(".projectile-hero-canvas")).toHaveCount(0);
 });
 
-test("text-only course pages (modern-physics, physics-3) never load 3D visual or mount stage", async ({
+test("text-only course page (modern-physics) never loads 3D visual, while physics-3 mounts its own coupled oscillators scene", async ({
   page,
 }) => {
   await page.goto("/library.html?course=modern-physics");
@@ -596,8 +596,9 @@ test("text-only course pages (modern-physics, physics-3) never load 3D visual or
 
   await page.goto("/library.html?course=physics-3");
   await expect(page.locator(".course-hero h1")).toHaveText("فیزیک پایه ۳");
-  await expect(page.locator(".course-hero-stage")).toHaveCount(0);
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
+  await expect(page.locator(".projectile-hero-canvas")).toHaveCount(0);
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toHaveCount(0);
 });
 
 // ============================================================================
