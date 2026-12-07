@@ -4,12 +4,13 @@
  * Defines course-specific editorial copy and lazy-loaded visual configuration
  * without duplicating canonical course identity or resource catalogs.
  *
- * Nine laboratory courses feature dedicated 3D visualizations: Optics (lab-optics),
- * Physics 1 (lab-physics-1), Physics 2 (lab-physics-2), Physics 3 (lab-physics-3),
- * Advanced Physics (lab-advanced-physics), Solid State (lab-solid-state),
- * Modern Physics (lab-modern-physics), Chemistry (lab-chemistry), and
- * Nuclear Physics (lab-nuclear-physics).
- * The remaining two theoretical courses maintain a restrained, accessible text-first presentation.
+ * All 11 curated courses feature dedicated 3D scientific visualizations:
+ * Optics (lab-optics), Physics 1 (lab-physics-1), Physics 2 (lab-physics-2),
+ * Physics 3 Lab (lab-physics-3), Advanced Physics (lab-advanced-physics),
+ * Solid State (lab-solid-state), Modern Physics Lab (lab-modern-physics),
+ * Chemistry Lab (lab-chemistry), Nuclear Physics Lab (lab-nuclear-physics),
+ * Modern Physics Theory (modern-physics), and Physics 3 Theory (physics-3).
+ * Unrecognized slugs retain a defensive, accessible text-first fallback.
  */
 
 export interface CoursePresentation {
@@ -850,6 +851,82 @@ const PHYSICS3_COUPLED_OSCILLATORS_FALLBACK_SVG = `
   </div>
 `;
 
+const MODERN_THEORY_TWINS_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 620 340" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <radialGradient id="twins-earth-grad" cx="40%" cy="38%" r="65%">
+          <stop offset="0%" stop-color="#2b648c" />
+          <stop offset="68%" stop-color="#193d5b" />
+          <stop offset="100%" stop-color="#0f2539" />
+        </radialGradient>
+        <radialGradient id="twins-dest-grad" cx="38%" cy="38%" r="65%">
+          <stop offset="0%" stop-color="#c8b392" />
+          <stop offset="68%" stop-color="#8b7559" />
+          <stop offset="100%" stop-color="#4e4132" />
+        </radialGradient>
+        <linearGradient id="twins-hull-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#c4d1dc" />
+          <stop offset="55%" stop-color="#9aa8b4" />
+          <stop offset="100%" stop-color="#5d6b78" />
+        </linearGradient>
+      </defs>
+      <!-- Schematic spatial coordinate axis (0 to 6 ly, v = 0.6c) -->
+      <line x1="120" y1="92" x2="500" y2="92" stroke="#6ba7c4" stroke-opacity="0.45" stroke-width="2" />
+      <line x1="120" y1="86" x2="120" y2="98" stroke="#56d8f5" stroke-opacity="0.7" stroke-width="1.6" />
+      <line x1="183.3" y1="88" x2="183.3" y2="96" stroke="#8db4cc" stroke-opacity="0.45" stroke-width="1.2" />
+      <line x1="246.7" y1="88" x2="246.7" y2="96" stroke="#8db4cc" stroke-opacity="0.45" stroke-width="1.2" />
+      <line x1="310" y1="88" x2="310" y2="96" stroke="#8db4cc" stroke-opacity="0.45" stroke-width="1.2" />
+      <line x1="373.3" y1="88" x2="373.3" y2="96" stroke="#8db4cc" stroke-opacity="0.45" stroke-width="1.2" />
+      <line x1="436.7" y1="88" x2="436.7" y2="96" stroke="#8db4cc" stroke-opacity="0.45" stroke-width="1.2" />
+      <line x1="500" y1="86" x2="500" y2="98" stroke="#c8bea8" stroke-opacity="0.7" stroke-width="1.6" />
+      <!-- Schematic completed round-trip return cue -->
+      <path d="M 145 78 L 496 78" stroke="#b3a9ff" stroke-opacity="0.28" stroke-width="1.4" stroke-dasharray="5 5" fill="none" />
+      <path d="M 152 74 L 142 78 L 152 82" stroke="#b3a9ff" stroke-opacity="0.45" stroke-width="1.4" fill="none" />
+      <text x="310" y="60" text-anchor="middle" fill="#a8b8c9" font-size="13" font-family="Consolas, monospace">6 ly  ·  v = 0.6c</text>
+
+      <!-- Station leaders & anchors -->
+      <line x1="120" y1="98" x2="120" y2="124" stroke="#5c7890" stroke-opacity="0.5" stroke-width="1.4" />
+      <line x1="500" y1="98" x2="500" y2="138" stroke="#5c7890" stroke-opacity="0.5" stroke-width="1.4" />
+      <circle cx="120" cy="92" r="5" fill="none" stroke="#56d8f5" stroke-width="1.6" />
+      <circle cx="500" cy="92" r="5" fill="none" stroke="#c8bea8" stroke-width="1.6" />
+
+      <!-- Earth (left) -->
+      <circle cx="120" cy="176" r="50" fill="url(#twins-earth-grad)" stroke="#6bc4e8" stroke-opacity="0.32" stroke-width="2" />
+      <path d="M 88 156 Q 102 152 108 166 Q 102 182 95 198 Q 86 184 88 156 Z" fill="#42705d" fill-opacity="0.78" />
+      <path d="M 124 146 Q 144 144 149 162 Q 144 184 134 202 Q 126 182 124 146 Z" fill="#42705d" fill-opacity="0.8" />
+
+      <!-- Distant World (right) -->
+      <circle cx="500" cy="176" r="36" fill="url(#twins-dest-grad)" stroke="#c8bea8" stroke-opacity="0.28" stroke-width="1.5" />
+      <path d="M 470 166 Q 500 160 530 168" stroke="#6a5741" stroke-opacity="0.4" stroke-width="4" fill="none" />
+      <path d="M 472 186 Q 500 192 528 184" stroke="#6a5741" stroke-opacity="0.35" stroke-width="3.5" fill="none" />
+
+      <!-- Spacecraft reunited at Earth (x = 0 ly, facing -X after return) -->
+      <g transform="translate(120, 92)">
+        <path d="M -29 0 Q -20 -11 2 -11 L 24 -8 L 24 8 L 2 11 Q -20 11 -29 0 Z" fill="url(#twins-hull-grad)" stroke="#d8e3ec" stroke-opacity="0.45" stroke-width="0.9" />
+        <path d="M 24 -7 L 31 -8 L 31 8 L 24 7 Z" fill="#26323e" />
+        <ellipse cx="-8" cy="-8" rx="8" ry="3.5" fill="#57798b" stroke="#26323e" stroke-width="1.4" />
+        <path d="M 8 -10 L 20 -13 L 20 -8 Z" fill="#26323e" />
+      </g>
+
+      <!-- Unboxed Elapsed-Time Readouts (Reunion Pose: 20.0 y vs 16.0 y) -->
+      <g transform="translate(190, 256)">
+        <text x="0" y="0" text-anchor="middle" fill="#56d8f5" font-size="15" font-weight="600" font-family="Vazirmatn, Tahoma, sans-serif">زمین</text>
+        <line x1="-68" y1="11" x2="68" y2="11" stroke="#56d8f5" stroke-width="2.2" />
+        <text x="0" y="42" text-anchor="middle" fill="#f2f5fa" font-size="30" font-weight="700" font-family="Consolas, monospace">20.0 y</text>
+        <text x="0" y="64" text-anchor="middle" direction="rtl" fill="#b4c3d4" font-size="12" font-family="Vazirmatn, Tahoma, sans-serif">پیام‌ها: ۲۰ از ۲۰</text>
+      </g>
+      <g transform="translate(430, 256)">
+        <text x="0" y="0" text-anchor="middle" fill="#b3a9ff" font-size="15" font-weight="600" font-family="Vazirmatn, Tahoma, sans-serif">مسافر</text>
+        <line x1="-68" y1="11" x2="68" y2="11" stroke="rgba(180,206,232,0.2)" stroke-width="2.2" />
+        <line x1="-68" y1="11" x2="41" y2="11" stroke="#b3a9ff" stroke-width="2.2" />
+        <text x="0" y="42" text-anchor="middle" fill="#f2f5fa" font-size="30" font-weight="700" font-family="Consolas, monospace">16.0 y</text>
+        <text x="0" y="64" text-anchor="middle" direction="rtl" fill="#b4c3d4" font-size="12" font-family="Vazirmatn, Tahoma, sans-serif">اختلاف: ۴ سال</text>
+      </g>
+    </svg>
+  </div>
+`;
+
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
     slug: "lab-optics",
@@ -924,7 +1001,9 @@ export const coursePresentations: Record<string, CoursePresentation> = {
     slug: "modern-physics",
     lead: "جزوه درس فیزیک جدید، مجموعه تکالیف و نمونه‌سؤال پایان‌ترم، در کنار کتاب‌های مرجع تیپلر و کرین.",
     secondary: "حل‌المسائل تیپلر و حل تمرین‌های فصل‌های ۱ تا ۷ کرین نیز در فهرست منابع قرار دارند.",
-    visualKind: "text-only",
+    visualKind: "3d-scene",
+    visualLoader: () => import("./courseVisuals/modernPhysicsTwins.js"),
+    fallbackSvg: MODERN_THEORY_TWINS_FALLBACK_SVG,
   },
   "physics-3": {
     slug: "physics-3",

@@ -586,13 +586,17 @@ test("optics and physics-3 pages remain unaffected and do not load physics 1 mod
   await expect(page.locator(".projectile-hero-canvas")).toHaveCount(0);
 });
 
-test("text-only course page (modern-physics) never loads 3D visual, while physics-3 mounts its own coupled oscillators scene", async ({
+test("modern-physics mounts its own twin paradox scene (no projectile, thermal, or Thomson), while physics-3 mounts coupled oscillators", async ({
   page,
 }) => {
   await page.goto("/library.html?course=modern-physics");
   await expect(page.locator(".course-hero h1")).toHaveText("فیزیک جدید");
-  await expect(page.locator(".course-hero-stage")).toHaveCount(0);
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.locator(".course-hero-stage")).toHaveCount(1);
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(1);
+  await expect(page.locator(".projectile-hero-canvas")).toHaveCount(0);
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toHaveCount(0);
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toHaveCount(0);
 
   await page.goto("/library.html?course=physics-3");
   await expect(page.locator(".course-hero h1")).toHaveText("فیزیک پایه ۳");

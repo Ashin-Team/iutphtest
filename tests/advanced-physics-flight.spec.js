@@ -464,7 +464,7 @@ test("course page renders lab-advanced-physics with 7 verified resources, Persia
   await expect(page.locator(".resource:not([hidden])")).toHaveCount(7);
 });
 
-test("text-only courses do not mount the flight wind tunnel canvas", async ({ page }) => {
+test("unrelated courses do not mount the flight wind tunnel canvas", async ({ page }) => {
   await page.goto("/library.html?course=lab-physics-2");
   await expect(page.locator(".flight-wind-tunnel-hero-canvas")).toHaveCount(0);
 

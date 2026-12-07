@@ -1125,7 +1125,7 @@ test("D01-D11: 22-viewport + landscape responsive framing, mobile absolute overl
   }
 });
 
-test("D13-D17: catalog search/CTA work, lab-physics-3 stays thermal expansion, modern-physics stays text-only, other scenes isolated", async ({
+test("D13-D17: catalog search/CTA work, lab-physics-3 stays thermal expansion, modern-physics mounts twins visual, other scenes isolated", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -1145,10 +1145,13 @@ test("D13-D17: catalog search/CTA work, lab-physics-3 stays thermal expansion, m
   await expect(page.locator(".thermal-expansion-hero-canvas")).toBeVisible();
   await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toHaveCount(0);
 
-  // D16: modern-physics remains text-only
+  // D16: modern-physics mounts its own Twin Paradox scene, never coupled oscillators or Thomson
   await page.goto("/library.html?course=modern-physics");
-  await expect(page.locator(".course-hero-stage")).toHaveCount(0);
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.locator(".course-hero-stage")).toHaveCount(1);
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toHaveCount(0);
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toHaveCount(0);
+  await expect(page.locator("canvas")).toHaveCount(1);
 
   // D17: other accepted scene does not request physics3CoupledOscillators
   const requests = [];
@@ -1263,9 +1266,13 @@ test("E01-E04, E08-E14: accessibility attributes, reduced motion, offscreen & vi
 
   // E14: Rapid navigation between routes leaves no stale canvases
   await page.goto("/library.html?course=physics-3");
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
   await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(1);
   await page.goto("/library.html?course=physics-3");
   await waitSimReady(page);
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toBeVisible();
   await expect(page.locator("canvas")).toHaveCount(1);
 });
 

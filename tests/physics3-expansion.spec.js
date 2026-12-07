@@ -811,10 +811,15 @@ test("theory course page (physics-3) mounts coupled oscillators hero and never l
   await expect(page.locator(".course-hero h1")).toHaveText("فیزیک پایه ۳");
   await expect(page.locator(".resource")).toHaveCount(1);
 
-  // Remaining text-only theory course (modern-physics) never loads any 3D stage
+  // Theory Modern Physics mounts its own Twin Paradox hero, never thermal expansion, optics, or coupled oscillators
   await page.goto("/library.html?course=modern-physics");
-  await expect(page.locator(".course-hero-stage")).toHaveCount(0);
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.locator(".course-hero h1")).toHaveText("فیزیک جدید");
+  await expect(page.locator(".resource")).toHaveCount(7);
+  await expect(page.locator(".course-hero-stage")).toHaveCount(1);
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await expect(page.locator(".thermal-expansion-hero-canvas")).toHaveCount(0);
+  await expect(page.locator(".optics-hero-canvas")).toHaveCount(0);
+  await expect(page.locator(".physics3-coupled-oscillators-hero-canvas")).toHaveCount(0);
 });
 
 test("lab-physics-3 mobile layout at 360px and 390px (Samsung A54 class) preserves Persian RTL hierarchy and touch targets", async ({

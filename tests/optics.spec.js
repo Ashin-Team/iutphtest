@@ -179,11 +179,20 @@ test("unrelated course page (modern-physics) never requests optics 3d visual or 
   const requestedOptics = requests.some((url) => /\/src\/courseVisuals\/optics\./.test(new URL(url).pathname));
   expect(requestedOptics).toBe(false);
 
-  // Non-optics course uses clean text-only hero: no stage, no canvas, no fallback diagram
-  await expect(page.locator(".course-hero-stage")).toHaveCount(0);
+  // Modern Physics mounts its own Twin Paradox scene & fallback, never optics art or text-only shell
+  await expect(page.locator(".course-hero-stage")).toHaveCount(1);
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toHaveCount(1);
   await expect(page.locator(".optics-hero-canvas")).toHaveCount(0);
-  await expect(page.locator(".course-static-fallback")).toHaveCount(0);
-  await expect(page.locator(".course-hero-text")).toBeVisible();
+  await expect(page.locator(".course-hero-text")).toHaveCount(0);
+  await expect(page.locator(".course-static-fallback")).toHaveCount(1);
+
+  // Defensive registry default still returns text-only for unrecognized slugs
+  const unknownPres = await page.evaluate(async () => {
+    const { getCoursePresentation } = await import("/src/coursePresentation.ts");
+    return getCoursePresentation("unknown-course-slug");
+  });
+  expect(unknownPres.visualKind).toBe("text-only");
+  expect(unknownPres.visualLoader).toBeUndefined();
 });
 
 test("mobile hero at 390x844 integrates composition without detached 300px stage box", async ({ page }) => {
