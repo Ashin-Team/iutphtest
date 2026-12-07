@@ -779,6 +779,77 @@ const NUCLEAR_MCA_FALLBACK_SVG = `
   </div>
 `;
 
+/**
+ * Static Fallback SVG Diagram for Physics III (Theory) — Coupled Mass–Spring Oscillators
+ * Computed directly from the t = 0 analytical sample and V2 blueprint:
+ *   blockHeightY = 0.72, bodyTopY = 1.32, springAxisY = 0.96, supportTopY = 1.40,
+ *   q1(0) = +0.072 m (mass1SceneX = -0.72), q2(0) = 0 (mass2SceneX = +1.08),
+ *   Lleft = 1.64 (stretched), Lmid = 0.96 (compressed), Lright = 1.28 (rest).
+ */
+const PHYSICS3_COUPLED_OSCILLATORS_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 560 220" fill="none" xmlns="http://www.w3.org/2000/svg" class="fallback-diagram" role="img" aria-label="مدل نوسانگرهای جفت‌شده جرم و فنر فیزیک پایه ۳">
+      <defs>
+        <linearGradient id="p3-coupled-plinth" x1="30" y1="168" x2="30" y2="180" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#2c3644" />
+          <stop offset="100%" stop-color="#1b222c" />
+        </linearGradient>
+        <linearGradient id="p3-coupled-mass" x1="0" y1="79.8" x2="0" y2="138.8" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#6c7783" />
+          <stop offset="100%" stop-color="#4d5762" />
+        </linearGradient>
+        <linearGradient id="p3-coupled-support" x1="0" y1="73.2" x2="0" y2="156.8" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#53606e" />
+          <stop offset="100%" stop-color="#394450" />
+        </linearGradient>
+      </defs>
+      <!-- Soft contact shadow -->
+      <ellipse cx="280" cy="190" rx="250" ry="11" fill="#050810" opacity="0.45" />
+      <!-- Four grounded rubber + brass leveling feet -->
+      <rect x="55" y="180" width="14" height="5" rx="1.5" fill="#b09973" />
+      <rect x="53" y="185" width="18" height="3.2" rx="1" fill="#161f2b" />
+      <rect x="491" y="180" width="14" height="5" rx="1.5" fill="#b09973" />
+      <rect x="489" y="185" width="18" height="3.2" rx="1" fill="#161f2b" />
+      <!-- Graphite plinth slab & machined deck -->
+      <rect x="30.7" y="168.3" width="498.6" height="11.5" rx="3" fill="url(#p3-coupled-plinth)" stroke="#3f4c5c" stroke-width="1" />
+      <rect x="35.6" y="163.4" width="488.7" height="4.9" rx="1.5" fill="#2c3644" />
+      <!-- Precision guide rail & neutral equilibrium ticks -->
+      <rect x="55.3" y="157.7" width="449.4" height="5.7" fill="#212a35" />
+      <rect x="55.3" y="148.6" width="449.4" height="9" rx="1.5" fill="#738190" stroke="#8795a4" stroke-width="0.8" />
+      <rect x="190.4" y="162.4" width="2" height="4.8" fill="#667382" opacity="0.82" />
+      <rect x="279.3" y="162.8" width="1.4" height="4.2" fill="#667382" opacity="0.68" />
+      <rect x="367.6" y="162.4" width="2" height="4.8" fill="#667382" opacity="0.82" />
+      <!-- Fixed Left & Right Architectural End Supports + Outward-Narrowing Wall Spring Seats -->
+      <rect x="35.6" y="156.8" width="19.7" height="6.6" rx="1.5" fill="#343e4b" />
+      <rect x="40.6" y="73.2" width="9.8" height="83.6" rx="2" fill="url(#p3-coupled-support)" stroke="#627080" stroke-width="0.9" />
+      <polygon points="50.4,103.4 52,105.3 52,113.2 50.4,115.2" fill="#909ca7" />
+      <rect x="504.7" y="156.8" width="19.7" height="6.6" rx="1.5" fill="#343e4b" />
+      <rect x="509.6" y="73.2" width="9.8" height="83.6" rx="2" fill="url(#p3-coupled-support)" stroke="#627080" stroke-width="0.9" />
+      <polygon points="508,105.3 509.6,103.4 509.6,115.2 508,113.2" fill="#909ca7" />
+      <!-- Three Continuous 10-Turn Helical Springs (derived from t=0 sample, springAxisY = 0.96) -->
+      <!-- Left Spring (silver steel, stretched L=1.64) -->
+      <path d="M 52 109.3 L 57 109.3 L 58.5 108.4 L 60.1 105 L 61.6 103.7 L 63.2 109.3 L 64.8 117.4 L 66.3 120.8 L 67.9 117.4 L 69.4 109.3 L 71 101.2 L 72.5 97.8 L 74.1 101.2 L 75.7 109.3 L 77.2 117.4 L 78.8 120.8 L 80.3 117.4 L 81.9 109.3 L 83.4 101.2 L 85 97.8 L 86.6 101.2 L 88.1 109.3 L 89.7 117.4 L 91.2 120.8 L 92.8 117.4 L 94.4 109.3 L 95.9 101.2 L 97.5 97.8 L 99 101.2 L 100.6 109.3 L 102.1 117.4 L 103.7 120.8 L 105.3 117.4 L 106.8 109.3 L 108.4 101.2 L 109.9 97.8 L 111.5 101.2 L 113 109.3 L 114.6 117.4 L 116.2 120.8 L 117.7 117.4 L 119.3 109.3 L 120.8 101.2 L 122.4 97.8 L 124 101.2 L 125.5 109.3 L 127.1 117.4 L 128.6 120.8 L 130.2 117.4 L 131.7 109.3 L 133.3 101.2 L 134.9 97.8 L 136.4 101.2 L 138 109.3 L 139.5 117.4 L 141.1 120.8 L 142.7 117.4 L 144.2 109.3 L 145.8 101.2 L 147.3 97.8 L 148.9 101.2 L 150.4 109.3 L 152 117.4 L 153.6 120.8 L 155.1 117.4 L 156.7 109.3 L 158.2 101.2 L 159.8 97.8 L 161.3 101.2 L 162.9 109.3 L 164.5 117.4 L 166 120.8 L 167.6 117.4 L 169.1 109.3 L 170.7 101.2 L 172.3 97.8 L 173.8 101.2 L 175.4 109.3 L 176.9 114.8 L 178.5 113.6 L 180 110.2 L 181.6 109.3 L 186.5 109.3"
+            stroke="#b3c0cd" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      <!-- Coupling Spring (muted champagne bronze, compressed L=0.96) -->
+      <path d="M 255.4 109.3 L 260.3 109.3 L 261.2 108.4 L 262 105 L 262.9 103.7 L 263.8 109.3 L 264.6 117.4 L 265.5 120.8 L 266.3 117.4 L 267.2 109.3 L 268.1 101.2 L 268.9 97.8 L 269.8 101.2 L 270.7 109.3 L 271.5 117.4 L 272.4 120.8 L 273.2 117.4 L 274.1 109.3 L 275 101.2 L 275.8 97.8 L 276.7 101.2 L 277.5 109.3 L 278.4 117.4 L 279.3 120.8 L 280.1 117.4 L 281 109.3 L 281.8 101.2 L 282.7 97.8 L 283.6 101.2 L 284.4 109.3 L 285.3 117.4 L 286.1 120.8 L 287 117.4 L 287.9 109.3 L 288.7 101.2 L 289.6 97.8 L 290.5 101.2 L 291.3 109.3 L 292.2 117.4 L 293 120.8 L 293.9 117.4 L 294.8 109.3 L 295.6 101.2 L 296.5 97.8 L 297.3 101.2 L 298.2 109.3 L 299.1 117.4 L 299.9 120.8 L 300.8 117.4 L 301.6 109.3 L 302.5 101.2 L 303.4 97.8 L 304.2 101.2 L 305.1 109.3 L 306 117.4 L 306.8 120.8 L 307.7 117.4 L 308.5 109.3 L 309.4 101.2 L 310.3 97.8 L 311.1 101.2 L 312 109.3 L 312.8 117.4 L 313.7 120.8 L 314.6 117.4 L 315.4 109.3 L 316.3 101.2 L 317.1 97.8 L 318 101.2 L 318.9 109.3 L 319.7 117.4 L 320.6 120.8 L 321.5 117.4 L 322.3 109.3 L 323.2 101.2 L 324 97.8 L 324.9 101.2 L 325.8 109.3 L 326.6 114.8 L 327.5 113.6 L 328.3 110.2 L 329.2 109.3 L 334.1 109.3"
+            stroke="#c09b6c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      <!-- Right Spring (silver steel, natural length L=1.28) -->
+      <path d="M 403 109.3 L 407.9 109.3 L 409.1 108.4 L 410.3 105 L 411.5 103.7 L 412.7 109.3 L 413.9 117.4 L 415.1 120.8 L 416.2 117.4 L 417.4 109.3 L 418.6 101.2 L 419.8 97.8 L 421 101.2 L 422.2 109.3 L 423.4 117.4 L 424.6 120.8 L 425.8 117.4 L 426.9 109.3 L 428.1 101.2 L 429.3 97.8 L 430.5 101.2 L 431.7 109.3 L 432.9 117.4 L 434.1 120.8 L 435.3 117.4 L 436.5 109.3 L 437.6 101.2 L 438.8 97.8 L 440 101.2 L 441.2 109.3 L 442.4 117.4 L 443.6 120.8 L 444.8 117.4 L 446 109.3 L 447.2 101.2 L 448.3 97.8 L 449.5 101.2 L 450.7 109.3 L 451.9 117.4 L 453.1 120.8 L 454.3 117.4 L 455.5 109.3 L 456.7 101.2 L 457.9 97.8 L 459 101.2 L 460.2 109.3 L 461.4 117.4 L 462.6 120.8 L 463.8 117.4 L 465 109.3 L 466.2 101.2 L 467.4 97.8 L 468.6 101.2 L 469.7 109.3 L 470.9 117.4 L 472.1 120.8 L 473.3 117.4 L 474.5 109.3 L 475.7 101.2 L 476.9 97.8 L 478.1 101.2 L 479.3 109.3 L 480.4 117.4 L 481.6 120.8 L 482.8 117.4 L 484 109.3 L 485.2 101.2 L 486.4 97.8 L 487.6 101.2 L 488.8 109.3 L 490 117.4 L 491.1 120.8 L 492.3 117.4 L 493.5 109.3 L 494.7 101.2 L 495.9 97.8 L 497.1 101.2 L 498.3 109.3 L 499.5 114.8 L 500.7 113.6 L 501.9 110.2 L 503 109.3 L 508 109.3"
+            stroke="#b3c0cd" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      <!-- Equal Mass 1 (displaced +0.36 scene units to x1 = -0.72; clean machined metal, no stripes) -->
+      <rect x="194.7" y="138.8" width="52.5" height="9.8" rx="2" fill="#2f3844" stroke="#535e6b" stroke-width="0.8" />
+      <polygon points="186.5,105.8 193.1,103.7 193.1,114.9 186.5,112.7" fill="#909ca7" />
+      <polygon points="248.8,103.7 255.4,105.8 255.4,112.7 248.8,114.9" fill="#909ca7" />
+      <rect x="193.1" y="79.8" width="55.8" height="59" rx="5" fill="url(#p3-coupled-mass)" stroke="#758290" stroke-width="1.2" />
+      <!-- Equal Mass 2 (at equilibrium x2 = +1.08; clean machined metal, no stripes) -->
+      <rect x="342.3" y="138.8" width="52.5" height="9.8" rx="2" fill="#2f3844" stroke="#535e6b" stroke-width="0.8" />
+      <polygon points="334.1,105.8 340.7,103.7 340.7,114.9 334.1,112.7" fill="#909ca7" />
+      <polygon points="396.4,103.7 403,105.8 403,112.7 396.4,114.9" fill="#909ca7" />
+      <rect x="340.7" y="79.8" width="55.8" height="59" rx="5" fill="url(#p3-coupled-mass)" stroke="#758290" stroke-width="1.2" />
+    </svg>
+  </div>
+`;
+
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
     slug: "lab-optics",
@@ -858,7 +929,9 @@ export const coursePresentations: Record<string, CoursePresentation> = {
   "physics-3": {
     slug: "physics-3",
     lead: "جزوه و درسنامه فیزیک پایه ۳ دکتر شیرزاد، مربوط به نیمسال ۴۰۲۳.",
-    visualKind: "text-only",
+    visualKind: "3d-scene",
+    visualLoader: () => import("./courseVisuals/physics3CoupledOscillators.js"),
+    fallbackSvg: PHYSICS3_COUPLED_OSCILLATORS_FALLBACK_SVG,
   },
 };
 
