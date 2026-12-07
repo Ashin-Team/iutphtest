@@ -93,10 +93,10 @@ npm run verify:iutbox
 npx playwright test tests/download.spec.js -g "LIVE IUTBox"
 ```
 
-### Remote CI vs. Local Author Gate
+### Remote CI vs. Targeted Iteration & Final Merge Gate
+- **Local Feature Iteration (Targeted Only):** During development and course visual fixes, run `npm run build` and targeted Playwright filters (`npx playwright test tests/<suite>.spec.js --grep "<pattern>"`, `npx playwright test tests/visual-qa.spec.js --grep "<pattern>"`). Do **NOT** execute `npm test`, `npm run test:full`, or unfiltered `npm run test:visual` for every intermediate edit. Screenshot outputs must be manually reviewed; green automated tests never replace human visual inspection.
 - **GitHub PR Fast Gate (`verify.yml`, <120s operational target):** Automatically executes on PRs targeting `develop` or `main` and pushes to `develop`. Runs `npm run build`, `node scripts/verify-smoke-selection.js`, and `npm run test:smoke` (24 critical assertions verifying catalog count, security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants).
-- **Opt-In Full Remote Gate (`full-verify.yml`):** Runs the full 497-test suite (`npm test`) on PRs targeting `develop` when the `run-full-ci` label is attached to the PR. (Runs automatically on PRs targeting `main` for release gating).
-- **Local Author Gate:** Local execution of `npm test` and `npm run test:visual` before submitting visual or structural code changes. Screenshot outputs in `.local/` must be manually reviewed; green automated tests never replace human visual inspection.
+- **Final Merge / Release Full Gate (`full-verify.yml`):** Reserved for **final merge candidates** into `develop` (via a single `run-full-ci` label on the frozen candidate PR, or a single clean local `npm test` run for that exact commit) and mandatory automatically for release PRs targeting `main`.
 
 ### Test coverage breakdown (21 spec files):
 - `tests/ui.spec.js`: Both pages across 8 viewports (`320px`–`1920px`), RTL, local fonts, 44px touch targets, 1–4 column responsive grid, category filtering, course navigation, and Persian/Arabic search normalization.

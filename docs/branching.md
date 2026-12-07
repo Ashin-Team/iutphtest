@@ -52,25 +52,25 @@ git fetch github
 git merge github/develop
 ```
 
-### 4. Local Quality Gate
+### 4. Local Development & Targeted Verification
 
-Run build, smoke checks, and automated test suites:
+Run the build and only the targeted Playwright tests relevant to your modified course or subsystem:
 
 ```bash
-# Build TypeScript and Vite bundle
+# Build TypeScript and Vite bundle once changes settle
 npm run build
 
-# Run fast deterministic smoke suite (~11–18s locally)
-npm run test:smoke
+# Discover exact test titles for targeted feedback
+npx playwright test tests/<suite>.spec.js --list
 
-# Run full comprehensive test suite (discoverable via npx playwright test --list)
-npm test
+# Run only the affected spec or filtered subset
+npx playwright test tests/<suite>.spec.js --grep "<pattern>"
 
-# Run visual QA capture when touching UI or 3D visuals (tests/visual-qa.spec.js)
-npm run test:visual
+# Run targeted visual QA screenshots when touching UI or 3D visuals
+npx playwright test tests/visual-qa.spec.js --grep "<course-regex>"
 ```
 
-Inspect visual appearance and responsiveness on desktop and mobile viewports before opening a PR. Green tests never replace human visual review.
+Do **NOT** run the full suite (`npm test` / `npm run test:full` / unfiltered `npm run test:visual`) routinely on intermediate edits or isolated course fixes; reserve comprehensive full-suite execution (`npm test` locally or `run-full-ci` on GitHub) for **one final validation pass on the frozen merge candidate** when preparing to integrate into `develop` (and mandatory full-verify for release PRs to `main`). Inspect visual appearance and responsiveness on desktop and mobile viewports before submitting. Green tests never replace human visual review.
 
 ### 5. Open Pull Request to `develop`
 
@@ -82,8 +82,8 @@ git push github feat/course-<slug>-visual
 
 Open a Pull Request on GitHub with base: `develop` (never `main`).
 
-GitHub Actions automatically executes the fast `verify` workflow (<120s operational target on CI, running `build` and `test:smoke`).
-For sensitive changes (shared rendering lifecycle, backend, download manager, or CI configuration), add the `run-full-ci` label to the GitHub PR. This triggers the complete Playwright test suite (`full-verify`).
+GitHub Actions automatically executes the fast `verify` workflow (<120s operational target on CI, running `build`, `scripts/verify-smoke-selection.js`, and `test:smoke`).
+Once implementation settles and the merge candidate is ready for final integration review, obtain ONE comprehensive full-suite run (`run-full-ci` label on the GitHub PR to execute `full-verify`, or a single local `npm test` if accepted for that exact frozen HEAD). Do not duplicate both on the same unchanged commit.
 *Note on manual dispatch*: The manual "Run workflow" UI button (`workflow_dispatch`) registers only when a workflow file exists on the repository's default branch (`main`). Label-based triggering (`run-full-ci`) is the operational opt-in mechanism on `develop`.
 
 *Documentation-Only Changes*: Documentation PRs also target `develop`. They do not require visual captures or the `run-full-ci` label. When pre-authorized by maintainers, docs PRs may be merged to `develop` once the fast remote `verify` checks pass.
@@ -116,7 +116,7 @@ Both remotes must report the identical commit SHA.
 ## Urgent Hotfixes
 
 1. Branch from `github/main`: `git checkout -b hotfix/<issue> github/main`.
-2. Fix and validate with `npm test`.
+2. Iterate with targeted tests, then run one comprehensive validation (`npm test`) on the frozen hotfix candidate.
 3. Open PR to `main` with explicit owner review and approval.
 4. After release to `main`, forward-merge `main` into `develop` and mirror both to `origin`:
    ```bash

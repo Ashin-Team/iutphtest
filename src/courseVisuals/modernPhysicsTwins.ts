@@ -951,6 +951,13 @@ export interface TwinLandmarkNDC {
   readonly inFront: boolean;
 }
 
+export interface TwinProjectedBox {
+  readonly minNdcX: number;
+  readonly maxNdcX: number;
+  readonly minNdcY: number;
+  readonly maxNdcY: number;
+}
+
 export interface TwinFramingDiagnostics {
   readonly layoutMode: TwinLayoutMode;
   readonly cameraType: "orthographic";
@@ -978,12 +985,14 @@ export interface TwinFramingDiagnostics {
     minZ: number;
     maxZ: number;
   };
-  readonly ndcBounds: {
-    minNdcX: number;
-    maxNdcX: number;
-    minNdcY: number;
-    maxNdcY: number;
+  readonly ndcBounds: TwinProjectedBox;
+  readonly essentialBounds: TwinProjectedBox;
+  readonly portraitBounds: {
+    readonly earth: TwinProjectedBox;
+    readonly traveler: TwinProjectedBox;
   };
+  readonly minkowskiBounds: TwinProjectedBox;
+  readonly decorativeBounds: TwinProjectedBox;
   readonly landmarks: Record<string, TwinLandmarkNDC>;
 }
 
@@ -1212,6 +1221,10 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
         : TWIN_DISPLAY_SCHEDULE.initialMountDisplayS;
       this.accumulatedDisplayTimeS = initialDisplayS;
 
+      const windowWidth =
+        typeof window !== "undefined" ? window.innerWidth : this.container.clientWidth || 1200;
+      this.currentLayoutMode = resolveTwinLayoutMode(windowWidth);
+      this.applyLayoutModeTransforms();
       this.computeSweptBounds();
       this.applySample(sampleTwinCycle(initialDisplayS));
 
@@ -1285,30 +1298,30 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
   }
 
   private setupLighting(): void {
-    const ambient = new THREE.AmbientLight(0x283548, 0.85);
+    const ambient = new THREE.AmbientLight(0x2c3648, 0.78);
     this.lightingGroup.add(ambient);
 
-    const hemi = new THREE.HemisphereLight(0xd2dfec, 0x16202e, 0.9);
+    const hemi = new THREE.HemisphereLight(0xdde6f2, 0x1e2836, 0.96);
     this.lightingGroup.add(hemi);
 
-    // Centered upper-frontal key light (slight elevation so facial planes sculpt naturally
-    // while giving identical illumination parity between Earth and Traveler busts)
-    const keyLight = new THREE.DirectionalLight(0xf6f8fc, 2.25);
-    keyLight.position.set(0.0, 4.2, 5.2);
+    // Warm observatory overhead-front key light so warm character faces and slate attire
+    // sculpt naturally while giving identical illumination parity to Earth and Traveler twins
+    const keyLight = new THREE.DirectionalLight(0xfff1e2, 1.58);
+    keyLight.position.set(0.0, 3.8, 5.4);
     this.lightingGroup.add(keyLight);
 
-    // Balanced bilateral soft studio fills
-    const fillLeft = new THREE.DirectionalLight(0x9fb8d0, 0.72);
-    fillLeft.position.set(-4.5, 1.0, 3.8);
+    // Balanced bilateral soft studio bounce fills
+    const fillLeft = new THREE.DirectionalLight(0x98b9d9, 0.56);
+    fillLeft.position.set(-4.6, 1.1, 3.8);
     this.lightingGroup.add(fillLeft);
 
-    const fillRight = new THREE.DirectionalLight(0x9fb8d0, 0.72);
-    fillRight.position.set(4.5, 1.0, 3.8);
+    const fillRight = new THREE.DirectionalLight(0x98b9d9, 0.56);
+    fillRight.position.set(4.6, 1.1, 3.8);
     this.lightingGroup.add(fillRight);
 
-    // Crisp rim light separating hair & shoulders from dark canvas
-    const rimLight = new THREE.DirectionalLight(0x88d4e8, 0.75);
-    rimLight.position.set(0.0, 3.6, -4.6);
+    // Soft upper back rim light separating sculpted hair & crewneck shoulders from #0e131e
+    const rimLight = new THREE.DirectionalLight(0xa4d7ea, 0.88);
+    rimLight.position.set(0.0, 3.2, -4.8);
     this.lightingGroup.add(rimLight);
   }
 
@@ -2027,19 +2040,21 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
       slot.mat.opacity = (inFlight ? 0.72 : 0.24) * sample.opacity;
     }
 
-    // 5. Compact spatial strip spacecraft & 20-slot active pulse pool
+    // 5. Compact spatial strip spacecraft & 20-slot active pulse pool (desktop)
+    const showSpatialStrip = this.spatialStripGroup.visible;
+    this.shipGroup.visible = showSpatialStrip;
     this.shipGroup.position.set(sample.sceneX, a.routeY, a.routeZ);
     this.shipGroup.rotation.set(0.0, sample.shipYawRad, 0.0);
 
     if (this.shipEngineGlowMat) {
       const cruising = sample.phase === "outbound" || sample.phase === "inbound" || sample.phase === "turnaround";
-      this.shipEngineGlowMat.opacity = cruising ? 0.72 * sample.opacity : 0.0;
+      this.shipEngineGlowMat.opacity = cruising && showSpatialStrip ? 0.72 * sample.opacity : 0.0;
     }
     if (this.turnBeaconRingMat) {
       this.turnBeaconRingMat.opacity = (0.82 + 0.18 * sample.turnaroundMarkerGlow) * sample.opacity;
     }
     if (this.receptionRingMesh && this.receptionRingMat) {
-      if (sample.receptionGlint > 0.01 && sample.opacity > 0.02) {
+      if (showSpatialStrip && sample.receptionGlint > 0.01 && sample.opacity > 0.02) {
         this.receptionRingMesh.visible = true;
         const s = 1.0 + (1.0 - sample.receptionGlint) * 0.55;
         this.receptionRingMesh.scale.set(s, s, 1.0);
@@ -2055,8 +2070,12 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     for (let i = 0; i < this.pulseSlots.length; i++) {
       const slot = this.pulseSlots[i];
       const sig = sample.activeSignals[i];
-      if (!sig) {
+      if (!sig || !showSpatialStrip) {
         slot.group.visible = false;
+        if (sig) {
+          this.activePulseIds.push(sig.id);
+          this.activePulseWorldXs.push(sig.sceneX);
+        }
         continue;
       }
       slot.group.visible = true;
@@ -2085,14 +2104,65 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
   }
 
   // ==========================================================================
-  // Swept Bounds & Fixed Frontal Orthographic Camera Fitting
+  // Layout-Aware Composition, Swept Bounds & Full-Stage Orthographic Camera Fit
   // ==========================================================================
+
+  private applyLayoutModeTransforms(): void {
+    const a = TWIN_SCENE_ANCHORS;
+    const isMobile = this.currentLayoutMode === "mobile";
+
+    if (isMobile) {
+      this.earthPortrait?.group.position.set(-0.78, 0.26, 0.12);
+      this.earthPortrait?.group.rotation.set(0.0, 0.22, 0.0);
+      this.earthPortrait?.group.scale.setScalar(1.16);
+
+      this.travelerPortrait?.group.position.set(0.78, 0.26, 0.12);
+      this.travelerPortrait?.group.rotation.set(0.0, -0.22, 0.0);
+      this.travelerPortrait?.group.scale.setScalar(1.16);
+
+      // Keep exact 1:1 x/ct metric scale (uniform scale preserves |dx/d(ct)| = 1)
+      this.minkowskiGroup.position.set(0.0, 0.14, -0.14);
+      this.minkowskiGroup.scale.setScalar(0.84);
+
+      this.spatialStripGroup.visible = false;
+      this.shipGroup.visible = false;
+
+      this.earthReadout?.mesh.position.set(-0.78, -0.82, 0.34);
+      this.earthReadout?.mesh.scale.setScalar(0.92);
+      this.travelerReadout?.mesh.position.set(0.78, -0.82, 0.34);
+      this.travelerReadout?.mesh.scale.setScalar(0.92);
+      this.comparisonFooter?.mesh.position.set(0.0, -1.10, 0.34);
+      this.comparisonFooter?.mesh.scale.setScalar(0.86);
+    } else {
+      this.earthPortrait?.group.position.set(a.earthBustX, 0.22, a.bustZ);
+      this.earthPortrait?.group.rotation.set(0.0, 0.20, 0.0);
+      this.earthPortrait?.group.scale.setScalar(1.22);
+
+      this.travelerPortrait?.group.position.set(a.travelerBustX, 0.22, a.bustZ);
+      this.travelerPortrait?.group.rotation.set(0.0, -0.20, 0.0);
+      this.travelerPortrait?.group.scale.setScalar(1.22);
+
+      this.minkowskiGroup.position.set(0.0, 0.0, 0.0);
+      this.minkowskiGroup.scale.setScalar(1.0);
+
+      this.spatialStripGroup.visible = true;
+      this.shipGroup.visible = true;
+
+      this.earthReadout?.mesh.position.set(a.readoutLeftX, -0.44, 0.34);
+      this.earthReadout?.mesh.scale.setScalar(1.0);
+      this.travelerReadout?.mesh.position.set(a.readoutRightX, -0.44, 0.34);
+      this.travelerReadout?.mesh.scale.setScalar(1.0);
+      this.comparisonFooter?.mesh.position.set(0.0, a.comparisonBarY, 0.34);
+      this.comparisonFooter?.mesh.scale.setScalar(1.0);
+    }
+    this.rootGroup.updateMatrixWorld(true);
+  }
 
   private computeSweptBounds(): void {
     const a = TWIN_SCENE_ANCHORS;
     const box = new THREE.Box3();
 
-    // Ensure portraits are sampled at both age extrema (30 and 50) for conservative bounds
+    // Ensure portraits are sampled at both age extrema (30 and 50) under active layout transforms
     const savedEarthAge = this.earthPortrait?.getAgingState().ageYears ?? 30.0;
     const savedTravAge = this.travelerPortrait?.getAgingState().ageYears ?? 30.0;
 
@@ -2100,12 +2170,15 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
       this.earthPortrait?.setAge(age, 1.0, true);
       this.travelerPortrait?.setAge(age, 1.0, true);
       this.rootGroup.updateMatrixWorld(true);
-      for (const grp of [
+      const groups: THREE.Group[] = [
         this.portraitsGroup,
         this.minkowskiGroup,
-        this.spatialStripGroup,
         this.readoutsGroup,
-      ]) {
+      ];
+      if (this.spatialStripGroup.visible) {
+        groups.push(this.spatialStripGroup);
+      }
+      for (const grp of groups) {
         grp.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
             box.expandByObject(obj);
@@ -2116,29 +2189,30 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     this.earthPortrait?.setAge(savedEarthAge, 1.0, true);
     this.travelerPortrait?.setAge(savedTravAge, 1.0, true);
 
-    // Sweep ship across stations & turnaround yaw extrema
-    const savedPos = this.shipGroup.position.clone();
-    const savedRotY = this.shipGroup.rotation.y;
-    const shipPoses: ReadonlyArray<readonly [number, number]> = [
-      [a.sourceX, 0.0],
-      [a.destinationX, 0.0],
-      [a.destinationX, -Math.PI * 0.5],
-      [a.destinationX, -Math.PI],
-      [a.sourceX, -Math.PI],
-    ];
-    for (const [sx, yaw] of shipPoses) {
-      this.shipGroup.position.set(sx, a.routeY, a.routeZ);
-      this.shipGroup.rotation.set(0.0, yaw, 0.0);
-      this.shipGroup.updateMatrixWorld(true);
-      this.shipGroup.traverse((obj) => {
-        if (obj instanceof THREE.Mesh && obj.name !== "shipReceptionGlint") {
-          box.expandByObject(obj);
-        }
-      });
+    if (this.spatialStripGroup.visible) {
+      const savedPos = this.shipGroup.position.clone();
+      const savedRotY = this.shipGroup.rotation.y;
+      const shipPoses: ReadonlyArray<readonly [number, number]> = [
+        [a.sourceX, 0.0],
+        [a.destinationX, 0.0],
+        [a.destinationX, -Math.PI * 0.5],
+        [a.destinationX, -Math.PI],
+        [a.sourceX, -Math.PI],
+      ];
+      for (const [sx, yaw] of shipPoses) {
+        this.shipGroup.position.set(sx, a.routeY, a.routeZ);
+        this.shipGroup.rotation.set(0.0, yaw, 0.0);
+        this.shipGroup.updateMatrixWorld(true);
+        this.shipGroup.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.name !== "shipReceptionGlint") {
+            box.expandByObject(obj);
+          }
+        });
+      }
+      this.shipGroup.position.copy(savedPos);
+      this.shipGroup.rotation.set(0.0, savedRotY, 0.0);
     }
-    this.shipGroup.position.copy(savedPos);
-    this.shipGroup.rotation.set(0.0, savedRotY, 0.0);
-    this.shipGroup.updateMatrixWorld(true);
+    this.rootGroup.updateMatrixWorld(true);
 
     this.sweptBounds.copy(box);
   }
@@ -2213,37 +2287,11 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     const projH = maxCamY - minCamY;
     const projDepth = maxCamZ - minCamZ;
 
+    // Fit centered composition cleanly to the full hero stage on both desktop and mobile
     const fillX = this.currentLayoutMode === "mobile" ? 0.94 : 0.93;
-    const fillY = this.currentLayoutMode === "mobile" ? 0.90 : 0.91;
+    const fillY = this.currentLayoutMode === "mobile" ? 0.90 : 0.90;
 
-    let halfHeight = Math.max(projH / (2.0 * fillY), projW / (2.0 * aspect * fillX));
-
-    // On mobile portrait, compute exact safe band below .course-hero-copy so the entire
-    // twins + Minkowski exhibit sits cleanly below the Persian copy & CTA with zero occlusion.
-    if (this.currentLayoutMode === "mobile" && this.debugCameraView === "front") {
-      const stageRect = this.container.getBoundingClientRect();
-      const copyEl = this.container.parentElement?.querySelector(".course-hero-copy");
-      const copyRect = copyEl?.getBoundingClientRect();
-      if (stageRect.height > 0 && copyRect && copyRect.height > 0) {
-        const coveredRatio = clamp(
-          (copyRect.bottom - stageRect.top + 8) / stageRect.height,
-          0.0,
-          0.72,
-        );
-        const safeBandRatio = Math.max(0.28, 0.96 - coveredRatio);
-        // Ensure full exhibit height (projH) fits inside safeBandRatio of stage height
-        halfHeight = Math.max(halfHeight, projH / (2.0 * safeBandRatio * 0.94));
-        // Place scene top just below the copy bottom (with small margin)
-        const targetSceneTopNdc = 1.0 - 2.0 * coveredRatio;
-        const desiredTargetShift = projH * 0.5 - targetSceneTopNdc * halfHeight + 0.04;
-        const maxSafeShift = Math.max(0.0, halfHeight * 0.96 - projH * 0.5);
-        this.cameraTarget.addScaledVector(camUp, clamp(desiredTargetShift, 0.0, maxSafeShift));
-      } else {
-        const verticalSlack = Math.max(0.0, halfHeight * 0.94 - projH * 0.5);
-        this.cameraTarget.addScaledVector(camUp, Math.min(1.4, verticalSlack * 0.9));
-      }
-    }
-
+    const halfHeight = Math.max(projH / (2.0 * fillY), projW / (2.0 * aspect * fillX));
     const halfWidth = halfHeight * aspect;
     this.camera.left = -halfWidth;
     this.camera.right = halfWidth;
@@ -2267,7 +2315,12 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     if (width <= 0 || height <= 0) return;
 
     const windowWidth = typeof window !== "undefined" ? window.innerWidth : width;
-    this.currentLayoutMode = resolveTwinLayoutMode(windowWidth);
+    const nextLayoutMode = resolveTwinLayoutMode(windowWidth);
+    if (nextLayoutMode !== this.currentLayoutMode || this.sweptBounds.isEmpty()) {
+      this.currentLayoutMode = nextLayoutMode;
+      this.applyLayoutModeTransforms();
+      this.computeSweptBounds();
+    }
 
     const dprCap = width < 700 ? 1.25 : 1.6;
     const dpr = Math.min(window.devicePixelRatio || 1.0, dprCap);
@@ -2499,6 +2552,26 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
       return { ndcX: v.x, ndcY: v.y, ndcZ: v.z, inFront };
     };
 
+    const projectBox = (box: THREE.Box3): TwinProjectedBox => {
+      if (box.isEmpty()) {
+        return { minNdcX: 0, maxNdcX: 0, minNdcY: 0, maxNdcY: 0 };
+      }
+      const corners: TwinLandmarkNDC[] = [];
+      for (const x of [box.min.x, box.max.x]) {
+        for (const y of [box.min.y, box.max.y]) {
+          for (const z of [box.min.z, box.max.z]) {
+            corners.push(project(new THREE.Vector3(x, y, z)));
+          }
+        }
+      }
+      return {
+        minNdcX: Math.min(...corners.map((c) => c.ndcX)),
+        maxNdcX: Math.max(...corners.map((c) => c.ndcX)),
+        minNdcY: Math.min(...corners.map((c) => c.ndcY)),
+        maxNdcY: Math.max(...corners.map((c) => c.ndcY)),
+      };
+    };
+
     const sweptCorners: TwinLandmarkNDC[] = [];
     const sb = this.sweptBounds;
     for (const x of [sb.min.x, sb.max.x]) {
@@ -2520,24 +2593,73 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
       maxNdcY <= 1.0 &&
       sweptCorners.every((c) => c.inFront);
 
+    // Live world-space Box3 across active visible groups (accounts for morphs and layout transforms)
+    const measureGroupBox = (obj: THREE.Object3D | null | undefined): THREE.Box3 => {
+      const box = new THREE.Box3();
+      if (!obj) return box;
+      obj.traverse((child) => {
+        if (child instanceof THREE.Mesh && child.visible) {
+          box.expandByObject(child);
+        }
+      });
+      return box;
+    };
+
+    const earthBox = measureGroupBox(this.earthPortrait?.group);
+    const travelerBox = measureGroupBox(this.travelerPortrait?.group);
+    const minkowskiBox = measureGroupBox(this.minkowskiGroup);
+    const essentialBox = new THREE.Box3()
+      .union(earthBox)
+      .union(travelerBox)
+      .union(minkowskiBox)
+      .union(measureGroupBox(this.readoutsGroup));
+    const decorativeBox = this.spatialStripGroup.visible
+      ? measureGroupBox(this.spatialStripGroup)
+      : new THREE.Box3();
+
     const a = TWIN_SCENE_ANCHORS;
     const c = TWIN_RELATIVITY_CONSTANTS;
-    const ptA = mapMinkowskiToScene(0, 0);
-    const ptB = mapMinkowskiToScene(c.distanceLy, c.legEarthYears);
-    const ptC = mapMinkowskiToScene(0, c.reunionEarthYears);
+    const transformMinkowski = (xLy: number, tYears: number): THREE.Vector3 => {
+      const pt = mapMinkowskiToScene(xLy, tYears);
+      return new THREE.Vector3(pt.x, pt.y, pt.z).applyMatrix4(this.minkowskiGroup.matrixWorld);
+    };
+
+    const earthCrownPos = earthBox.isEmpty()
+      ? new THREE.Vector3(a.earthBustX, 0.56, a.bustZ)
+      : new THREE.Vector3(
+          0.5 * (earthBox.min.x + earthBox.max.x),
+          earthBox.max.y,
+          0.5 * (earthBox.min.z + earthBox.max.z),
+        );
+    const travelerCrownPos = travelerBox.isEmpty()
+      ? new THREE.Vector3(a.travelerBustX, 0.56, a.bustZ)
+      : new THREE.Vector3(
+          0.5 * (travelerBox.min.x + travelerBox.max.x),
+          travelerBox.max.y,
+          0.5 * (travelerBox.min.z + travelerBox.max.z),
+        );
+
+    const earthReadPos = new THREE.Vector3();
+    const travReadPos = new THREE.Vector3();
+    const footerPos = new THREE.Vector3();
+    const shipWorldPos = new THREE.Vector3();
+    this.earthReadout?.mesh.getWorldPosition(earthReadPos);
+    this.travelerReadout?.mesh.getWorldPosition(travReadPos);
+    this.comparisonFooter?.mesh.getWorldPosition(footerPos);
+    this.shipGroup.getWorldPosition(shipWorldPos);
 
     const landmarks: Record<string, TwinLandmarkNDC> = {
-      earthTwinCrown: project(new THREE.Vector3(a.earthBustX, a.bustY + 0.52, a.bustZ)),
-      travelerTwinCrown: project(new THREE.Vector3(a.travelerBustX, a.bustY + 0.52, a.bustZ)),
-      earthReadout: project(new THREE.Vector3(a.readoutLeftX, a.readoutY, a.readoutZ)),
-      travelerReadout: project(new THREE.Vector3(a.readoutRightX, a.readoutY, a.readoutZ)),
-      comparisonFooter: project(new THREE.Vector3(0.0, a.comparisonBarY, a.readoutZ)),
-      minkowskiA: project(new THREE.Vector3(ptA.x, ptA.y, ptA.z)),
-      minkowskiB: project(new THREE.Vector3(ptB.x, ptB.y, ptB.z)),
-      minkowskiC: project(new THREE.Vector3(ptC.x, ptC.y, ptC.z)),
+      earthTwinCrown: project(earthCrownPos),
+      travelerTwinCrown: project(travelerCrownPos),
+      earthReadout: project(earthReadPos),
+      travelerReadout: project(travReadPos),
+      comparisonFooter: project(footerPos),
+      minkowskiA: project(transformMinkowski(0, 0)),
+      minkowskiB: project(transformMinkowski(c.distanceLy, c.legEarthYears)),
+      minkowskiC: project(transformMinkowski(0, c.reunionEarthYears)),
       earthStation: project(new THREE.Vector3(a.sourceX, a.routeY, a.routeZ)),
       turnStation: project(new THREE.Vector3(a.destinationX, a.routeY, a.routeZ)),
-      shipRoot: project(this.shipGroup.position.clone()),
+      shipRoot: project(shipWorldPos),
     };
 
     const width = this.container.clientWidth;
@@ -2579,6 +2701,13 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
         maxZ: sb.max.z,
       },
       ndcBounds: { minNdcX, maxNdcX, minNdcY, maxNdcY },
+      essentialBounds: projectBox(essentialBox),
+      portraitBounds: {
+        earth: projectBox(earthBox),
+        traveler: projectBox(travelerBox),
+      },
+      minkowskiBounds: projectBox(minkowskiBox),
+      decorativeBounds: projectBox(decorativeBox),
       landmarks,
     };
   }
@@ -2636,29 +2765,29 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
       properText: "",
     };
 
+    const toWorldMinkowski = (xLy: number, tYears: number) => {
+      const pt = mapMinkowskiToScene(xLy, tYears);
+      const v = new THREE.Vector3(pt.x, pt.y, pt.z).applyMatrix4(this.minkowskiGroup.matrixWorld);
+      return { x: v.x, y: v.y, z: v.z };
+    };
+    const dotWorld = (dot: THREE.Mesh | null, fallback: { x: number; y: number; z: number }) => {
+      if (!dot) return fallback;
+      const v = new THREE.Vector3();
+      dot.getWorldPosition(v);
+      return { x: v.x, y: v.y, z: v.z };
+    };
+
     return {
       earthStationWorld: eventAnchor(0),
       destinationStationWorld: eventAnchor(c.distanceLy),
       minkowskiEventsWorld: {
-        A: mapMinkowskiToScene(0, 0),
-        B: mapMinkowskiToScene(c.distanceLy, c.legEarthYears),
-        C: mapMinkowskiToScene(0, c.reunionEarthYears),
+        A: toWorldMinkowski(0, 0),
+        B: toWorldMinkowski(c.distanceLy, c.legEarthYears),
+        C: toWorldMinkowski(0, c.reunionEarthYears),
       },
       minkowskiCurrentMarkersWorld: {
-        earth: this.minkowskiEarthDot
-          ? {
-              x: this.minkowskiEarthDot.position.x,
-              y: this.minkowskiEarthDot.position.y,
-              z: this.minkowskiEarthDot.position.z,
-            }
-          : mapMinkowskiToScene(0, 0),
-        traveler: this.minkowskiTravelerDot
-          ? {
-              x: this.minkowskiTravelerDot.position.x,
-              y: this.minkowskiTravelerDot.position.y,
-              z: this.minkowskiTravelerDot.position.z,
-            }
-          : mapMinkowskiToScene(0, 0),
+        earth: dotWorld(this.minkowskiEarthDot, toWorldMinkowski(0, 0)),
+        traveler: dotWorld(this.minkowskiTravelerDot, toWorldMinkowski(0, 0)),
       },
       twinPortraits: {
         earthBustWorld: {

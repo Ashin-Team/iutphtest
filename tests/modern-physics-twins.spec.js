@@ -532,9 +532,27 @@ for (const vp of VIEWPORT_MATRIX) {
       return {
         noOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
         diag,
-        stageRect: stageRect ? { top: stageRect.top, bottom: stageRect.bottom, height: stageRect.height } : null,
-        copyRect: copyRect ? { top: copyRect.top, bottom: copyRect.bottom, height: copyRect.height } : null,
-        ctaRect: ctaRect ? { width: ctaRect.width, height: ctaRect.height } : null,
+        stageRect: stageRect
+          ? {
+              left: stageRect.left,
+              right: stageRect.right,
+              width: stageRect.width,
+              top: stageRect.top,
+              bottom: stageRect.bottom,
+              height: stageRect.height,
+            }
+          : null,
+        copyRect: copyRect
+          ? {
+              left: copyRect.left,
+              right: copyRect.right,
+              width: copyRect.width,
+              top: copyRect.top,
+              bottom: copyRect.bottom,
+              height: copyRect.height,
+            }
+          : null,
+        ctaRect: ctaRect ? { left: ctaRect.left, right: ctaRect.right, top: ctaRect.top, bottom: ctaRect.bottom, width: ctaRect.width, height: ctaRect.height } : null,
         catalogTop: catalogRect?.top ?? 0,
         stagePosition: stageStyle?.position ?? "",
         stagePointerEvents: stageStyle?.pointerEvents ?? "",
@@ -556,28 +574,63 @@ for (const vp of VIEWPORT_MATRIX) {
     expect(check.diag.landmarks.minkowskiA.inFront).toBe(true);
     expect(check.diag.landmarks.minkowskiB.inFront).toBe(true);
     expect(check.diag.landmarks.minkowskiC.inFront).toBe(true);
-    expect(check.diag.landmarks.earthStation.inFront).toBe(true);
-    expect(check.diag.landmarks.turnStation.inFront).toBe(true);
     expect(check.stagePointerEvents).toBe("none");
     expect(check.ctaRect.height).toBeGreaterThanOrEqual(44);
     expect(check.catalogTop).toBeGreaterThan(check.copyRect.bottom - 2);
+
+    const toScreenBox = (b) => ({
+      left: check.stageRect.left + (b.minNdcX + 1) * 0.5 * check.stageRect.width,
+      right: check.stageRect.left + (b.maxNdcX + 1) * 0.5 * check.stageRect.width,
+      top: check.stageRect.top + (1 - b.maxNdcY) * 0.5 * check.stageRect.height,
+      bottom: check.stageRect.top + (1 - b.minNdcY) * 0.5 * check.stageRect.height,
+    });
+    const toScreenY = (ndcY) =>
+      check.stageRect.top + (1 - (ndcY + 1) * 0.5) * check.stageRect.height;
+
+    const essScreen = toScreenBox(check.diag.essentialBounds);
+    const minkScreen = toScreenBox(check.diag.minkowskiBounds);
 
     if (vp.expectedMode === "mobile") {
       expect(check.stagePosition).toBe("absolute");
       expect(check.copyZ).toBeGreaterThan(check.stageZ);
       expect(check.overlapArea).toBeGreaterThan(5000);
-      // Verify the twin crowns sit below the Persian copy & CTA with clear visual separation
-      const earthCrownY =
-        check.stageRect.top +
-        (1 - (check.diag.landmarks.earthTwinCrown.ndcY + 1) * 0.5) * check.stageRect.height;
-      const footerY =
-        check.stageRect.top +
-        (1 - (check.diag.landmarks.comparisonFooter.ndcY + 1) * 0.5) * check.stageRect.height;
-      if (vp.width <= vp.height) {
-        expect(earthCrownY).toBeGreaterThan(check.copyRect.bottom - 6);
+
+      // Content-aware mobile integration proof: visible core exhibit extends INTO the copy
+      // region rather than being confined below the CTA button.
+      const essCopyOvX = Math.max(
+        0,
+        Math.min(essScreen.right, check.copyRect.right) - Math.max(essScreen.left, check.copyRect.left),
+      );
+      const essCopyOvY = Math.max(
+        0,
+        Math.min(essScreen.bottom, check.copyRect.bottom) - Math.max(essScreen.top, check.copyRect.top),
+      );
+      expect(essCopyOvX * essCopyOvY).toBeGreaterThan(15000);
+
+      const earthCrownY = toScreenY(check.diag.landmarks.earthTwinCrown.ndcY);
+      const footerY = toScreenY(check.diag.landmarks.comparisonFooter.ndcY);
+      const earthReadoutY = toScreenY(check.diag.landmarks.earthReadout.ndcY);
+
+      // Characters & central Minkowski diagram extend visibly behind/beside the hero copy above CTA
+      expect(earthCrownY).toBeLessThan(check.ctaRect.top);
+      expect(minkScreen.top).toBeLessThan(check.ctaRect.top);
+
+      // Anti-postage-stamp guard: full-stage integrated sizing occupies generous stage extent
+      const essW = essScreen.right - essScreen.left;
+      const essH = essScreen.bottom - essScreen.top;
+      if (vp.width <= 480) {
+        expect(essW / check.stageRect.width).toBeGreaterThanOrEqual(0.65);
       }
+      expect(essH / check.stageRect.height).toBeGreaterThanOrEqual(0.45);
+
+      // Key age & comparison labels sit cleanly within stage bounds (not clipped or trapped)
       expect(footerY).toBeLessThanOrEqual(check.stageRect.bottom + 2);
+      if (vp.width <= vp.height && vp.width >= 360) {
+        expect(earthReadoutY).toBeGreaterThan(check.ctaRect.bottom - 2);
+      }
     } else {
+      expect(check.diag.landmarks.earthStation.inFront).toBe(true);
+      expect(check.diag.landmarks.turnStation.inFront).toBe(true);
       expect(check.stageRect.height).toBeGreaterThanOrEqual(420);
       expect(check.diag.horizontalOccupancy).toBeGreaterThanOrEqual(0.66);
     }
@@ -608,17 +661,33 @@ test("C01-C02, C08, C11-C14: non-blocking catalog, resize stability, 7 resources
   await expect(page.locator(".course-visual-description")).toHaveCount(1);
   await expect(page.locator(".course-visual-description")).toContainText("دوقلوی زمینی");
 
-  // Freeze sample across resize desktop -> mobile -> desktop
+  // Freeze sample across resize desktop -> mobile (899/360) -> desktop (900/1440) and verify bounds update cleanly
   await page.evaluate(() => {
     document.querySelector(".course-hero-stage").__modernPhysicsTwinsSim.setTimeOverride(9.5);
   });
+  const deskDiagBefore = await page.evaluate(() =>
+    document.querySelector(".course-hero-stage").__modernPhysicsTwinsSim.getFramingDiagnostics(),
+  );
   await page.setViewportSize({ width: 360, height: 800 });
   await page.waitForTimeout(100);
-  const mobileSample = await page.evaluate(() =>
-    document.querySelector(".course-hero-stage").__modernPhysicsTwinsSim.getSample(),
+  const mobileAudit = await page.evaluate(() => {
+    const sim = document.querySelector(".course-hero-stage").__modernPhysicsTwinsSim;
+    return { sample: sim.getSample(), diag: sim.getFramingDiagnostics() };
+  });
+  expect(mobileAudit.sample.earthTimeYears).toBeCloseTo(10, 6);
+  expect(mobileAudit.sample.xLy).toBeCloseTo(6, 6);
+  expect(mobileAudit.diag.layoutMode).toBe("mobile");
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(100);
+  const deskDiagRestored = await page.evaluate(() =>
+    document.querySelector(".course-hero-stage").__modernPhysicsTwinsSim.getFramingDiagnostics(),
   );
-  expect(mobileSample.earthTimeYears).toBeCloseTo(10, 6);
-  expect(mobileSample.xLy).toBeCloseTo(6, 6);
+  expect(deskDiagRestored.layoutMode).toBe("desktop");
+  expect(deskDiagRestored.portraitBounds.earth.minNdcX).toBeCloseTo(
+    deskDiagBefore.portraitBounds.earth.minNdcX,
+    2,
+  );
 
   // Isolated from lab-modern-physics and physics-3
   await page.goto("/library.html?course=lab-modern-physics");

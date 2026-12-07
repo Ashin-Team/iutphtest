@@ -413,7 +413,7 @@ The Modern Physics (`modern-physics`) visualization depicts the classic special-
    - **Primary Foreground (`Earth Twin` left, `Traveler Twin` right):** Two identical sculpted human portrait busts built with shared anatomical topology (`twinPortraitBust.ts`), starting at illustrative `Age 30.0` (`TWIN_AGING_CONSTANTS.isIllustrativeStartingAge = true`) and aging continuously via $\text{Age}(\tau) = 30 + \tau$ (Earth: $30 \to 50$, Traveler: $30 \to 46$). Both share the identical smooth $C^1$ `evaluateTwinAgingState()` function driving relative morph-target forehead/glabella/crow's-feet/nasolabial creases, crease patina, and temple-first hair silvering (`EARTH TWIN` / `TRAVELER TWIN`, `Age 30.0 → 50.0` vs. `46.0`, `τE` vs. `τT`, and shared `/ 20 yr` scale bars in LTR English physics notation).
    - **Secondary Centerpiece (`mapMinkowskiToScene`):** Exact $1:1$ metric Minkowski spacetime diagram (`minkowskiScalePerUnit = 0.068` scene units per `1 ly = 1 yr`) tracing `A(0,0) → B(6,10) → C(0,20)` with accrued bright tubes vs. muted future paths, exact $45^\circ$ causal birthday light rays, and live Earth/Traveler markers.
    - **Subordinate Spatial Strip & Accessibility:** Compact Earth emblem (`r = 0.068`), turnaround beacon (`6 ly`), miniature spacecraft (`shipScale = 0.25`), and 20-slot causal pulse pool aligned directly below `x = 0..6 ly`; rest of website stays Persian RTL while `CoursePresentation.visualDescription` supplies a static `sr-only` Persian screen-reader description in `src/coursePage.ts`.
-   - Fixed frontal `OrthographicCamera` fitted to swept bounds; `<= 899px` mobile overlay uses `.course-hero-copy`'s bounding box to center both busts, Minkowski diagram, and readouts inside the safe visible band below the CTA (`z-index: 2` over `1`); `prefers-reduced-motion` renders static reunion (`d = 19.0\,\text{s}`, Age `50.0` vs `46.0`); WebGL failure reveals English-only `MODERN_THEORY_TWINS_FALLBACK_SVG`.
+   - Fixed frontal `OrthographicCamera` fitted cleanly to full stage bounds (`fillX`/`fillY`); `<= 899px` mobile overlay uses integrated layout-specific composition (`applyLayoutModeTransforms()` placing twin busts flanking the Persian text column, central `0.84x` uniform-scale Minkowski trace behind copy, key readouts cleanly below CTA, and decorative strip hidden) with `prefers-reduced-motion` rendering static reunion (`d = 19.0\,\text{s}`, Age `50.0` vs `46.0`) in the same integrated layout; WebGL failure reveals English-only `MODERN_THEORY_TWINS_FALLBACK_SVG`.
 
 - **Dedicated Tests:** `tests/modern-physics-twins.spec.js` (27 tests covering A01–A20 relativity/ledger/aging invariants, B01–B15 portrait bust shared topology & morph/silvering separation, 1:1 Minkowski rays, English-only readouts, clearances & negative control, C01–C14 22-viewport safe-band matrix & `.course-visual-description` accessibility, D01–D12 lifecycle/reduced-motion/English fallback; includes 1 `@smoke` test) and `tests/visual-qa.spec.js` (QA 140–158).
 
@@ -502,11 +502,11 @@ Dynamic test discovery (`npx playwright test --list`) enumerates **497 total tes
    - Executes exactly the **24 deterministic smoke tests** verifying catalog count (86 files/11 courses), security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants.
    - **Operational Target:** Under 120 seconds execution time on GitHub Actions.
    - Excludes heavy test batteries: `npm test` and `npm run test:visual` do NOT run in this fast gate.
-2. **Opt-In Full Remote Verification (`.github/workflows/full-verify.yml`):**
-   - On pull requests targeting `develop`: Executes only when the `run-full-ci` label is applied to the PR.
+2. **Final Merge / Release Full Verification (`.github/workflows/full-verify.yml`):**
+   - On pull requests targeting `develop`: Executes only once explicitly labeled `run-full-ci` on a frozen final merge candidate.
    - On pull requests targeting `main` (release gate): Executes mandatory full suite (`npm test`).
-3. **Local QA Responsibilities (Author Gate):**
-   - Authors touching UI or 3D visuals run `npm run test:visual` locally to generate visual screenshots in `.local/` and manually inspect responsive framing and visual aesthetics before PR submission.
+3. **Local Feature Iteration (Targeted Verification):**
+   - Authors iterating on UI or a single course scene run `npm run build` plus targeted spec/screenshot commands (`npx playwright test tests/<suite>.spec.js --grep "<pattern>"`, `npx playwright test tests/visual-qa.spec.js --grep "<course-regex>"`) and inspect desktop/mobile screenshots manually, avoiding full `npm test` or unfiltered `npm run test:visual` on intermediate edits.
    - Green automated tests never replace human visual inspection.
 
 ---
@@ -557,9 +557,9 @@ When developing or extending a dedicated 3D visualization for any course (all 11
    - Create `tests/<slug>.spec.js` asserting analytical formula correctness, WebGL mount, context loss recovery, fallback SVG visibility, and responsive framing.
    - Tag at most **ONE** fast, deterministic, critical assertion with `@smoke`.
    - Add screenshot capture tests in `tests/visual-qa.spec.js`.
-8. **Local Verification:**
-   - Verify locally with `npm run build`, `node scripts/verify-smoke-selection.js`, `npm run test:smoke`, and `npm test`.
-   - Run `npm run test:visual` and manually inspect screenshots.
+8. **Targeted Local Verification & Final Merge Gate:**
+   - During development/fixes: verify locally with `npm run build`, targeted `npx playwright test tests/<slug>.spec.js` (and `--grep` filters for rapid iteration), and targeted `npx playwright test tests/visual-qa.spec.js --grep "<course-regex>"`; inspect desktop and mobile screenshots manually. Do not run full `npm test` or unfiltered `npm run test:visual` for routine isolated edits.
+   - When a frozen PR candidate is ready for final integration into `develop`, obtain ONE comprehensive full-suite validation (`run-full-ci` on GitHub or single local `npm test`).
 9. **Submit PR & Follow Integration Workflow:**
    - Push to `github` and open PR targeting `develop` (never `main`).
    - Allow fast remote `verify` workflow to validate build and smoke tests.

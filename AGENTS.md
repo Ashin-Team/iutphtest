@@ -38,43 +38,37 @@
 
 # Tiered Quality Gate & Validation Steps
 
-### 1. Pre-PR / Feature Local Review (Author / Agent Gate)
-- Run `npm ci` where needed.
-- `npm run build`: compile TypeScript and Vite production assets.
-- `npm test`: execute the FULL Playwright suite (discoverable via `npx playwright test --list`, unchanged semantics).
-- `npm run test:visual`: capture visual QA screenshots when touching UI or 3D visuals (`tests/visual-qa.spec.js`).
-- Inspect desktop and mobile screenshots manually; green automated tests never replace human visual review.
+### 1. Feature Iteration / Local Development (Lean Targeted Validation)
+- Run `npm run build` once after implementation finishes (and again only if subsequent code changes invalidate it).
+- Run ONLY targeted tests covering affected behavior and changed files (`npx playwright test <file> --grep "<pattern>"`, e.g. `npx playwright test tests/modern-physics-twins.spec.js`), using `--list` to discover exact test titles cleanly.
+- Do **NOT** run full `npm test`, `npm run test:full`, unfiltered `npx playwright test`, or unfiltered `npm run test:visual` on every intermediate edit or routine course fix.
+- Expand scope only when justified by shared-code changes (shared lifecycle, server, downloader, catalog, navigation, global CSS, or CI); report explicitly why any extra suite was selected. Documentation-only changes do not require browser tests unless executable contracts changed.
+- When touching UI or 3D visuals, capture targeted visual evidence (`npx playwright test tests/visual-qa.spec.js --grep "<course-regex>"`) and inspect desktop and mobile screenshots manually; green automated tests never replace visual review. Avoid unrelated screenshot churn in Git.
 - Never require or leak live IUTBox credentials or secrets for test runs; use existing mock WebDAV fixtures.
-- Verify that all 11 course routes remain accessible, navigation and search function correctly, the catalog count remains 86, and the download contract is intact.
-- Accurately report which tests ran and any skips or failures; never claim a test passed without observing actual output.
-- Every feature PR must explicitly describe changed files, scope, shared-file impact, test evidence, and visual assessment if relevant.
+- Accurately report which tests ran and any skips or failures (and state when full suite was intentionally deferred during iteration); never claim a test passed without observing actual output.
 
 ### 2. GitHub PR targeting develop (Automated Fast Quality Gate)
 - Workflow: `.github/workflows/verify.yml` (check name: `verify`).
 - Executes: `npm ci`, `npx playwright install --with-deps chromium`, `npm run build`, `node scripts/verify-smoke-selection.js`, `npm run test:smoke`.
 - Fast signal (<120s operational target) on critical build, catalog integrity (86 items), security/URL rejection, WebDAV parser, download iframe contract, navigation, RTL, and hero fallback/invariant checks.
 - Does NOT execute the full visual QA screenshot battery by default.
-- Passing smoke CI indicates basic build and critical checks passed; it does not replace local full validation or owner visual inspection.
+- Passing smoke CI indicates basic build and critical checks passed; it does not replace targeted visual inspection or final merge gating.
 
 ### 3. GitHub develop Push (Automated Integration Confirmation)
 - Workflow: `.github/workflows/verify.yml` (check name: `verify`).
 - Lightweight automated build and smoke confirmation on merged `develop`.
 
-### 4. GitHub Full Verification (Opt-In Label on develop PRs)
-- Workflow: `.github/workflows/full-verify.yml` (check name: `full-verify`).
-- Trigger on develop PR: Attach the `run-full-ci` label to the PR on GitHub.
-  - Automatically executes the complete test suite (`npm test`) on GitHub Actions.
-  - Every new commit pushed to a labeled PR (`synchronize`) re-triggers full verification against the latest HEAD.
-  - Reopening a labeled PR also re-triggers full verification.
-  - Removing or omitting the label skips the full suite, preserving fast routine feedback (~1.5–2 min).
-  - *Note on workflow_dispatch*: GitHub Actions manual "Run workflow" UI button registers only when the workflow file exists on the repository's default branch (`main`). Until an authorized release brings `full-verify.yml` to `main`, the `run-full-ci` PR label is the operational opt-in mechanism on develop.
-- Strongly recommended before merging changes to shared rendering lifecycle, downloader, backend, CSS, CI config, or complex 3D apparatus.
+### 4. Final Integration / Merge Gate to develop
+- Once the owner explicitly requests integration and final HEAD is frozen, synchronize latest `develop` per GitFlow and obtain **ONE** comprehensive full-suite validation result for that exact final merge candidate:
+  - **Preferred remote full gate (`.github/workflows/full-verify.yml`):** Attach the `run-full-ci` label on the final GitHub PR targeting `develop` (`synchronize` / `reopened` re-triggers automatically; *note: GitHub UI `workflow_dispatch` registers only when `full-verify.yml` exists on `main`, so `run-full-ci` is the opt-in trigger on `develop`*). Do **NOT** attach `run-full-ci` routinely during ordinary intermediate iterations.
+  - Or run a single clean local `npm test` on the exact final frozen candidate if accepted for that PR. Avoid running both redundantly on the same unchanged commit.
+  - Any subsequent commit, base merge altering the candidate, or failure invalidates prior full-suite evidence (fix via targeted tests, then revalidate the new candidate once).
 
 ### 5. Release PR targeting main (Release Gate)
 - Workflow: `.github/workflows/full-verify.yml` automatically triggers for PRs targeting `main` without requiring any label.
 - Mandatory full test suite (`npm test`) gating the release.
 - *Note on branch protection*: An Actions workflow trigger does not by itself enforce merge blocking; repository branch protection or ruleset configuration requiring `full-verify` is necessary for automated blocking.
-- Production release requires full suite pass, visual inspection, download review, and explicit owner sign-off.
+- Production release requires full suite pass on the exact release candidate, visual inspection, download review, and explicit owner sign-off.
 
 ### 6. Future Course Hero Test Selection Policy
 - Every new course hero gets a dedicated scientific/geometry test file (e.g. `tests/<slug>.spec.js`).
@@ -84,13 +78,15 @@
 - Shared security, catalog, and download contracts remain in mandatory smoke.
 - Smoke suite test count must remain stable and discoverable (enforced by `scripts/verify-smoke-selection.js`).
 
-# Validation Before PR / Integration
-- Run `npm run build`, `npm run test:smoke`, and `npm test` before requesting review or integration.
-- Copyable test commands:
-  - `npm run test:smoke` (fast deterministic smoke checks)
-  - `npm test` or `npm run test:full` (complete comprehensive suite)
-  - `npm run test:visual` (visual-qa screenshot capture battery)
-  - `npm run build` (full TypeScript & Vite production build)
+# Validation Commands Reference
+- Copyable test commands (all existing script semantics preserved):
+  - `npm run build` (TypeScript typecheck + server + Vite production build)
+  - `npx playwright test tests/<suite>.spec.js --list` (discover exact test titles)
+  - `npx playwright test tests/<suite>.spec.js --grep "<pattern>"` (targeted iteration feedback)
+  - `npx playwright test tests/visual-qa.spec.js --grep "<pattern>"` (targeted visual captures)
+  - `npm run test:smoke` (fast deterministic `@smoke` checks; do not run on every intermediate edit)
+  - `npm test` or `npm run test:full` (complete comprehensive suite — reserved for final merge candidates, releases to `main`, or explicit requests)
+  - `npm run test:visual` (complete visual-qa capture battery — reserved for full visual sweeps)
 
 # Agent Workflow / Safety
 - Always begin by reviewing `AGENTS.md`, `DESIGN.md`, `docs/branching.md`, and relevant source files before beginning work. Use installed workspace skills where applicable.

@@ -2841,12 +2841,12 @@ footer p {
   }
   .course-hero-modern-physics .course-hero-inner {
     position: relative;
-    min-height: 492px;
+    min-height: 410px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    padding: 4px 0 212px;
+    padding: 6px 0 98px;
   }
   .course-hero-modern-physics .course-hero-stage {
     position: absolute;
@@ -2858,18 +2858,22 @@ footer p {
     direction: ltr;
     pointer-events: none;
     z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 95%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 95%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
   }
-  .course-hero-modern-physics .course-static-fallback {
+  .course-hero-modern-physics .course-static-fallback:not([hidden]) {
+    width: 100%;
+    height: 100%;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: center;
-    padding: 0 8px 6px;
+    padding: 4px;
   }
   .course-hero-modern-physics .course-static-fallback svg {
+    width: 100%;
+    height: 100%;
     max-width: 100%;
-    max-height: 214px;
+    max-height: 100%;
   }
   .course-hero-modern-physics .course-hero-copy {
     position: relative;
@@ -2878,39 +2882,14 @@ footer p {
     margin: 0 auto;
     text-align: center;
     align-items: center;
-    background: radial-gradient(ellipse 92% 84% at center, rgba(11, 16, 26, 0.56) 0%, rgba(11, 16, 26, 0.24) 76%, transparent 100%);
-    padding: 8px 16px;
+    background: radial-gradient(ellipse 90% 80% at center, rgba(11, 16, 26, 0.56) 0%, rgba(11, 16, 26, 0.22) 76%, transparent 100%);
+    padding: 8px 14px;
     border-radius: 16px;
-    backdrop-filter: blur(0.8px);
-    -webkit-backdrop-filter: blur(0.8px);
   }
   .course-hero-modern-physics .course-hero-copy h1,
   .course-hero-modern-physics .course-hero-copy .course-lead,
   .course-hero-modern-physics .course-hero-copy .course-secondary {
     text-shadow: 0 2px 14px rgba(4, 7, 14, 0.96);
-  }
-}
-
-@media (max-width: 480px) {
-  .course-hero-modern-physics .course-hero-inner {
-    min-height: 438px;
-    padding: 2px 0 184px;
-  }
-  .course-hero-modern-physics .course-hero-copy {
-    gap: 5px;
-    padding: 4px 10px;
-  }
-  .course-hero-modern-physics .course-hero-copy .course-lead,
-  .course-hero-modern-physics .course-hero-copy .course-secondary {
-    font-size: 12.5px;
-    line-height: 1.52;
-    margin: 2px 0;
-  }
-  .course-hero-modern-physics .course-hero-actions {
-    margin-top: 4px;
-  }
-  .course-hero-modern-physics .course-static-fallback svg {
-    max-height: 186px;
   }
 }
 

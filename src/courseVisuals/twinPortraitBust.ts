@@ -1,16 +1,15 @@
 /**
- * Sculptural Anatomical Twin Portrait Bust & Continuous Aging Helper
+ * Stylized Editorial Human Twin Character Bust & Continuous Aging Helper
  *
  * Local helper for src/courseVisuals/modernPhysicsTwins.ts.
- * Builds two identical museum-grade observatory portrait busts (warm archival
- * alabaster-ceramic bust on brushed dark-graphite plinth) driven by one shared
- * continuous aging function f(ageYears) for ageYears in [30, 50]:
- *   - Morph-target facial maturity creases (forehead furrows, glabella, crow's feet,
- *     nasolabial folds, tear troughs, and gentle lower-cheek maturity) on shared
- *     anatomical head topology.
- *   - Vertex-colored crease patina and realistic temple-first hair silvering
- *     (leaving crown darker at Age 46 while temples & top feather silver visibly at 50).
- *   - Zero per-frame geometry or material allocation; updates only on meaningful age delta.
+ * Builds two identical calm, warm, mature stylized 3D portrait busts (matte terracotta-sand
+ * ceramic skin, swept chestnut-umber hair, and muted slate technical crewneck torso)
+ * driven by one shared continuous aging function evaluateTwinAgingState(ageYears):
+ *   - Relative morph-target facial maturity (subtle forehead expression lines, brow furrow,
+ *     gentle nasolabial contour, and softened cheek plane) on shared character topology.
+ *   - Warm, dignified vertex-color patina & temple-first hair silvering (never gaunt or greyed-out skin).
+ *   - Surface-evaluated placement for calm almond eyes, hooded lids, brows, and ears so
+ *     every feature integrates cleanly with the head surface.
  */
 
 import * as THREE from "three";
@@ -29,7 +28,7 @@ export interface TwinPortraitController {
   readonly hairMesh: THREE.Mesh;
   readonly browLeftMesh: THREE.Mesh;
   readonly browRightMesh: THREE.Mesh;
-  readonly pedestalRingMesh: THREE.Mesh;
+  readonly torsoMesh: THREE.Mesh;
   readonly accentCollarMesh: THREE.Mesh;
   getAgingState(): TwinAgingState;
   setAge(ageYears: number, opacity?: number, force?: boolean): void;
@@ -54,17 +53,16 @@ function gauss(x: number, center: number, width: number): number {
 
 /**
  * Shared deterministic continuous aging response applied identically to both twins.
- * Illustrative scaling amplifies late-40s -> 50 markers cleanly so the 4-year difference
- * (50 vs 46) reads visually with zero threshold pops.
+ * Illustrative scaling separates Age 46 (Traveler) and Age 50 (Earth) visibly at reunion
+ * while keeping both mature, healthy, and coherent.
  */
 export function evaluateTwinAgingState(ageYears: number): TwinAgingState {
   const safeAge = Number.isFinite(ageYears)
     ? clamp(ageYears, INITIAL_AGE_YEARS, INITIAL_AGE_YEARS + MAX_AGE_SPAN_YEARS)
     : INITIAL_AGE_YEARS;
   const u = (safeAge - INITIAL_AGE_YEARS) / MAX_AGE_SPAN_YEARS; // 0 at 30, 0.80 at 46, 1.0 at 50
-  // Smooth C1 monotonic curves with strong visual separation between Age 46 (u=0.8) and Age 50 (u=1.0)
   const creaseFactor = clamp(0.24 * u + 0.76 * Math.pow(u, 2.35), 0.0, 1.0);
-  const silverFactor = clamp(0.14 * u + 0.86 * Math.pow(u, 3.05), 0.0, 1.0);
+  const silverFactor = clamp(0.16 * u + 0.84 * Math.pow(u, 2.95), 0.0, 1.0);
   return {
     ageYears: safeAge,
     normalizedAge: u,
@@ -76,129 +74,129 @@ export function evaluateTwinAgingState(ageYears: number): TwinAgingState {
 
 interface HeadGeometryData {
   readonly geometry: THREE.BufferGeometry;
-  readonly baseColors: Float32Array;
   readonly creaseWeights: Float32Array;
 }
 
+/**
+ * Evaluates clean stylized human head+neck vertex positions in bust-local coordinates.
+ * Used for both mesh construction and exact surface feature placement.
+ */
 function evaluateHeadVertex(
   u: number,
   v: number,
   aged: boolean,
 ): { x: number; y: number; z: number; creaseWeight: number } {
-  // u in [-PI, +PI], 0 = front (+Z); v in [0, 1], 0 = neck base (-0.07), 1 = crown (+0.53)
+  // u in [-PI, +PI] (0 = front +Z); v in [0, 1] (0 = lower neck -0.14, 1 = crown +0.46)
   const cosU = Math.cos(u);
   const sinU = Math.sin(u);
   const absU = Math.abs(u);
   const frontMask = smoothstep(1.65, 0.25, absU);
 
-  const y = -0.07 + v * 0.60;
+  const y = -0.14 + v * 0.60;
 
-  // Monotonic classical silhouette: graceful neck -> smooth jaw taper -> full cheeks -> domed cranium
-  const neckMask = 1.0 - smoothstep(0.16, 0.34, v);
-  const ovalFactor = smoothstep(0.22, 0.66, v);
-  let rx = 0.082 * neckMask + (1.0 - neckMask) * (0.114 + 0.044 * ovalFactor);
-  let rz = 0.088 * neckMask + (1.0 - neckMask) * (0.140 + 0.044 * ovalFactor);
+  // Proportional column neck -> warm oval jaw -> soft cheek planes -> cranial dome
+  const neckMask = 1.0 - smoothstep(0.15, 0.30, v);
+  const ovalBlend = smoothstep(0.22, 0.64, v);
+  let rx = 0.078 * neckMask + (1.0 - neckMask) * (0.118 + 0.044 * ovalBlend);
+  let rz = 0.084 * neckMask + (1.0 - neckMask) * (0.140 + 0.042 * ovalBlend);
 
-  // Smooth classical cranial dome taper (v > 0.71)
-  if (v > 0.71) {
-    const t = clamp((v - 0.71) / 0.29, 0.0, 1.0);
+  // Smooth neck flare slightly near collarbone base (v < 0.14) for seamless torso join
+  if (v < 0.14) {
+    const flare = 1.0 - smoothstep(0.0, 0.14, v);
+    rx += 0.018 * flare;
+    rz += 0.014 * flare;
+  }
+
+  // Smooth rounded cranial dome tapering cleanly to 0 at pole v = 1.0 (no flat opening)
+  if (v > 0.70) {
+    const t = clamp((v - 0.70) / 0.30, 0.0, 1.0);
     const dome = Math.sqrt(Math.max(0.0, 1.0 - t * t));
-    rx *= 0.16 + 0.84 * dome;
-    rz *= 0.16 + 0.84 * dome;
+    rx *= dome;
+    rz *= dome;
   }
 
-  // Smooth front chin projection vs receding throat (no horizontal neck pinch ring)
-  let zShift = -0.014 * neckMask + 0.012 * (1.0 - neckMask);
-  const jawTaper = smoothstep(0.19, 0.28, v) * (1.0 - smoothstep(0.38, 0.56, v));
+  // Forward head poise & clean soft rounded jawline (less boxy/tall lower face)
+  let zShift = -0.010 * neckMask + 0.014 * (1.0 - neckMask);
+  const jawZone = smoothstep(0.21, 0.32, v) * (1.0 - smoothstep(0.41, 0.56, v));
   if (cosU > 0) {
-    // Graceful egg-shaped chin taper toward front centerline
-    rx *= 1.0 - 0.12 * jawTaper * Math.pow(cosU, 1.6);
-    zShift += 0.010 * jawTaper * Math.pow(cosU, 1.4);
+    rx *= 1.0 - 0.14 * jawZone * Math.pow(cosU, 1.4);
+    zShift += 0.012 * jawZone * Math.pow(cosU, 1.3);
   }
 
-  // Gentle occipital curve at back of skull
+  // Back of skull contour
   if (cosU < 0) {
-    rz += 0.014 * gauss(v, 0.62, 0.18) * Math.abs(cosU);
-    rz -= 0.010 * gauss(v, 0.26, 0.12) * Math.abs(cosU);
+    rz += 0.012 * gauss(v, 0.62, 0.18) * Math.abs(cosU);
+    rz -= 0.008 * gauss(v, 0.24, 0.12) * Math.abs(cosU);
   }
 
-  let x = rx * sinU;
+  const x = rx * sinU;
   let z = rz * cosU + zShift;
 
-  // Serene facial relief oriented cleanly in Z rather than jutting laterally in X
+  // Stylized warm facial plane sculpting (clean broad forms, never gaunt/pinched)
   let featureDeltaZ = 0.0;
   let creaseWeight = 0.0;
 
   if (frontMask > 0.001) {
-    // Gentle chin eminence & soft labiomental dimple
-    featureDeltaZ += 0.013 * gauss(v, 0.268, 0.052) * gauss(u, 0.0, 0.26);
-    featureDeltaZ -= 0.004 * gauss(v, 0.326, 0.026) * gauss(u, 0.0, 0.22);
+    // Rounded chin
+    featureDeltaZ += 0.012 * gauss(v, 0.275, 0.048) * gauss(u, 0.0, 0.25);
 
-    // Serene closed lips (soft pillowed plane, delicate mouth seam)
-    const mouthSpan = gauss(u, 0.0, 0.20);
-    featureDeltaZ += 0.009 * gauss(v, 0.358, 0.025) * mouthSpan;
-    featureDeltaZ += 0.009 * gauss(v, 0.394, 0.024) * mouthSpan;
-    featureDeltaZ -= 0.0032 * gauss(v, 0.376, 0.009) * gauss(u, 0.0, 0.16);
-    featureDeltaZ -= 0.002 * gauss(v, 0.428, 0.024) * gauss(u, 0.0, 0.055);
+    // Calm neutral closed mouth contour (warm gentle curve)
+    const mouthSpan = gauss(u, 0.0, 0.21);
+    featureDeltaZ += 0.0085 * gauss(v, 0.362, 0.022) * mouthSpan;
+    featureDeltaZ += 0.0085 * gauss(v, 0.392, 0.020) * mouthSpan;
+    featureDeltaZ -= 0.0014 * gauss(v, 0.376, 0.008) * gauss(u, 0.0, 0.175);
 
-    // Classical straight nasal bridge, tip & delicate nostrils
+    // Smooth sculpted editorial nose bridge & rounded gentle tip (soft underside shadow)
     const noseBridge =
-      0.036 * gauss(u, 0.0, 0.105) * smoothstep(0.43, 0.51, v) * (1.0 - smoothstep(0.61, 0.69, v));
-    const noseTip = 0.016 * gauss(v, 0.478, 0.036) * gauss(u, 0.0, 0.12);
-    const nostrils = 0.007 * gauss(v, 0.464, 0.022) * gauss(absU, 0.15, 0.068);
+      0.028 * gauss(u, 0.0, 0.11) * smoothstep(0.44, 0.52, v) * (1.0 - smoothstep(0.60, 0.68, v));
+    const noseTip = 0.013 * gauss(v, 0.482, 0.040) * gauss(u, 0.0, 0.125);
+    const nostrils = 0.004 * gauss(v, 0.468, 0.022) * gauss(absU, 0.14, 0.068);
     featureDeltaZ += noseBridge + noseTip + nostrils;
 
-    // Smooth youthful mid-cheek fullness (front Z relief only, clean oval X silhouette)
-    featureDeltaZ += 0.012 * gauss(v, 0.505, 0.092) * gauss(absU, 0.44, 0.30);
+    // Gentle healthy cheek warmth (smoothly broad)
+    featureDeltaZ += 0.011 * gauss(v, 0.495, 0.095) * gauss(absU, 0.42, 0.31);
 
-    // Gentle orbital sockets beneath calm supraorbital brow arch
-    const eyeSocket = gauss(v, 0.600, 0.045) * gauss(absU, 0.33, 0.15);
-    featureDeltaZ -= 0.018 * eyeSocket;
+    // Shallow calm eye-plane recess
+    const eyeSocket = gauss(v, 0.588, 0.048) * gauss(absU, 0.33, 0.155);
+    featureDeltaZ -= 0.008 * eyeSocket;
 
-    const browArchV = 0.666 - 0.010 * Math.pow(absU / 0.62, 2.0);
-    featureDeltaZ += 0.012 * gauss(v, browArchV, 0.032) * smoothstep(0.74, 0.16, absU);
+    // Gentle relaxed brow ridge above eye plane
+    const browArchV = 0.648 - 0.006 * Math.pow(absU / 0.60, 2.0);
+    featureDeltaZ += 0.008 * gauss(v, browArchV, 0.032) * smoothstep(0.72, 0.15, absU);
 
-    // Aging creases & maturity cues (Age 30 -> Age 50 morph target)
-    const f1 = gauss(v, 0.722, 0.009) * smoothstep(0.54, 0.10, absU);
-    const f2 = gauss(v, 0.758, 0.009) * smoothstep(0.48, 0.10, absU);
-    const f3 = gauss(v, 0.794, 0.0085) * smoothstep(0.38, 0.10, absU);
-    const foreheadCrease = f1 + f2 + 0.85 * f3;
+    // Restrained, dignified aging expression cues (Age 30 -> Age 50 morph target)
+    const f1 = gauss(v, 0.718, 0.010) * smoothstep(0.52, 0.10, absU);
+    const f2 = gauss(v, 0.754, 0.010) * smoothstep(0.46, 0.10, absU);
+    const foreheadCrease = f1 + 0.8 * f2;
 
-    const glabella = gauss(v, 0.656, 0.028) * gauss(absU, 0.072, 0.028);
+    const glabella = gauss(v, 0.652, 0.026) * gauss(absU, 0.072, 0.028);
 
-    const foldCenterU = 0.215 + ((0.49 - v) / 0.17) * 0.135;
+    const foldCenterU = 0.22 + ((0.49 - v) / 0.17) * 0.125;
     const nasolabial =
-      gauss(absU, foldCenterU, 0.034) * smoothstep(0.32, 0.365, v) * (1.0 - smoothstep(0.47, 0.515, v));
+      gauss(absU, foldCenterU, 0.036) * smoothstep(0.32, 0.365, v) * (1.0 - smoothstep(0.465, 0.51, v));
 
     const crowsFeet =
-      gauss(absU, 0.54, 0.058) *
-      (gauss(v, 0.614, 0.010) + gauss(v, 0.586, 0.010));
-    const underEye = gauss(v, 0.548, 0.022) * gauss(absU, 0.33, 0.13);
-
-    const cheekMature = gauss(v, 0.420, 0.062) * gauss(absU, 0.44, 0.19);
+      gauss(absU, 0.54, 0.055) * (gauss(v, 0.605, 0.010) + gauss(v, 0.580, 0.010));
 
     creaseWeight = clamp(
-      0.88 * foreheadCrease + 0.92 * glabella + 0.96 * nasolabial + 0.82 * crowsFeet + 0.78 * underEye,
+      0.85 * foreheadCrease + 0.78 * glabella + 0.90 * nasolabial + 0.72 * crowsFeet,
       0.0,
       1.0,
     );
 
     if (aged) {
-      featureDeltaZ -= 0.0046 * foreheadCrease;
-      featureDeltaZ -= 0.0042 * glabella;
-      featureDeltaZ -= 0.0064 * nasolabial;
-      featureDeltaZ -= 0.0038 * crowsFeet;
-      featureDeltaZ -= 0.0048 * underEye;
-      featureDeltaZ -= 0.0036 * cheekMature;
+      featureDeltaZ -= 0.0032 * foreheadCrease;
+      featureDeltaZ -= 0.0028 * glabella;
+      featureDeltaZ -= 0.0044 * nasolabial;
+      featureDeltaZ -= 0.0026 * crowsFeet;
     }
   }
 
   z += featureDeltaZ * frontMask;
-
   return { x, y, z, creaseWeight };
 }
 
-function buildSculptedHeadGeometry(): HeadGeometryData {
+function buildHeadGeometry(): HeadGeometryData {
   const segU = 96;
   const segV = 72;
   const vertCount = (segU + 1) * (segV + 1);
@@ -209,14 +207,12 @@ function buildSculptedHeadGeometry(): HeadGeometryData {
   const creaseWeights = new Float32Array(vertCount);
   const indices: number[] = [];
 
-  // Warm museum mineral-alabaster tone
-  const baseColor = new THREE.Color(0xcbc4bb);
+  const warmSkinYouth = new THREE.Color(0xd8b197);
 
   let idx = 0;
   for (let iv = 0; iv <= segV; iv++) {
     const v = iv / segV;
     for (let iu = 0; iu <= segU; iu++) {
-      // Snap periodic seam exactly at iu === segU so normals match cleanly at back of neck
       const iuWrapped = iu === segU ? 0 : iu;
       const u = -Math.PI + (iuWrapped / segU) * (2.0 * Math.PI);
       const b = evaluateHeadVertex(u, v, false);
@@ -230,9 +226,9 @@ function buildSculptedHeadGeometry(): HeadGeometryData {
       agedPositions[idx * 3 + 1] = a.y;
       agedPositions[idx * 3 + 2] = a.z;
 
-      baseColors[idx * 3] = baseColor.r;
-      baseColors[idx * 3 + 1] = baseColor.g;
-      baseColors[idx * 3 + 2] = baseColor.b;
+      baseColors[idx * 3] = warmSkinYouth.r;
+      baseColors[idx * 3 + 1] = warmSkinYouth.g;
+      baseColors[idx * 3 + 2] = warmSkinYouth.b;
 
       creaseWeights[idx] = b.creaseWeight;
       idx += 1;
@@ -274,11 +270,11 @@ function buildSculptedHeadGeometry(): HeadGeometryData {
   baseGeo.morphAttributes.position = [new THREE.BufferAttribute(deltaPositions, 3)];
   baseGeo.morphAttributes.normal = [new THREE.BufferAttribute(deltaNormals, 3)];
 
-  const colorAttr = new THREE.BufferAttribute(new Float32Array(baseColors), 3);
+  const colorAttr = new THREE.BufferAttribute(baseColors, 3);
   colorAttr.setUsage(THREE.DynamicDrawUsage);
   baseGeo.setAttribute("color", colorAttr);
 
-  return { geometry: baseGeo, baseColors, creaseWeights };
+  return { geometry: baseGeo, creaseWeights };
 }
 
 interface HairGeometryData {
@@ -286,61 +282,58 @@ interface HairGeometryData {
   readonly greySensitivity: Float32Array;
 }
 
-function buildSculptedHairGeometry(): HairGeometryData {
+function buildHairGeometry(): HairGeometryData {
   const segU = 72;
-  const segV = 34;
+  const segV = 36;
   const vertCount = (segU + 1) * (segV + 1);
   const positions = new Float32Array(vertCount * 3);
   const colors = new Float32Array(vertCount * 3);
   const greySensitivity = new Float32Array(vertCount);
   const indices: number[] = [];
 
-  const youthHair = new THREE.Color(0x28272c);
+  const warmChestnut = new THREE.Color(0x3b2c25);
 
   let idx = 0;
   for (let iv = 0; iv <= segV; iv++) {
-    const t = iv / segV; // 0 = hairline bevel, 1 = top crown
+    const t = iv / segV; // 0 = natural beveled hairline, 1 = soft crown
     for (let iu = 0; iu <= segU; iu++) {
       const iuWrapped = iu === segU ? 0 : iu;
       const u = -Math.PI + (iuWrapped / segU) * (2.0 * Math.PI);
       const absU = Math.abs(u);
 
-      // Swept natural hairline: higher curved temples, gentle side part, tapered nape
-      const templeArch = 0.22 * gauss(absU, 1.48, 0.34);
-      const napeDip = 0.42 * smoothstep(1.80, 2.75, absU);
-      const sidePartWave = 0.045 * gauss(u, -0.32, 0.28) - 0.015 * gauss(u, 0.28, 0.24);
-      const vStart = clamp(0.815 - templeArch - napeDip + sidePartWave, 0.34, 0.86);
+      // Soft natural swept hairline framing forehead with higher gentle temples & tapered nape
+      const templeCurve = 0.18 * gauss(absU, 1.46, 0.34);
+      const napeDip = 0.42 * smoothstep(1.75, 2.75, absU);
+      const fringeWave =
+        0.048 * gauss(u, -0.30, 0.30) - 0.022 * gauss(u, 0.22, 0.25);
+      const vStart = clamp(0.805 - templeCurve - napeDip + fringeWave, 0.34, 0.855);
 
       const v = vStart + t * (1.0 - vStart);
       const headPt = evaluateHeadVertex(u, v, false);
 
-      // Seamless bevel at t=0 so hair settles smoothly into scalp rather than floating like a helmet
-      const bevelIn = -0.0025 * (1.0 - smoothstep(0.0, 0.10, t));
-      const crest =
-        smoothstep(0.06, 0.36, t) *
-        (0.013 + 0.008 * smoothstep(0.22, 0.88, t) + 0.003 * Math.cos(u * 4.0 + t * 2.5));
-      const volume = bevelIn + crest;
+      // Hairline nests flush at t=0 and builds soft sculpted volume across brow & crown
+      const flushEdge = -0.002 * (1.0 - smoothstep(0.0, 0.12, t));
+      const softWave = 0.004 * Math.cos(u * 3.0 + t * 2.2) * smoothstep(0.15, 0.6, t);
+      const loft = flushEdge + smoothstep(0.05, 0.42, t) * (0.015 + 0.009 * t) + softWave;
 
       const radLen = Math.hypot(headPt.x, headPt.z) || 1.0;
       const nx = headPt.x / radLen;
       const nz = headPt.z / radLen;
-      const ny = smoothstep(0.68, 1.0, v) * 0.80;
+      const ny = smoothstep(0.66, 1.0, v) * 0.85;
 
-      positions[idx * 3] = headPt.x + nx * volume;
-      positions[idx * 3 + 1] = headPt.y + ny * volume;
-      positions[idx * 3 + 2] = headPt.z + nz * volume;
+      positions[idx * 3] = headPt.x + nx * loft;
+      positions[idx * 3 + 1] = headPt.y + ny * loft;
+      positions[idx * 3 + 2] = headPt.z + nz * loft;
 
-      colors[idx * 3] = youthHair.r;
-      colors[idx * 3 + 1] = youthHair.g;
-      colors[idx * 3 + 2] = youthHair.b;
+      colors[idx * 3] = warmChestnut.r;
+      colors[idx * 3 + 1] = warmChestnut.g;
+      colors[idx * 3 + 2] = warmChestnut.b;
 
-      // Realistic salt-and-pepper map:
-      // Temples silver sharply (0.85..1.0), while crown stays noticeably darker at Age 46 (0.14..0.28)
-      // and frosts naturally across top at Age 50.
-      const templeZone = gauss(absU, 1.42, 0.48) * (1.0 - smoothstep(0.18, 0.66, t));
-      const sideStreak = gauss(u, -0.34, 0.14) * (1.0 - smoothstep(0.25, 0.82, t));
-      const crownBase = 0.10 + 0.16 * smoothstep(0.25, 0.92, t);
-      greySensitivity[idx] = clamp(Math.max(crownBase, Math.max(templeZone, sideStreak * 0.72)), 0.10, 1.0);
+      // Temple-first silvering with natural front-lock frost at Age 50 vs warmer crown at Age 46
+      const templeZone = gauss(absU, 1.42, 0.48) * (1.0 - smoothstep(0.18, 0.70, t));
+      const lockStreak = gauss(u, -0.30, 0.16) * (1.0 - smoothstep(0.25, 0.85, t));
+      const crownBase = 0.10 + 0.18 * smoothstep(0.22, 0.90, t);
+      greySensitivity[idx] = clamp(Math.max(crownBase, Math.max(templeZone, lockStreak * 0.76)), 0.10, 1.0);
       idx += 1;
     }
   }
@@ -367,34 +360,35 @@ function buildSculptedHairGeometry(): HairGeometryData {
   return { geometry: geo, greySensitivity };
 }
 
-function buildSculptedShouldersGeometry(): THREE.BufferGeometry {
-  // Architectural classical-drape bust plinth shoulders (y in [-0.31, -0.05])
+function buildTorsoGeometry(): THREE.BufferGeometry {
+  // Compact stylized technical crewneck shoulders & upper chest (y in [-0.33, -0.10], width ~ 0.60)
   const segU = 64;
-  const segV = 28;
+  const segV = 30;
   const vertCount = (segU + 1) * (segV + 1);
   const positions = new Float32Array(vertCount * 3);
   const indices: number[] = [];
 
   let idx = 0;
   for (let iv = 0; iv <= segV; iv++) {
-    const t = iv / segV;
-    const y = -0.31 + t * 0.26;
+    const t = iv / segV; // 0 = clean hem (-0.33), 1 = crewneck collar (-0.10)
+    const y = -0.33 + t * 0.23;
 
-    const shoulderProfile = 1.0 - smoothstep(0.28, 1.0, t);
-    const rx = 0.084 + 0.168 * Math.pow(shoulderProfile, 0.68);
-    const rz = 0.088 + 0.046 * Math.pow(shoulderProfile, 0.80);
+    const shoulderWidthFactor = Math.pow(1.0 - smoothstep(0.32, 1.0, t), 0.56);
+    const hemBevel = t < 0.08 ? 0.96 + 0.04 * (t / 0.08) : 1.0;
+    const rx = (0.090 + 0.212 * shoulderWidthFactor) * hemBevel;
+    const rz = (0.090 + 0.064 * shoulderWidthFactor) * hemBevel;
 
     for (let iu = 0; iu <= segU; iu++) {
       const iuWrapped = iu === segU ? 0 : iu;
       const u = -Math.PI + (iuWrapped / segU) * (2.0 * Math.PI);
       const absU = Math.abs(u);
-      const trapLift = 0.020 * gauss(absU, 1.57, 0.55) * smoothstep(0.32, 0.88, t);
-      const collarDip = -0.024 * gauss(u, 0.0, 0.30) * smoothstep(0.60, 0.98, t);
-      const chestCushion = 0.015 * gauss(u, 0.0, 0.52) * smoothstep(0.06, 0.55, t) * (1.0 - t);
+      const trapSlope = 0.016 * gauss(absU, 1.57, 0.58) * smoothstep(0.38, 0.90, t);
+      const crewneckDip = -0.022 * gauss(u, 0.0, 0.34) * smoothstep(0.64, 0.98, t);
+      const chestVolume = 0.016 * gauss(u, 0.0, 0.55) * smoothstep(0.10, 0.62, t) * (1.0 - 0.5 * t);
 
       positions[idx * 3] = rx * Math.sin(u);
-      positions[idx * 3 + 1] = y + trapLift + collarDip;
-      positions[idx * 3 + 2] = rz * Math.cos(u) + chestCushion;
+      positions[idx * 3 + 1] = y + trapSlope + crewneckDip;
+      positions[idx * 3 + 2] = rz * Math.cos(u) + chestVolume;
       idx += 1;
     }
   }
@@ -426,14 +420,14 @@ export function createTwinPortraitBust(
   const group = new THREE.Group();
   group.name = name;
 
-  // 1. Sculpted head & neck with continuous aging morph target & warm museum patina
-  const headData = buildSculptedHeadGeometry();
+  // 1. Warm stylized character head & neck (matte sand/terracotta ceramic aesthetic)
+  const headData = buildHeadGeometry();
   trackDisposable(headData.geometry);
   const headMat = trackDisposable(
     new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.48,
-      metalness: 0.08,
+      roughness: 0.72,
+      metalness: 0.02,
       transparent: true,
       opacity: 1.0,
     }),
@@ -444,105 +438,148 @@ export function createTwinPortraitBust(
   headMesh.morphTargetInfluences = [0.0];
   group.add(headMesh);
 
-  // 2. Sculpted ears seamlessly tucked beside temporal curve
-  const earGeo = trackDisposable(new THREE.TorusGeometry(0.025, 0.0095, 12, 22, Math.PI * 1.45));
+  // Subtle lip warmth strip cleanly blended along relaxed closed mouth line
+  const lipPts: THREE.Vector3[] = [];
+  for (let i = -6; i <= 6; i++) {
+    const u = (i / 6) * 0.19;
+    const lipPt = evaluateHeadVertex(u, 0.376 - 0.002 * (1 - (i / 6) * (i / 6)), false);
+    lipPts.push(new THREE.Vector3(lipPt.x, lipPt.y, lipPt.z + 0.0028));
+  }
+  const lipCurve = new THREE.CatmullRomCurve3(lipPts);
+  const lipGeo = trackDisposable(new THREE.TubeGeometry(lipCurve, 14, 0.0036, 6, false));
+  const lipMat = trackDisposable(
+    new THREE.MeshStandardMaterial({
+      color: 0xa86f60,
+      roughness: 0.78,
+      metalness: 0.01,
+      transparent: true,
+      opacity: 0.84,
+    }),
+  );
+  trackOpacity(lipMat, 0.84);
+  const lipMesh = new THREE.Mesh(lipGeo, lipMat);
+  lipMesh.name = `${name}_lipLine`;
+  group.add(lipMesh);
+
+  // 2. Proportional warm ears cleanly flush with temporal jaw surface
+  const earGeo = trackDisposable(new THREE.SphereGeometry(0.024, 14, 12));
   const earMat = trackDisposable(
     new THREE.MeshStandardMaterial({
-      color: 0xc1bab1,
-      roughness: 0.50,
-      metalness: 0.08,
+      color: 0xd0a78d,
+      roughness: 0.74,
+      metalness: 0.02,
       transparent: true,
       opacity: 1.0,
     }),
   );
   trackOpacity(earMat, 1.0);
 
-  const earLeft = new THREE.Mesh(earGeo, earMat);
-  earLeft.name = `${name}_earLeft`;
-  earLeft.position.set(-0.148, 0.275, -0.012);
-  earLeft.rotation.set(0.08, -Math.PI * 0.43, 0.22);
+  for (const side of [-1, 1] as const) {
+    const earAnchor = evaluateHeadVertex(side * Math.PI * 0.5, 0.54, false);
+    const ear = new THREE.Mesh(earGeo, earMat);
+    ear.name = `${name}_ear_${side < 0 ? "L" : "R"}`;
+    ear.scale.set(0.45, 1.18, 0.72);
+    ear.position.set(earAnchor.x + side * 0.004, earAnchor.y, earAnchor.z - 0.006);
+    ear.rotation.y = side * -0.18;
+    group.add(ear);
+  }
 
-  const earRight = new THREE.Mesh(earGeo, earMat);
-  earRight.name = `${name}_earRight`;
-  earRight.position.set(0.148, 0.275, -0.012);
-  earRight.rotation.set(0.08, Math.PI * 0.43, -0.22);
-  group.add(earLeft, earRight);
-
-  // 3. Calm sculpted eyes (alabaster orb + focused slate iris + bronze-patina upper lash shadow rim)
-  const eyeBallGeo = trackDisposable(new THREE.SphereGeometry(0.020, 20, 14));
-  const eyeStoneMat = trackDisposable(
+  // 3. Calm stylized almond eyes integrated directly at evaluated surface depth
+  // Proportional slate-espresso irises covered ~25% by soft upper eyelids so gaze feels calm & human
+  const scleraGeo = trackDisposable(new THREE.SphereGeometry(0.023, 18, 14));
+  const scleraMat = trackDisposable(
     new THREE.MeshStandardMaterial({
-      color: 0xc2bbb2,
-      roughness: 0.42,
-      metalness: 0.08,
+      color: 0xeee4db,
+      roughness: 0.58,
+      metalness: 0.02,
       transparent: true,
       opacity: 1.0,
     }),
   );
-  trackOpacity(eyeStoneMat, 1.0);
+  trackOpacity(scleraMat, 1.0);
 
-  const irisGeo = trackDisposable(new THREE.CircleGeometry(0.009, 18));
+  const irisGeo = trackDisposable(new THREE.SphereGeometry(0.0135, 16, 12));
   const irisMat = trackDisposable(
     new THREE.MeshStandardMaterial({
-      color: 0x454d58,
-      roughness: 0.42,
-      metalness: 0.18,
+      color: 0x3b3532,
+      roughness: 0.48,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 1.0,
+    }),
+  );
+  trackOpacity(irisMat, 1.0);
+
+  const eyeHighlightGeo = trackDisposable(new THREE.SphereGeometry(0.0034, 8, 8));
+  const eyeHighlightMat = trackDisposable(
+    new THREE.MeshBasicMaterial({
+      color: 0xfff8f0,
+      transparent: true,
+      opacity: 0.72,
+    }),
+  );
+  trackOpacity(eyeHighlightMat, 0.72);
+
+  const upperLidMat = trackDisposable(
+    new THREE.MeshStandardMaterial({
+      color: 0x523f35,
+      roughness: 0.68,
+      metalness: 0.02,
       transparent: true,
       opacity: 0.94,
     }),
   );
-  trackOpacity(irisMat, 0.94);
+  trackOpacity(upperLidMat, 0.94);
 
-  const upperLidGeo = trackDisposable(new THREE.TorusGeometry(0.0215, 0.0054, 10, 20, Math.PI));
-  const upperLidMat = trackDisposable(
-    new THREE.MeshStandardMaterial({
-      color: 0x6f6963,
-      roughness: 0.55,
-      metalness: 0.10,
-      transparent: true,
-      opacity: 0.92,
-    }),
-  );
-  trackOpacity(upperLidMat, 0.92);
-  const lowerLidGeo = trackDisposable(new THREE.TorusGeometry(0.021, 0.0040, 8, 18, Math.PI));
-  lowerLidGeo.rotateZ(Math.PI);
+  const inwardGazeBias = name.includes("earth") ? 0.0022 : -0.0022;
 
   for (const side of [-1, 1] as const) {
-    const ex = side * 0.052;
-    const ey = 0.290;
-    const ez = 0.156;
+    const centerPt = evaluateHeadVertex(side * 0.34, 0.585, false);
+    const outerPt = evaluateHeadVertex(side * 0.49, 0.585, false);
+    const innerPt = evaluateHeadVertex(side * 0.20, 0.585, false);
 
-    const eyeOrb = new THREE.Mesh(eyeBallGeo, eyeStoneMat);
-    eyeOrb.name = `${name}_eye_${side < 0 ? "L" : "R"}`;
-    eyeOrb.scale.set(1.06, 0.72, 0.72);
-    eyeOrb.position.set(ex, ey, ez);
+    // Calm almond sclera cushion
+    const eyeCushion = new THREE.Mesh(scleraGeo, scleraMat);
+    eyeCushion.name = `${name}_eye_${side < 0 ? "L" : "R"}`;
+    eyeCushion.scale.set(1.20, 0.58, 0.40);
+    eyeCushion.position.set(centerPt.x, centerPt.y, centerPt.z + 0.0030);
+    eyeCushion.rotation.y = side * 0.22;
 
+    // Proportional soft espresso iris tucked behind calm upper lid (never wide-eyed stare)
     const iris = new THREE.Mesh(irisGeo, irisMat);
     iris.name = `${name}_iris_${side < 0 ? "L" : "R"}`;
-    iris.position.set(ex, ey - 0.001, ez + 0.0165);
-    iris.rotation.y = side * 0.18;
+    iris.scale.set(1.06, 0.96, 0.38);
+    iris.position.set(centerPt.x + inwardGazeBias, centerPt.y - 0.0012, centerPt.z + 0.0090);
+    iris.rotation.y = side * 0.22;
 
-    const upperLid = new THREE.Mesh(upperLidGeo, upperLidMat);
+    // Gentle pinprick specular catchlight
+    const glint = new THREE.Mesh(eyeHighlightGeo, eyeHighlightMat);
+    glint.name = `${name}_eyeGlint_${side < 0 ? "L" : "R"}`;
+    glint.scale.setScalar(0.65);
+    glint.position.set(centerPt.x + inwardGazeBias - 0.0032, centerPt.y + 0.0024, centerPt.z + 0.0136);
+
+    // Gently arched calm upper eyelid (relaxed horizontal poise, resting flush over upper iris)
+    const lidPts = [
+      new THREE.Vector3(innerPt.x, innerPt.y + 0.0018, innerPt.z + 0.0085),
+      new THREE.Vector3(centerPt.x, centerPt.y + 0.0082, centerPt.z + 0.0114),
+      new THREE.Vector3(outerPt.x, outerPt.y + 0.0018, outerPt.z + 0.0082),
+    ];
+    const lidCurve = new THREE.CatmullRomCurve3(lidPts);
+    const lidGeo = trackDisposable(new THREE.TubeGeometry(lidCurve, 12, 0.0040, 6, false));
+    const upperLid = new THREE.Mesh(lidGeo, upperLidMat);
     upperLid.name = `${name}_lid_${side < 0 ? "L" : "R"}`;
-    upperLid.position.set(ex, ey + 0.0022, ez + 0.0062);
-    upperLid.rotation.set(0.26, side * 0.18, side * 0.05);
 
-    const lowerLid = new THREE.Mesh(lowerLidGeo, earMat);
-    lowerLid.name = `${name}_lowerLid_${side < 0 ? "L" : "R"}`;
-    lowerLid.position.set(ex, ey - 0.0018, ez + 0.004);
-    lowerLid.rotation.set(-0.16, side * 0.18, side * 0.04);
-
-    group.add(eyeOrb, iris, upperLid, lowerLid);
+    group.add(eyeCushion, iris, glint, upperLid);
   }
 
-  // 4. Sculpted hair cap + eyebrows (dynamic temple-first silvering)
-  const hairData = buildSculptedHairGeometry();
+  // 4. Sculpted hair cap & natural arched eyebrows resting flush on evaluated brow plane
+  const hairData = buildHairGeometry();
   trackDisposable(hairData.geometry);
   const hairMat = trackDisposable(
     new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.68,
-      metalness: 0.12,
+      roughness: 0.84,
+      metalness: 0.02,
       transparent: true,
       opacity: 1.0,
     }),
@@ -552,104 +589,114 @@ export function createTwinPortraitBust(
   hairMesh.name = `${name}_hair`;
   group.add(hairMesh);
 
-  const browGeo = trackDisposable(new THREE.CapsuleGeometry(0.0055, 0.042, 6, 12));
-  browGeo.rotateZ(Math.PI * 0.5);
   const browMat = trackDisposable(
     new THREE.MeshStandardMaterial({
-      color: 0x353439,
-      roughness: 0.72,
-      metalness: 0.12,
+      color: 0x3b2c25,
+      roughness: 0.82,
+      metalness: 0.02,
       transparent: true,
       opacity: 1.0,
     }),
   );
   trackOpacity(browMat, 1.0);
 
-  const browLeftMesh = new THREE.Mesh(browGeo, browMat);
-  browLeftMesh.name = `${name}_browL`;
-  browLeftMesh.position.set(-0.054, 0.328, 0.189);
-  browLeftMesh.rotation.set(0.08, 0.18, 0.06);
-
-  const browRightMesh = new THREE.Mesh(browGeo, browMat);
-  browRightMesh.name = `${name}_browR`;
-  browRightMesh.position.set(0.054, 0.328, 0.189);
-  browRightMesh.rotation.set(0.08, -0.18, -0.06);
+  const makeBrow = (side: -1 | 1): THREE.Mesh => {
+    const p0 = evaluateHeadVertex(side * 0.16, 0.635, false);
+    const p1 = evaluateHeadVertex(side * 0.34, 0.644, false);
+    const p2 = evaluateHeadVertex(side * 0.51, 0.633, false);
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(p0.x, p0.y, p0.z + 0.0045),
+      new THREE.Vector3(p1.x, p1.y, p1.z + 0.0052),
+      new THREE.Vector3(p2.x, p2.y, p2.z + 0.0045),
+    ]);
+    const geo = trackDisposable(new THREE.TubeGeometry(curve, 12, 0.0052, 6, false));
+    const mesh = new THREE.Mesh(geo, browMat);
+    mesh.name = `${name}_${side < 0 ? "browL" : "browR"}`;
+    return mesh;
+  };
+  const browLeftMesh = makeBrow(-1);
+  const browRightMesh = makeBrow(1);
   group.add(browLeftMesh, browRightMesh);
 
-  // 5. Restrained museum draped shoulders & brushed dark plinth with subtle hairline trim
-  const shouldersGeo = trackDisposable(buildSculptedShouldersGeometry());
-  const shouldersMat = trackDisposable(
+  // 5. Muted slate-indigo crewneck technical jacket torso & restrained collar band (high contrast on #0e131e)
+  const torsoGeo = trackDisposable(buildTorsoGeometry());
+  const torsoMat = trackDisposable(
     new THREE.MeshStandardMaterial({
-      color: 0x202733,
-      roughness: 0.68,
-      metalness: 0.22,
+      color: 0x3a4b63,
+      roughness: 0.78,
+      metalness: 0.08,
       transparent: true,
       opacity: 1.0,
     }),
   );
-  trackOpacity(shouldersMat, 1.0);
-  const shouldersMesh = new THREE.Mesh(shouldersGeo, shouldersMat);
-  shouldersMesh.name = `${name}_shoulders`;
-  group.add(shouldersMesh);
+  trackOpacity(torsoMat, 1.0);
+  const torsoMesh = new THREE.Mesh(torsoGeo, torsoMat);
+  torsoMesh.name = `${name}_torso`;
+  group.add(torsoMesh);
 
-  const collarGeo = trackDisposable(new THREE.TorusGeometry(0.094, 0.0065, 10, 32));
-  collarGeo.rotateX(Math.PI * 0.5);
-  const collarMat = trackDisposable(
+  // Crisp bottom cap closing the sculpted torso silhouette cleanly
+  const torsoBaseCapGeo = trackDisposable(new THREE.CircleGeometry(0.288, 44));
+  torsoBaseCapGeo.rotateX(Math.PI * 0.5);
+  const torsoBaseCapMat = trackDisposable(
     new THREE.MeshStandardMaterial({
-      color: accentColorHex,
-      roughness: 0.44,
-      metalness: 0.48,
+      color: 0x2b394c,
+      roughness: 0.72,
+      metalness: 0.14,
       transparent: true,
-      opacity: 0.62,
+      opacity: 1.0,
     }),
   );
-  trackOpacity(collarMat, 0.62);
-  const accentCollarMesh = new THREE.Mesh(collarGeo, collarMat);
+  trackOpacity(torsoBaseCapMat, 1.0);
+  const torsoCap = new THREE.Mesh(torsoBaseCapGeo, torsoBaseCapMat);
+  torsoCap.name = `${name}_torsoBase`;
+  torsoCap.scale.set(1.0, 1.0, 0.51);
+  torsoCap.position.set(0.0, -0.328, 0.0);
+  group.add(torsoCap);
+
+  // Tailored crewneck collar cuff with restrained cyan/lavender trim line (no glowing ring)
+  const neckRibGeo = trackDisposable(new THREE.TorusGeometry(0.094, 0.011, 10, 32));
+  neckRibGeo.rotateX(Math.PI * 0.5);
+  const neckRibMat = trackDisposable(
+    new THREE.MeshStandardMaterial({
+      color: 0x526784,
+      roughness: 0.74,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 1.0,
+    }),
+  );
+  trackOpacity(neckRibMat, 1.0);
+  const neckRibMesh = new THREE.Mesh(neckRibGeo, neckRibMat);
+  neckRibMesh.name = `${name}_collarRib`;
+  neckRibMesh.position.set(0.0, -0.106, 0.008);
+  neckRibMesh.scale.set(1.0, 1.0, 1.05);
+  group.add(neckRibMesh);
+
+  // Subtle woven identity piping along upper chest seam (muted cyan / lavender)
+  const pipingGeo = trackDisposable(new THREE.TorusGeometry(0.101, 0.0036, 8, 36));
+  pipingGeo.rotateX(Math.PI * 0.5);
+  const pipingMat = trackDisposable(
+    new THREE.MeshStandardMaterial({
+      color: accentColorHex,
+      roughness: 0.52,
+      metalness: 0.25,
+      transparent: true,
+      opacity: 0.78,
+    }),
+  );
+  trackOpacity(pipingMat, 0.78);
+  const accentCollarMesh = new THREE.Mesh(pipingGeo, pipingMat);
   accentCollarMesh.name = `${name}_collarAccent`;
-  accentCollarMesh.position.set(0.0, -0.058, 0.008);
-  accentCollarMesh.scale.set(1.0, 1.0, 1.08);
+  accentCollarMesh.position.set(0.0, -0.118, 0.010);
+  accentCollarMesh.scale.set(1.0, 1.0, 1.06);
   group.add(accentCollarMesh);
 
-  const plinthGeo = trackDisposable(new THREE.CylinderGeometry(0.242, 0.258, 0.044, 44));
-  const plinthMat = trackDisposable(
-    new THREE.MeshStandardMaterial({
-      color: 0x161d28,
-      roughness: 0.52,
-      metalness: 0.44,
-      transparent: true,
-      opacity: 1.0,
-    }),
-  );
-  trackOpacity(plinthMat, 1.0);
-  const pedestalBase = new THREE.Mesh(plinthGeo, plinthMat);
-  pedestalBase.name = `${name}_pedestalBase`;
-  pedestalBase.position.set(0.0, -0.332, 0.0);
-  group.add(pedestalBase);
-
-  const ringGeo = trackDisposable(new THREE.TorusGeometry(0.245, 0.0045, 10, 48));
-  ringGeo.rotateX(Math.PI * 0.5);
-  const ringMat = trackDisposable(
-    new THREE.MeshStandardMaterial({
-      color: accentColorHex,
-      emissive: accentColorHex,
-      emissiveIntensity: 0.22,
-      roughness: 0.35,
-      metalness: 0.45,
-      transparent: true,
-      opacity: 0.62,
-    }),
-  );
-  trackOpacity(ringMat, 0.62);
-  const pedestalRingMesh = new THREE.Mesh(ringGeo, ringMat);
-  pedestalRingMesh.name = `${name}_pedestalRing`;
-  pedestalRingMesh.position.set(0.0, -0.309, 0.0);
-  group.add(pedestalRingMesh);
-
-  const youthHairColor = new THREE.Color(0x1f2127);
-  const silverHairColor = new THREE.Color(0xd2dbe5);
-  const youthSkinColor = new THREE.Color(0xcbc4bb);
-  const agedSkinBaseColor = new THREE.Color(0xbcb5ad);
-  const creaseShadowColor = new THREE.Color(0x6d6864);
+  // Dignified warm color palettes (never sick grey skin)
+  const youthHairColor = new THREE.Color(0x3b2c25);
+  const silverHairColor = new THREE.Color(0xcbd1d9);
+  const youthSkinColor = new THREE.Color(0xd8b197);
+  const matureSkinBaseColor = new THREE.Color(0xcfa68c);
+  const creaseWarmPatinaColor = new THREE.Color(0x9e7660);
   const tempColor = new THREE.Color();
 
   let currentAging = evaluateTwinAgingState(INITIAL_AGE_YEARS);
@@ -661,7 +708,7 @@ export function createTwinPortraitBust(
     hairMesh,
     browLeftMesh,
     browRightMesh,
-    pedestalRingMesh,
+    torsoMesh,
     accentCollarMesh,
     getAgingState() {
       return currentAging;
@@ -676,15 +723,15 @@ export function createTwinPortraitBust(
         headMesh.morphTargetInfluences[0] = currentAging.morphInfluence;
       }
 
-      // Skin maturity tone + subtle crease patina
+      // Warm, healthy skin progression + gentle warm taupe patina inside maturity creases
       const headColorAttr = headData.geometry.getAttribute("color") as THREE.BufferAttribute;
       const hArr = headColorAttr.array as Float32Array;
       const cf = currentAging.creaseFactor;
       for (let i = 0; i < headData.creaseWeights.length; i++) {
-        tempColor.copy(youthSkinColor).lerp(agedSkinBaseColor, cf * 0.65);
+        tempColor.copy(youthSkinColor).lerp(matureSkinBaseColor, cf * 0.55);
         const w = headData.creaseWeights[i] * cf;
         if (w > 0.001) {
-          tempColor.lerp(creaseShadowColor, clamp(w * 0.56, 0.0, 0.64));
+          tempColor.lerp(creaseWarmPatinaColor, clamp(w * 0.44, 0.0, 0.48));
         }
         hArr[i * 3] = tempColor.r;
         hArr[i * 3 + 1] = tempColor.g;
@@ -692,12 +739,9 @@ export function createTwinPortraitBust(
       }
       headColorAttr.needsUpdate = true;
 
-      // Also tone ears & eyelids subtly with overall skin warmth
-      earMat.color.copy(youthSkinColor).lerp(agedSkinBaseColor, cf * 0.65);
-      eyeStoneMat.color.setHex(0xb9b2aa).lerp(agedSkinBaseColor, cf * 0.45);
+      earMat.color.copy(youthSkinColor).lerp(matureSkinBaseColor, cf * 0.55);
 
-      // Temple-first hair silvering: Age 46 retains darker crown with emerging silvered temples;
-      // Age 50 shows distinctly brighter silvered temples + frosted salt-and-pepper crown.
+      // Temple-first hair silvering
       const hairColorAttr = hairData.geometry.getAttribute("color") as THREE.BufferAttribute;
       const hairArr = hairColorAttr.array as Float32Array;
       const sf = currentAging.silverFactor;
@@ -710,7 +754,7 @@ export function createTwinPortraitBust(
       }
       hairColorAttr.needsUpdate = true;
 
-      browMat.color.setHex(0x353439).lerp(silverHairColor, sf * 0.46);
+      browMat.color.copy(youthHairColor).lerp(silverHairColor, sf * 0.45);
     },
   };
 }
