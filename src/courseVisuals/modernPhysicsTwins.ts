@@ -4,35 +4,38 @@
  * Course: modern-physics | فیزیک جدید (Theory)
  * Route: /library.html?course=modern-physics
  *
- * Scientific Model (Normalized Flat-Spacetime Units: t in Earth-frame years,
- * x in light-years, c = 1 ly/yr — adapted from Kenneth S. Krane, Modern Physics,
- * 4th ed., Chapter 2, Section 2.6 "The Twin Paradox"):
+ * Visual Narrative ("Two Lives, Two Paths, One Reunion"):
+ *   - Foreground: Two identical museum-grade sculptural human portrait busts
+ *     (Earth Twin on left with Ice Cyan #56d8f5 identity accent; Traveler Twin on
+ *     right with Soft Violet #b3a9ff identity accent), both starting at illustrative
+ *     age 30.0 yr and aging continuously according to their own elapsed proper times
+ *     (Earth: 30 -> 50 yr; Traveler: 30 -> 46 yr; 4.0 yr difference at reunion).
+ *   - Centerpiece: Exact 1:1 scale Minkowski spacetime sculpture with horizontal x (ly),
+ *     vertical ct (yr, c = 1 ly/yr), 45-degree causal birthday light signals, Earth
+ *     vertical worldline A(0,0)->C(0,20), and Traveler broken worldline A->B(6,10)->C(0,20).
+ *   - Tertiary Context: Compact subordinate spatial strip aligned column-for-column
+ *     with the Minkowski x-axis, showing a small contextual Earth globe, turnaround
+ *     beacon, satin-aluminum spacecraft, and active causal light pulses.
  *
- *   - Stationary Earth & distant planet at x = 0 ly and x = 6 ly (Earth inertial frame).
- *   - Traveler spacecraft coasts outbound at +0.6c for t in [0, 10] yr, instantaneously
- *     reverses inertial frame at x = 6 ly, t = 10 yr, and coasts inbound at -0.6c for
- *     t in [10, 20] yr, reuniting at x = 0 ly, t = 20 yr.
- *   - Lorentz factor gamma = 1 / sqrt(1 - 0.6^2) = 1.25 (1/gamma = 0.8).
- *   - Proper times: tau_Earth(t) = t (20 yr at reunion);
- *     tau_Traveler(t) = 0.8 * t (16 yr at reunion). Path-dependent 4-year difference.
- *   - Birthday light signal ledger: Earth emits n = 1..20 signals at t = n yr toward +X
- *     at c = 1 ly/yr. Outbound receives n = 1..4 (f_rec / f_emit = 0.5); inbound receives
- *     n = 5..20 (f_app / f_emit = 2.0), with n = 20 emitted and received at reunion (t = 20).
- *
- * Illustrative conventions explicitly disclosed:
- *   - Planet radii, vertical offsets below the route axis, spacecraft dimensions, and the
- *     brief symbolic 0.50 s attitude yaw blend around turnaround are schematic visual aids.
- *   - The 22-second display loop and departure/reunion editorial holds map to the 20-year
- *     journey deterministically without altering the underlying proper-time physics.
- *   - Flat spacetime special relativity only (no gravity, orbital mechanics, or GR).
+ * Scientific Model (Kenneth S. Krane, Modern Physics, 4th ed., Ch. 2, Sec. 2.6):
+ *   - Flat-spacetime special relativity in Earth's inertial frame (no GR, gravity, or
+ *     preferred absolute rest frame). c = 1 ly/yr, beta = 0.6, gamma = 1.25, d = 6 ly.
+ *   - Equal starting age 30 and subtle stylized aging cues are illustrative editorial
+ *     aids disclosed in documentation; numerical ages and proper times are exact.
  */
 
 import * as THREE from "three";
 export { THREE };
 import type { CourseVisualScene, CourseVisualState } from "./types.js";
+import {
+  createTwinPortraitBust,
+  evaluateTwinAgingState,
+  type TwinAgingState,
+  type TwinPortraitController,
+} from "./twinPortraitBust.js";
 
 // ============================================================================
-// 1. Named Normalized Constants, Anchors, and Display Schedule
+// 1. Named Normalized Constants, Anchors, Aging Parameters & Display Schedule
 // ============================================================================
 
 export interface TwinRelativityConstants {
@@ -86,7 +89,25 @@ export const TWIN_RELATIVITY_CONSTANTS: TwinRelativityConstants = Object.freeze(
   incomingSimultaneousEarthYearsAtTurn: LEG_EARTH_YEARS + BETA * DISTANCE_LY,
 });
 
+export interface TwinAgingConstants {
+  readonly initialAgeYears: number;
+  readonly earthReunionAgeYears: number;
+  readonly travelerReunionAgeYears: number;
+  readonly isIllustrativeStartingAge: boolean;
+}
+
+export const TWIN_AGING_CONSTANTS: TwinAgingConstants = Object.freeze({
+  initialAgeYears: 30.0,
+  earthReunionAgeYears: 30.0 + REUNION_EARTH_YEARS, // 50.0
+  travelerReunionAgeYears: 30.0 + TRAVELER_TOTAL_YEARS, // 46.0
+  isIllustrativeStartingAge: true,
+});
+
 export interface TwinSceneAnchors {
+  readonly minkowskiOriginX: number;
+  readonly minkowskiOriginY: number;
+  readonly minkowskiZ: number;
+  readonly minkowskiScalePerUnit: number;
   readonly sourceX: number;
   readonly destinationX: number;
   readonly lyToScene: number;
@@ -97,55 +118,59 @@ export interface TwinSceneAnchors {
   readonly earthCenterY: number;
   readonly earthCenterZ: number;
   readonly earthRadius: number;
-  readonly earthAtmosphereRadius: number;
-  readonly destinationCenterX: number;
-  readonly destinationCenterY: number;
-  readonly destinationCenterZ: number;
-  readonly destinationRadius: number;
-  readonly destinationAtmosphereRadius: number;
+  readonly shipScale: number;
   readonly shipLength: number;
   readonly shipHalfLength: number;
-  readonly shipMaxHalfHeight: number;
-  readonly clockLeftX: number;
-  readonly clockRightX: number;
-  readonly clockY: number;
-  readonly clockZ: number;
-  readonly clockPlaneWidth: number;
-  readonly clockPlaneHeight: number;
+  readonly earthBustX: number;
+  readonly travelerBustX: number;
+  readonly bustY: number;
+  readonly bustZ: number;
+  readonly bustYawRad: number;
+  readonly readoutLeftX: number;
+  readonly readoutRightX: number;
+  readonly readoutY: number;
+  readonly readoutZ: number;
+  readonly comparisonBarY: number;
 }
 
-const SOURCE_X = -2.1;
-const LY_TO_SCENE = 0.7;
-const DESTINATION_X = SOURCE_X + LY_TO_SCENE * DISTANCE_LY; // +2.10
-const ROUTE_Y = 0.28;
-const ROUTE_Z = 0.0;
+// Equal metric scale on Minkowski x (ly) and ct (yr) -> light signals are exact 45 deg
+const MINKOWSKI_SCALE = 0.068;
+const MINKOWSKI_ORIGIN_X = -0.205;
+const MINKOWSKI_ORIGIN_Y = -0.32;
+const SOURCE_X = MINKOWSKI_ORIGIN_X; // -0.205 (column-aligned with x=0 on Minkowski)
+const DESTINATION_X = SOURCE_X + MINKOWSKI_SCALE * DISTANCE_LY; // +0.203 (column-aligned with x=6)
+const ROUTE_Y = -0.60;
+const ROUTE_Z = 0.04;
+const SHIP_SCALE = 0.25;
 
 export const TWIN_SCENE_ANCHORS: TwinSceneAnchors = Object.freeze({
+  minkowskiOriginX: MINKOWSKI_ORIGIN_X,
+  minkowskiOriginY: MINKOWSKI_ORIGIN_Y,
+  minkowskiZ: -0.02,
+  minkowskiScalePerUnit: MINKOWSKI_SCALE,
   sourceX: SOURCE_X,
   destinationX: DESTINATION_X,
-  lyToScene: LY_TO_SCENE,
-  routeLengthScene: DESTINATION_X - SOURCE_X, // 4.20
+  lyToScene: MINKOWSKI_SCALE,
+  routeLengthScene: DESTINATION_X - SOURCE_X,
   routeY: ROUTE_Y,
   routeZ: ROUTE_Z,
   earthCenterX: SOURCE_X,
-  earthCenterY: -0.58,
+  earthCenterY: ROUTE_Y - 0.125,
   earthCenterZ: 0.0,
-  earthRadius: 0.58,
-  earthAtmosphereRadius: 0.6,
-  destinationCenterX: DESTINATION_X,
-  destinationCenterY: -0.58,
-  destinationCenterZ: 0.0,
-  destinationRadius: 0.42,
-  destinationAtmosphereRadius: 0.44,
-  shipLength: 0.64,
-  shipHalfLength: 0.32,
-  shipMaxHalfHeight: 0.148,
-  clockLeftX: -1.25,
-  clockRightX: 1.25,
-  clockY: -1.58,
-  clockZ: 0.2,
-  clockPlaneWidth: 2.04,
-  clockPlaneHeight: 0.74,
+  earthRadius: 0.068,
+  shipScale: SHIP_SCALE,
+  shipLength: 0.64 * SHIP_SCALE,
+  shipHalfLength: 0.32 * SHIP_SCALE,
+  earthBustX: -1.10,
+  travelerBustX: 1.10,
+  bustY: 0.23,
+  bustZ: 0.16,
+  bustYawRad: 0.18,
+  readoutLeftX: -1.10,
+  readoutRightX: 1.10,
+  readoutY: -0.45,
+  readoutZ: 0.24,
+  comparisonBarY: -0.98,
 });
 
 export interface TwinDisplaySchedule {
@@ -181,7 +206,7 @@ export const TWIN_DISPLAY_SCHEDULE: TwinDisplaySchedule = Object.freeze({
 });
 
 // ============================================================================
-// 2. Pure Physical Model, Birthday Signal Ledger, and Display Sampler
+// 2. Pure Physical Model, Ages, Signal Ledger & Display Sampler
 // ============================================================================
 
 export type TwinLeg = "departure" | "outbound" | "turnaround" | "inbound" | "reunion";
@@ -218,6 +243,8 @@ export interface TwinFlightSample {
   readonly earthTimeYears: number;
   readonly earthElapsedYears: number;
   readonly travelerElapsedYears: number;
+  readonly earthAgeYears: number;
+  readonly travelerAgeYears: number;
   readonly xLy: number;
   readonly sceneX: number;
   readonly signedVelocityBeta: number;
@@ -254,6 +281,17 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 export function mapLightYearsToScene(xLy: number): number {
   if (!Number.isFinite(xLy)) return TWIN_SCENE_ANCHORS.sourceX;
   return TWIN_SCENE_ANCHORS.sourceX + TWIN_SCENE_ANCHORS.lyToScene * xLy;
+}
+
+export function mapMinkowskiToScene(xLy: number, tYears: number): { x: number; y: number; z: number } {
+  const a = TWIN_SCENE_ANCHORS;
+  const sx = Number.isFinite(xLy) ? xLy : 0.0;
+  const st = Number.isFinite(tYears) ? tYears : 0.0;
+  return {
+    x: a.minkowskiOriginX + a.minkowskiScalePerUnit * sx,
+    y: a.minkowskiOriginY + a.minkowskiScalePerUnit * st,
+    z: a.minkowskiZ,
+  };
 }
 
 export function eventAnchor(xLy: number): { x: number; y: number; z: number } {
@@ -330,13 +368,23 @@ export function getTwinProperTimes(earthTimeYears: number): {
   };
 }
 
+export function getTwinAges(earthTimeYears: number): {
+  earthAgeYears: number;
+  travelerAgeYears: number;
+} {
+  const proper = getTwinProperTimes(earthTimeYears);
+  return {
+    earthAgeYears: TWIN_AGING_CONSTANTS.initialAgeYears + proper.earthElapsedYears,
+    travelerAgeYears: TWIN_AGING_CONSTANTS.initialAgeYears + proper.travelerElapsedYears,
+  };
+}
+
 export function createBirthdaySignalLedger(): readonly BirthdaySignalEntry[] {
   const c = TWIN_RELATIVITY_CONSTANTS;
   const entries: BirthdaySignalEntry[] = [];
 
   for (let n = 1; n <= c.birthdaySignalCount; n++) {
     const emitTimeYears = n;
-    // Outbound intersection: t - n = 0.6 * t => t = n / 0.4 = 2.5 * n (valid for n = 1..4)
     if (n <= c.outboundReceivedCount) {
       const arrivalTimeYears = emitTimeYears / (1.0 - c.beta);
       entries.push(
@@ -351,7 +399,6 @@ export function createBirthdaySignalLedger(): readonly BirthdaySignalEntry[] {
         }),
       );
     } else {
-      // Inbound intersection: t - n = 0.6 * (20 - t) => t = (n + 12) / 1.6
       const arrivalTimeYears =
         (emitTimeYears + c.beta * c.reunionEarthYears) / (1.0 + c.beta);
       const arrivalXLy = Math.max(0.0, c.beta * (c.reunionEarthYears - arrivalTimeYears));
@@ -403,6 +450,7 @@ export function sampleTwinFlight(earthTimeYears: number): TwinFlightSample {
 
   const world = getTwinWorldlinePosition(t);
   const proper = getTwinProperTimes(t);
+  const ages = getTwinAges(t);
 
   let emittedCount = 0;
   let receivedCount = 0;
@@ -414,7 +462,6 @@ export function sampleTwinFlight(earthTimeYears: number): TwinFlightSample {
     if (isEmitted) emittedCount += 1;
     if (isReceived) receivedCount += 1;
 
-    // Visible strictly while emit <= t < arrival (n=20 has zero flight duration)
     if (isEmitted && !isReceived) {
       const xLy = clamp(t - sig.emitTimeYears, 0.0, world.xLy);
       activeSignals.push({
@@ -428,7 +475,6 @@ export function sampleTwinFlight(earthTimeYears: number): TwinFlightSample {
     }
   }
 
-  // Optional turnaround announcement check (from B=(6, 10) back toward Earth at c = -1)
   let turnaroundAnnouncementXLy: number | null = null;
   let turnaroundAnnouncementReceived = false;
   if (t >= c.legEarthYears - EPS) {
@@ -447,6 +493,8 @@ export function sampleTwinFlight(earthTimeYears: number): TwinFlightSample {
     earthTimeYears: t,
     earthElapsedYears: proper.earthElapsedYears,
     travelerElapsedYears: proper.travelerElapsedYears,
+    earthAgeYears: ages.earthAgeYears,
+    travelerAgeYears: ages.travelerAgeYears,
     xLy: world.xLy,
     sceneX: mapLightYearsToScene(world.xLy),
     signedVelocityBeta: world.signedVelocityBeta,
@@ -496,7 +544,6 @@ export function sampleTwinCycle(displaySeconds: number): TwinCycleSample {
 
   const flight = sampleTwinFlight(earthTimeYears);
 
-  // Symbolic yaw around Y: 0 (facing +X) -> -PI (facing -X via front +Z)
   const turnStart = s.turnaroundDisplayS - s.yawBlendHalfWindowS;
   const turnEnd = s.turnaroundDisplayS + s.yawBlendHalfWindowS;
   let shipYawRad = 0.0;
@@ -506,7 +553,6 @@ export function sampleTwinCycle(displaySeconds: number): TwinCycleSample {
     shipYawRad = -Math.PI * smoothstep(turnStart, turnEnd, d);
   }
 
-  // Bounded editorial reception glint envelope centered on ship reference point
   let glintAccum = 0.0;
   if (d >= s.departureHoldEndS && d < s.fadeOutStartS) {
     for (const sig of FROZEN_BIRTHDAY_LEDGER) {
@@ -520,7 +566,6 @@ export function sampleTwinCycle(displaySeconds: number): TwinCycleSample {
   }
   const receptionGlint = clamp(glintAccum, 0.0, 1.0);
 
-  // Brief bounded glow on turnaround marker around d = 9.5
   const distTurn = Math.abs(d - s.turnaroundDisplayS);
   const turnaroundMarkerGlow =
     distTurn < 0.45 ? 1.0 - smoothstep(0.0, 0.45, distTurn) : 0.0;
@@ -539,181 +584,69 @@ export function sampleTwinCycle(displaySeconds: number): TwinCycleSample {
 }
 
 // ============================================================================
-// 3. Deterministic Procedural Textures (No External Network Requests)
+// 3. Deterministic Procedural Earth Emblem Texture & Crisp English Label Planes
 // ============================================================================
 
-function createEarthTexture(): THREE.CanvasTexture {
-  const w = 512;
-  const h = 256;
+function createCompactEarthTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 128;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d")!;
 
-  // Deep muted ocean gradient
   const oceanGrad = ctx.createLinearGradient(0, 0, 0, h);
   oceanGrad.addColorStop(0.0, "#244d6d");
-  oceanGrad.addColorStop(0.2, "#193e5c");
   oceanGrad.addColorStop(0.5, "#173954");
-  oceanGrad.addColorStop(0.8, "#193e5c");
   oceanGrad.addColorStop(1.0, "#244d6d");
   ctx.fillStyle = oceanGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // Helper to draw smooth closed spline continents (non-cartographic illustrative shapes)
-  const drawSmoothContinent = (
-    pts: ReadonlyArray<readonly [number, number]>,
-    fill: string,
-    stroke?: string,
-  ) => {
-    if (pts.length < 3) return;
+  const drawSmooth = (pts: ReadonlyArray<readonly [number, number]>, fill: string) => {
     ctx.beginPath();
     const n = pts.length;
-    const mid0x = ((pts[n - 1][0] + pts[0][0]) * 0.5) * w;
-    const mid0y = ((pts[n - 1][1] + pts[0][1]) * 0.5) * h;
-    ctx.moveTo(mid0x, mid0y);
+    ctx.moveTo(((pts[n - 1][0] + pts[0][0]) * 0.5) * w, ((pts[n - 1][1] + pts[0][1]) * 0.5) * h);
     for (let i = 0; i < n; i++) {
-      const pCurr = pts[i];
-      const pNext = pts[(i + 1) % n];
-      const mx = ((pCurr[0] + pNext[0]) * 0.5) * w;
-      const my = ((pCurr[1] + pNext[1]) * 0.5) * h;
-      ctx.quadraticCurveTo(pCurr[0] * w, pCurr[1] * h, mx, my);
+      const a = pts[i];
+      const b = pts[(i + 1) % n];
+      ctx.quadraticCurveTo(a[0] * w, a[1] * h, ((a[0] + b[0]) * 0.5) * w, ((a[1] + b[1]) * 0.5) * h);
     }
     ctx.closePath();
-    if (stroke) {
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = 5;
-      ctx.stroke();
-    }
     ctx.fillStyle = fill;
     ctx.fill();
   };
 
-  // Stylized landmass shapes arranged so u ≈ 0.25 (+Z front hemisphere) shows Atlantic, Americas & Afro-Eurasia cleanly
-  const shelfColor = "rgba(46, 98, 120, 0.42)";
-  const landColor = "#3c6958";
-  const highlandColor = "#4b7b63";
-
-  // Americas (left-center of front hemisphere)
-  drawSmoothContinent(
+  drawSmooth(
     [
-      [0.09, 0.19],
-      [0.16, 0.18],
-      [0.19, 0.26],
-      [0.17, 0.36],
-      [0.14, 0.43],
-      [0.18, 0.49],
-      [0.22, 0.57],
-      [0.19, 0.7],
-      [0.16, 0.79],
-      [0.13, 0.69],
-      [0.14, 0.55],
-      [0.11, 0.44],
-      [0.08, 0.33],
+      [0.1, 0.2],
+      [0.18, 0.21],
+      [0.16, 0.42],
+      [0.21, 0.59],
+      [0.16, 0.77],
+      [0.11, 0.48],
     ],
-    landColor,
-    shelfColor,
+    "#3d6b59",
   );
-  drawSmoothContinent(
-    [
-      [0.11, 0.23],
-      [0.16, 0.24],
-      [0.15, 0.35],
-      [0.11, 0.32],
-    ],
-    highlandColor,
-  );
-
-  // Greenland accent
-  drawSmoothContinent(
-    [
-      [0.21, 0.12],
-      [0.25, 0.11],
-      [0.26, 0.17],
-      [0.22, 0.18],
-    ],
-    "#5d857b",
-  );
-
-  // Europe + Africa (center of front hemisphere, visible cleanly on +Z)
-  drawSmoothContinent(
+  drawSmooth(
     [
       [0.27, 0.22],
-      [0.36, 0.19],
-      [0.39, 0.26],
-      [0.35, 0.33],
-      [0.28, 0.34],
-      [0.26, 0.28],
+      [0.37, 0.2],
+      [0.4, 0.34],
+      [0.38, 0.58],
+      [0.33, 0.71],
+      [0.28, 0.46],
     ],
-    landColor,
-    shelfColor,
+    "#447460",
   );
-  drawSmoothContinent(
+  drawSmooth(
     [
-      [0.27, 0.37],
-      [0.36, 0.36],
-      [0.41, 0.46],
-      [0.38, 0.6],
-      [0.34, 0.72],
-      [0.3, 0.66],
-      [0.29, 0.52],
-      [0.25, 0.45],
+      [0.42, 0.2],
+      [0.62, 0.22],
+      [0.58, 0.42],
+      [0.45, 0.38],
     ],
-    landColor,
-    shelfColor,
+    "#3d6b59",
   );
-  drawSmoothContinent(
-    [
-      [0.3, 0.42],
-      [0.36, 0.43],
-      [0.35, 0.56],
-      [0.31, 0.53],
-    ],
-    highlandColor,
-  );
-
-  // Asia + Australia (extending toward +X / rear hemisphere)
-  drawSmoothContinent(
-    [
-      [0.38, 0.19],
-      [0.54, 0.18],
-      [0.64, 0.25],
-      [0.62, 0.38],
-      [0.53, 0.44],
-      [0.44, 0.4],
-      [0.39, 0.32],
-    ],
-    landColor,
-    shelfColor,
-  );
-  drawSmoothContinent(
-    [
-      [0.56, 0.58],
-      [0.65, 0.58],
-      [0.67, 0.68],
-      [0.6, 0.71],
-      [0.55, 0.66],
-    ],
-    highlandColor,
-    shelfColor,
-  );
-
-  // Subtle translucent atmospheric cloud wisps
-  ctx.fillStyle = "rgba(214, 232, 245, 0.08)";
-  ctx.beginPath();
-  ctx.ellipse(w * 0.24, h * 0.38, 56, 8, -0.18, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(w * 0.35, h * 0.62, 48, 7, 0.15, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(w * 0.17, h * 0.52, 40, 6, -0.1, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Restrained polar ice caps
-  ctx.fillStyle = "rgba(176, 206, 224, 0.45)";
-  ctx.fillRect(0, 0, w, Math.round(h * 0.08));
-  ctx.fillRect(0, Math.round(h * 0.91), w, Math.round(h * 0.09));
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -726,122 +659,34 @@ function createEarthTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createDestinationTexture(): THREE.CanvasTexture {
-  const w = 512;
-  const h = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-
-  const img = ctx.createImageData(w, h);
-  const data = img.data;
-  for (let y = 0; y < h; y++) {
-    const v = y / h;
-    const lat = (v - 0.5) * Math.PI;
-    const band = Math.sin(lat * 7.0) * 0.5 + Math.cos(lat * 3.0) * 0.3;
-    for (let x = 0; x < w; x++) {
-      const u = (x / w) * Math.PI * 2.0;
-      const mottle =
-        Math.sin(u * 2.0 + lat * 4.0) * 0.35 +
-        Math.cos(u * 3.0 - lat * 5.0) * 0.25 +
-        Math.sin(u * 5.0 + 1.1) * 0.15;
-      const tone = clamp(0.52 + band * 0.12 + mottle * 0.11, 0.22, 0.85);
-      const idx = (y * w + x) * 4;
-      // Warm dusty archive stone / ochre palette
-      data[idx] = Math.round(108 + tone * 88);
-      data[idx + 1] = Math.round(92 + tone * 72);
-      data[idx + 2] = Math.round(70 + tone * 52);
-      data[idx + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.generateMipmaps = true;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
+export interface RenderedLabelSnapshot {
+  readonly earthTitle: string;
+  readonly earthAgeText: string;
+  readonly earthProperText: string;
+  readonly travelerTitle: string;
+  readonly travelerAgeText: string;
+  readonly travelerProperText: string;
+  readonly comparisonText: string;
+  readonly axisXLabel: string;
+  readonly axisTLabel: string;
 }
 
-function createAtmosphereMaterial(
-  colorHex: number,
-  maxAlpha: number,
-  power: number,
-): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uColor: { value: new THREE.Color(colorHex) },
-      uMaxAlpha: { value: maxAlpha },
-      uPower: { value: power },
-      uOpacity: { value: 1.0 },
-    },
-    vertexShader: `
-      varying vec3 vNormalView;
-      varying vec3 vViewPos;
-      void main() {
-        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-        vViewPos = -mvPos.xyz;
-        vNormalView = normalize(normalMatrix * normal);
-        gl_Position = projectionMatrix * mvPos;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uColor;
-      uniform float uMaxAlpha;
-      uniform float uPower;
-      uniform float uOpacity;
-      varying vec3 vNormalView;
-      varying vec3 vViewPos;
-      void main() {
-        float ndotv = clamp(dot(normalize(vNormalView), normalize(vViewPos)), 0.0, 1.0);
-        float rim = pow(1.0 - ndotv, uPower);
-        gl_FragColor = vec4(uColor, rim * uMaxAlpha * uOpacity);
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.FrontSide,
-  });
-}
-
-// ============================================================================
-// 4. Scoped Clock Readout Plane Helper (No Per-Frame Allocation)
-// ============================================================================
-
-interface ClockReadoutController {
+interface TwinReadoutPlane {
   readonly mesh: THREE.Mesh;
   readonly material: THREE.MeshBasicMaterial;
   readonly texture: THREE.CanvasTexture;
-  update(
-    years: number,
-    progressRatio: number,
-    opacity: number,
-    extraNote: string,
-    force?: boolean,
-  ): void;
+  getLastStrings(): { title: string; ageText: string; properText: string };
+  update(ageYears: number, properYears: number, opacity: number, force?: boolean): void;
 }
 
-const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"] as const;
-
-function toPersianDigits(val: number | string): string {
-  return String(val).replace(/\d/g, (d) => PERSIAN_DIGITS[Number(d)] ?? d);
-}
-
-function createClockReadout(
+function createTwinReadoutPlane(
   name: string,
-  titleFa: string,
+  titleEn: string,
   accentHex: string,
-  accentGlowRgba: string,
   trackDisposable: <T extends { dispose: () => void }>(res: T) => T,
-): ClockReadoutController {
-  const widthPx = 560;
-  const heightPx = 212;
+): TwinReadoutPlane {
+  const widthPx = 480;
+  const heightPx = 190;
   const canvas = document.createElement("canvas");
   canvas.width = widthPx;
   canvas.height = heightPx;
@@ -853,12 +698,7 @@ function createClockReadout(
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
 
-  const geometry = trackDisposable(
-    new THREE.PlaneGeometry(
-      TWIN_SCENE_ANCHORS.clockPlaneWidth,
-      TWIN_SCENE_ANCHORS.clockPlaneHeight,
-    ),
-  );
+  const geometry = trackDisposable(new THREE.PlaneGeometry(0.96, 0.38));
   const material = trackDisposable(
     new THREE.MeshBasicMaterial({
       map: texture,
@@ -871,73 +711,237 @@ function createClockReadout(
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = name;
 
-  let lastValueKey = "";
+  const isEarth = titleEn.startsWith("EARTH");
+  const symbol = isEarth ? "\u03c4E" : "\u03c4T";
 
-  const draw = (years: number, progressRatio: number, extraNote: string) => {
+  let lastKey = "";
+  let lastAgeText = "Age 30.0";
+  let lastProperText = `${symbol} = 0.0 yr`;
+
+  const draw = (ageText: string, properText: string) => {
     ctx.clearRect(0, 0, widthPx, heightPx);
-
-    const cx = widthPx * 0.5;
-    // Title row (Persian label, clean Vazirmatn)
+    ctx.direction = "ltr";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.direction = "rtl";
-    ctx.font = "600 32px Vazirmatn, Tahoma, sans-serif";
+
+    // Identity label
+    ctx.font = '600 28px "Segoe UI", system-ui, -apple-system, sans-serif';
     ctx.fillStyle = accentHex;
-    ctx.fillText(titleFa, cx, 32);
+    ctx.fillText(titleEn, widthPx * 0.5, 34);
 
-    // Subtle hairline separator & progress fill (unboxed, observatory instrument style)
-    const barW = 320;
-    const barX = cx - barW * 0.5;
-    const barY = 60;
-    ctx.fillStyle = "rgba(180, 206, 232, 0.16)";
-    ctx.fillRect(barX, barY, barW, 3);
-    ctx.fillStyle = accentHex;
-    ctx.fillRect(barX, barY, Math.round(barW * clamp(progressRatio, 0, 1)), 3);
-
-    // Subtle tiny tick marks at bar ends
-    ctx.fillStyle = "rgba(180, 206, 232, 0.35)";
-    ctx.fillRect(barX, barY - 3, 2, 9);
-    ctx.fillRect(barX + barW - 2, barY - 3, 2, 9);
-
-    // Main tabular elapsed-time readout (explicit LTR)
-    ctx.direction = "ltr";
-    const valueStr = `${years.toFixed(1)} y`;
-    ctx.font = '700 72px Consolas, "SF Mono", ui-monospace, monospace';
-    ctx.shadowColor = accentGlowRgba;
-    ctx.shadowBlur = 12;
+    // Primary age readout
+    ctx.font = '700 54px Consolas, "SF Mono", ui-monospace, monospace';
     ctx.fillStyle = "#f2f5fa";
-    ctx.fillText(valueStr, cx, 122);
-    ctx.shadowBlur = 0;
+    ctx.fillText(ageText, widthPx * 0.5, 96);
 
-    // Quiet pure-Persian status / difference note (RTL isolated)
-    if (extraNote) {
-      ctx.direction = "rtl";
-      ctx.font = "500 25px Vazirmatn, Tahoma, sans-serif";
-      ctx.fillStyle = "#b4c3d4";
-      ctx.fillText(extraNote, cx, 182);
-    }
+    // Proper elapsed time
+    ctx.font = '500 30px Consolas, "SF Mono", ui-monospace, monospace';
+    ctx.fillStyle = "#a8b8c9";
+    ctx.fillText(properText, widthPx * 0.5, 152);
   };
 
   return {
     mesh,
     material,
     texture,
-    update(years, progressRatio, opacity, extraNote, force = false) {
+    getLastStrings() {
+      return { title: titleEn, ageText: lastAgeText, properText: lastProperText };
+    },
+    update(ageYears, properYears, opacity, force = false) {
       material.opacity = opacity;
-      const quantizedProgress = Math.round(clamp(progressRatio, 0, 1) * 160);
-      const formatted = years.toFixed(1);
-      const key = `${formatted}|${quantizedProgress}|${extraNote}`;
-      if (force || key !== lastValueKey) {
-        lastValueKey = key;
-        draw(Number(formatted), progressRatio, extraNote);
+      const ageText = `Age ${ageYears.toFixed(1)}`;
+      const properText = `${symbol} = ${properYears.toFixed(1)} yr`;
+      const key = `${ageText}|${properText}`;
+      if (force || key !== lastKey) {
+        lastKey = key;
+        lastAgeText = ageText;
+        lastProperText = properText;
+        draw(ageText, properText);
         texture.needsUpdate = true;
       }
     },
   };
 }
 
+interface ComparisonFooterPlane {
+  readonly mesh: THREE.Mesh;
+  readonly material: THREE.MeshBasicMaterial;
+  readonly texture: THREE.CanvasTexture;
+  getLastText(): string;
+  update(sample: TwinCycleSample, force?: boolean): void;
+}
+
+function createComparisonFooterPlane(
+  trackDisposable: <T extends { dispose: () => void }>(res: T) => T,
+): ComparisonFooterPlane {
+  const widthPx = 920;
+  const heightPx = 156;
+  const canvas = document.createElement("canvas");
+  canvas.width = widthPx;
+  canvas.height = heightPx;
+  const ctx = canvas.getContext("2d")!;
+
+  const texture = trackDisposable(new THREE.CanvasTexture(canvas));
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+
+  const geometry = trackDisposable(new THREE.PlaneGeometry(2.36, 0.4));
+  const material = trackDisposable(
+    new THREE.MeshBasicMaterial({
+      map: texture,
+      transparent: true,
+      opacity: 1.0,
+      toneMapped: false,
+      depthWrite: false,
+    }),
+  );
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = "sharedComparisonFooter";
+
+  let lastKey = "";
+  let lastCaption = "Earth-frame comparison";
+
+  const draw = (
+    earthElapsed: number,
+    travelerElapsed: number,
+    caption: string,
+    isReunion: boolean,
+  ) => {
+    ctx.clearRect(0, 0, widthPx, heightPx);
+    ctx.direction = "ltr";
+
+    // Single shared physical denominator (20.0 yr) -> Earth fills 100%, Traveler fills 80% at reunion
+    const denom = TWIN_RELATIVITY_CONSTANTS.reunionEarthYears;
+    const barLeft = 170;
+    const barMaxW = 580;
+    const earthW = Math.round(barMaxW * clamp(earthElapsed / denom, 0.0, 1.0));
+    const travW = Math.round(barMaxW * clamp(travelerElapsed / denom, 0.0, 1.0));
+
+    ctx.textBaseline = "middle";
+    ctx.font = '600 22px Consolas, "SF Mono", ui-monospace, monospace';
+
+    // Row 1: Earth shared-scale proper time bar
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#56d8f5";
+    ctx.fillText("\u03c4E", barLeft - 18, 28);
+    ctx.fillStyle = "rgba(180, 206, 232, 0.14)";
+    ctx.fillRect(barLeft, 23, barMaxW, 10);
+    ctx.fillStyle = "#56d8f5";
+    ctx.fillRect(barLeft, 23, Math.max(2, earthW), 10);
+
+    // Row 2: Traveler shared-scale proper time bar (identical denominator = 20 yr)
+    ctx.fillStyle = "#b3a9ff";
+    ctx.fillText("\u03c4T", barLeft - 18, 56);
+    ctx.fillStyle = "rgba(180, 206, 232, 0.14)";
+    ctx.fillRect(barLeft, 51, barMaxW, 10);
+    ctx.fillStyle = "#b3a9ff";
+    ctx.fillRect(barLeft, 51, Math.max(2, travW), 10);
+
+    // 4-yr gap bracket cue at reunion
+    if (isReunion && earthW > travW + 4) {
+      ctx.strokeStyle = "rgba(200, 190, 168, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(barLeft + travW, 65);
+      ctx.lineTo(barLeft + earthW, 65);
+      ctx.stroke();
+    }
+
+    // Scale label on right
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#a8b8c9";
+    ctx.fillText("20 yr", barLeft + barMaxW + 16, 42);
+
+    // Primary comparison / reunion caption
+    ctx.textAlign = "center";
+    ctx.font = isReunion
+      ? '600 30px "Segoe UI", system-ui, -apple-system, sans-serif'
+      : '500 26px "Segoe UI", system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = isReunion ? "#f2f5fa" : "#a8b8c9";
+    ctx.fillText(caption, widthPx * 0.5, 114);
+  };
+
+  return {
+    mesh,
+    material,
+    texture,
+    getLastText() {
+      return lastCaption;
+    },
+    update(sample, force = false) {
+      material.opacity = sample.opacity;
+      const isReunion = sample.isReunionEvent || sample.phase === "fade-out";
+      const diff = sample.earthElapsedYears - sample.travelerElapsedYears;
+      const caption = isReunion
+        ? `Reunion: \u0394\u03c4 = ${diff.toFixed(1)} yr  (Age ${sample.earthAgeYears.toFixed(0)} vs ${sample.travelerAgeYears.toFixed(0)})`
+        : "Earth-frame comparison";
+      const qE = Math.round(sample.earthElapsedYears * 10);
+      const qT = Math.round(sample.travelerElapsedYears * 10);
+      const key = `${qE}|${qT}|${isReunion ? 1 : 0}`;
+      if (force || key !== lastKey) {
+        lastKey = key;
+        lastCaption = caption;
+        draw(sample.earthElapsedYears, sample.travelerElapsedYears, caption, isReunion);
+        texture.needsUpdate = true;
+      }
+    },
+  };
+}
+
+function createStaticTextPlane(
+  name: string,
+  text: string,
+  widthWorld: number,
+  heightWorld: number,
+  canvasW: number,
+  canvasH: number,
+  fontCss: string,
+  colorHex: string,
+  align: CanvasTextAlign,
+  trackDisposable: <T extends { dispose: () => void }>(res: T) => T,
+  trackOpacity: (mat: THREE.Material, baseOpacity: number) => void,
+  baseOpacity = 0.9,
+): THREE.Mesh {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvasW;
+  canvas.height = canvasH;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, canvasW, canvasH);
+  ctx.direction = "ltr";
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  ctx.font = fontCss;
+  ctx.fillStyle = colorHex;
+  const x = align === "center" ? canvasW * 0.5 : align === "right" ? canvasW - 6 : 6;
+  ctx.fillText(text, x, canvasH * 0.5);
+
+  const tex = trackDisposable(new THREE.CanvasTexture(canvas));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+
+  const geo = trackDisposable(new THREE.PlaneGeometry(widthWorld, heightWorld));
+  const mat = trackDisposable(
+    new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      opacity: baseOpacity,
+      toneMapped: false,
+      depthWrite: false,
+    }),
+  );
+  trackOpacity(mat, baseOpacity);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = name;
+  return mesh;
+}
+
 // ============================================================================
-// 5. Diagnostics & Public Scene Contract
+// 4. Diagnostics & Public Scene Contract
 // ============================================================================
 
 export interface TwinLandmarkNDC {
@@ -986,6 +990,26 @@ export interface TwinFramingDiagnostics {
 export interface TwinGeometryDiagnostics {
   readonly earthStationWorld: { x: number; y: number; z: number };
   readonly destinationStationWorld: { x: number; y: number; z: number };
+  readonly minkowskiEventsWorld: {
+    readonly A: { x: number; y: number; z: number };
+    readonly B: { x: number; y: number; z: number };
+    readonly C: { x: number; y: number; z: number };
+  };
+  readonly minkowskiCurrentMarkersWorld: {
+    readonly earth: { x: number; y: number; z: number };
+    readonly traveler: { x: number; y: number; z: number };
+  };
+  readonly twinPortraits: {
+    readonly earthBustWorld: { x: number; y: number; z: number };
+    readonly travelerBustWorld: { x: number; y: number; z: number };
+    readonly earthAging: TwinAgingState;
+    readonly travelerAging: TwinAgingState;
+    readonly earthMorphInfluence: number;
+    readonly travelerMorphInfluence: number;
+    readonly earthHairColorHex: string;
+    readonly travelerHairColorHex: string;
+  };
+  readonly renderedLabels: RenderedLabelSnapshot;
   readonly shipRootWorld: { x: number; y: number; z: number };
   readonly shipYawRad: number;
   readonly shipBoundsWorld: {
@@ -996,23 +1020,7 @@ export interface TwinGeometryDiagnostics {
     minZ: number;
     maxZ: number;
   };
-  readonly earthBoundsWorld: {
-    minX: number;
-    maxX: number;
-    minY: number;
-    maxY: number;
-    minZ: number;
-    maxZ: number;
-  };
-  readonly destinationBoundsWorld: {
-    minX: number;
-    maxX: number;
-    minY: number;
-    maxY: number;
-    minZ: number;
-    maxZ: number;
-  };
-  readonly minVerticalClearanceToPlanets: number;
+  readonly minVerticalClearanceToEarth: number;
   readonly hullToNozzleGapX: number;
   readonly canopyInsideHullBounds: boolean;
   readonly activePulseMeshCount: number;
@@ -1042,8 +1050,13 @@ interface PulseSlot {
   readonly trailMat: THREE.MeshBasicMaterial;
 }
 
+interface RaySlot {
+  readonly mesh: THREE.Mesh;
+  readonly mat: THREE.MeshBasicMaterial;
+}
+
 // ============================================================================
-// 6. Main Scoped Scene Class: ModernPhysicsTwinsScene
+// 5. Main Scoped Scene Class: ModernPhysicsTwinsScene
 // ============================================================================
 
 export class ModernPhysicsTwinsScene implements CourseVisualScene {
@@ -1051,13 +1064,14 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
   private readonly scene = new THREE.Scene();
   private readonly rootGroup = new THREE.Group();
   private readonly lightingGroup = new THREE.Group();
-  private readonly planetsGroup = new THREE.Group();
-  private readonly routeGroup = new THREE.Group();
+  private readonly portraitsGroup = new THREE.Group();
+  private readonly minkowskiGroup = new THREE.Group();
+  private readonly spatialStripGroup = new THREE.Group();
   private readonly shipGroup = new THREE.Group();
   private readonly pulsesGroup = new THREE.Group();
-  private readonly clocksGroup = new THREE.Group();
+  private readonly readoutsGroup = new THREE.Group();
 
-  private camera = new THREE.OrthographicCamera(-3.2, 3.2, 1.8, -1.8, 0.5, 30.0);
+  private camera = new THREE.OrthographicCamera(-2.0, 2.0, 1.4, -1.4, 0.5, 30.0);
   private readonly cameraTarget = new THREE.Vector3();
   private renderer: THREE.WebGLRenderer | null = null;
   private canvas: HTMLCanvasElement | null = null;
@@ -1066,23 +1080,31 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
   private readonly disposables: Array<{ dispose: () => void }> = [];
   private readonly opacityMaterials: Array<{ mat: THREE.Material; baseOpacity: number }> = [];
 
-  private earthMesh: THREE.Mesh | null = null;
-  private earthAtmoMat: THREE.ShaderMaterial | null = null;
-  private destMesh: THREE.Mesh | null = null;
-  private destAtmoMat: THREE.ShaderMaterial | null = null;
-  private turnMarkerRingMat: THREE.MeshBasicMaterial | null = null;
+  private earthPortrait: TwinPortraitController | null = null;
+  private travelerPortrait: TwinPortraitController | null = null;
+  private earthReadout: TwinReadoutPlane | null = null;
+  private travelerReadout: TwinReadoutPlane | null = null;
+  private comparisonFooter: ComparisonFooterPlane | null = null;
 
+  // Minkowski dynamic meshes (pre-allocated, scaled in-place with zero allocations)
+  private minkowskiEarthAccruedMesh: THREE.Mesh | null = null;
+  private minkowskiTravelerOutMesh: THREE.Mesh | null = null;
+  private minkowskiTravelerInMesh: THREE.Mesh | null = null;
+  private minkowskiEarthDot: THREE.Mesh | null = null;
+  private minkowskiTravelerDot: THREE.Mesh | null = null;
+  private minkowskiTurnNodeMat: THREE.MeshBasicMaterial | null = null;
+  private minkowskiRaySlots: RaySlot[] = [];
+
+  // Compact tertiary spatial strip & miniature spacecraft
+  private earthGlobeMesh: THREE.Mesh | null = null;
+  private turnBeaconRingMat: THREE.MeshBasicMaterial | null = null;
   private shipHullMesh: THREE.Mesh | null = null;
   private shipNozzleMesh: THREE.Mesh | null = null;
   private shipCanopyMesh: THREE.Mesh | null = null;
   private shipEngineGlowMat: THREE.MeshBasicMaterial | null = null;
   private receptionRingMesh: THREE.Mesh | null = null;
   private receptionRingMat: THREE.MeshBasicMaterial | null = null;
-
   private pulseSlots: PulseSlot[] = [];
-  private clockEarth: ClockReadoutController | null = null;
-  private clockTraveler: ClockReadoutController | null = null;
-  private routeLabelTex: THREE.CanvasTexture | null = null;
 
   private sweptBounds = new THREE.Box3();
   private currentLayoutMode: TwinLayoutMode = "desktop";
@@ -1121,11 +1143,12 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     this.scene.add(this.lightingGroup);
     this.scene.add(this.rootGroup);
     this.rootGroup.add(
-      this.planetsGroup,
-      this.routeGroup,
+      this.portraitsGroup,
+      this.minkowskiGroup,
+      this.spatialStripGroup,
       this.shipGroup,
       this.pulsesGroup,
-      this.clocksGroup,
+      this.readoutsGroup,
     );
   }
 
@@ -1162,7 +1185,7 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
       });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.12;
+      this.renderer.toneMappingExposure = 1.1;
       this.renderer.setClearColor(0x000000, 0);
     } catch {
       this.cleanupFailedMount();
@@ -1172,11 +1195,12 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     try {
       this.buildEnvironment();
       this.setupLighting();
-      this.buildPlanetsAndStations();
-      this.buildRouteAndGuides();
+      this.buildTwinPortraits();
+      this.buildMinkowskiSculpture();
+      this.buildCompactSpatialStrip();
       this.buildSpacecraft();
       this.buildPulsePool();
-      this.buildClockReadouts();
+      this.buildEnglishReadouts();
 
       this.isDocumentVisible = typeof document === "undefined" || !document.hidden;
       this.isReducedMotion =
@@ -1193,30 +1217,6 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
 
       this.setupEventListeners();
       this.handleResize();
-
-      // Redraw labels once local fonts finish loading so Vazirmatn glyphs are crisp
-      if (typeof document !== "undefined" && document.fonts?.ready) {
-        void document.fonts.ready.then(() => {
-          if (this.isDisposed) return;
-          this.clockEarth?.update(
-            this.lastAppliedSample.earthElapsedYears,
-            this.lastAppliedSample.earthElapsedYears /
-              TWIN_RELATIVITY_CONSTANTS.reunionEarthYears,
-            this.lastAppliedSample.opacity,
-            this.buildEarthExtraNote(this.lastAppliedSample),
-            true,
-          );
-          this.clockTraveler?.update(
-            this.lastAppliedSample.travelerElapsedYears,
-            this.lastAppliedSample.travelerElapsedYears /
-              TWIN_RELATIVITY_CONSTANTS.travelerTotalYears,
-            this.lastAppliedSample.opacity,
-            this.buildTravelerExtraNote(this.lastAppliedSample),
-            true,
-          );
-          this.render();
-        });
-      }
 
       this.evaluateRunState();
       this.container.setAttribute("data-ready", "true");
@@ -1246,7 +1246,7 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
   }
 
   // ==========================================================================
-  // Lighting & Lightweight Procedural Environment
+  // Observatory Lighting & Neutral Environment (Symmetric Portrait Illumination)
   // ==========================================================================
 
   private buildEnvironment(): void {
@@ -1255,23 +1255,22 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     envScene.background = new THREE.Color(0x0b1019);
 
     const panelGeo = new THREE.PlaneGeometry(10, 6);
-    const topMat = new THREE.MeshBasicMaterial({ color: 0x2f3c4e, side: THREE.DoubleSide });
+    const topMat = new THREE.MeshBasicMaterial({ color: 0x38465a, side: THREE.DoubleSide });
     const topPanel = new THREE.Mesh(panelGeo, topMat);
-    topPanel.position.set(0, 6, 2);
+    topPanel.position.set(0, 6, 3);
     topPanel.rotation.x = Math.PI * 0.42;
     envScene.add(topPanel);
 
-    const sideMat = new THREE.MeshBasicMaterial({ color: 0x263547, side: THREE.DoubleSide });
+    const sideMat = new THREE.MeshBasicMaterial({ color: 0x2a384a, side: THREE.DoubleSide });
     const leftPanel = new THREE.Mesh(panelGeo, sideMat);
     leftPanel.position.set(-7, 2, 3);
     leftPanel.rotation.y = Math.PI * 0.35;
     envScene.add(leftPanel);
 
-    const warmMat = new THREE.MeshBasicMaterial({ color: 0x3b332a, side: THREE.DoubleSide });
-    const warmPanel = new THREE.Mesh(panelGeo, warmMat);
-    warmPanel.position.set(6, -1.5, 4);
-    warmPanel.rotation.y = -Math.PI * 0.35;
-    envScene.add(warmPanel);
+    const rightPanel = new THREE.Mesh(panelGeo, sideMat);
+    rightPanel.position.set(7, 2, 3);
+    rightPanel.rotation.y = -Math.PI * 0.35;
+    envScene.add(rightPanel);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     pmrem.compileEquirectangularShader();
@@ -1282,52 +1281,439 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     panelGeo.dispose();
     topMat.dispose();
     sideMat.dispose();
-    warmMat.dispose();
     pmrem.dispose();
   }
 
   private setupLighting(): void {
-    const ambient = new THREE.AmbientLight(0x283548, 0.95);
+    const ambient = new THREE.AmbientLight(0x283548, 0.85);
     this.lightingGroup.add(ambient);
 
-    const hemi = new THREE.HemisphereLight(0xc2d5e8, 0x162030, 0.95);
+    const hemi = new THREE.HemisphereLight(0xd2dfec, 0x16202e, 0.9);
     this.lightingGroup.add(hemi);
 
-    // Broad neutral key from upper-left/front
-    const keyLight = new THREE.DirectionalLight(0xf4f8fc, 2.35);
-    keyLight.position.set(-3.2, 4.4, 5.2);
+    // Centered upper-frontal key light (slight elevation so facial planes sculpt naturally
+    // while giving identical illumination parity between Earth and Traveler busts)
+    const keyLight = new THREE.DirectionalLight(0xf6f8fc, 2.25);
+    keyLight.position.set(0.0, 4.2, 5.2);
     this.lightingGroup.add(keyLight);
 
-    // Soft neutral fill so dark sides of planets stay legible on dark canvas
-    const fillLight = new THREE.DirectionalLight(0x9fb8d0, 0.95);
-    fillLight.position.set(3.8, -1.2, 4.2);
-    this.lightingGroup.add(fillLight);
+    // Balanced bilateral soft studio fills
+    const fillLeft = new THREE.DirectionalLight(0x9fb8d0, 0.72);
+    fillLeft.position.set(-4.5, 1.0, 3.8);
+    this.lightingGroup.add(fillLeft);
 
-    // Subtle cool rim separating silver hull and limbs from dark background
-    const rimLight = new THREE.DirectionalLight(0x7fd4ea, 0.78);
-    rimLight.position.set(0.6, 3.2, -4.5);
+    const fillRight = new THREE.DirectionalLight(0x9fb8d0, 0.72);
+    fillRight.position.set(4.5, 1.0, 3.8);
+    this.lightingGroup.add(fillRight);
+
+    // Crisp rim light separating hair & shoulders from dark canvas
+    const rimLight = new THREE.DirectionalLight(0x88d4e8, 0.75);
+    rimLight.position.set(0.0, 3.6, -4.6);
     this.lightingGroup.add(rimLight);
   }
 
   // ==========================================================================
-  // Planets, Station Anchors, and Fine Coordinate Route
+  // Primary Subjects: Two Sculptural Twin Portrait Busts
   // ==========================================================================
 
-  private buildPlanetsAndStations(): void {
+  private buildTwinPortraits(): void {
     const a = TWIN_SCENE_ANCHORS;
-    const isNarrow =
-      typeof window !== "undefined" && window.innerWidth < 700;
-    const segW = isNarrow ? 32 : 48;
-    const segH = isNarrow ? 24 : 32;
 
-    // Earth globe
-    const earthTex = this.trackDisposable(createEarthTexture());
-    const earthGeo = this.trackDisposable(new THREE.SphereGeometry(a.earthRadius, segW, segH));
+    this.earthPortrait = createTwinPortraitBust(
+      "earthTwinBust",
+      0x56d8f5,
+      (r) => this.trackDisposable(r),
+      (m, op) => this.trackOpacity(m, op),
+    );
+    this.earthPortrait.group.position.set(a.earthBustX, a.bustY, a.bustZ);
+    this.earthPortrait.group.rotation.set(0.0, a.bustYawRad, 0.0);
+    this.earthPortrait.group.scale.setScalar(1.18);
+    this.portraitsGroup.add(this.earthPortrait.group);
+
+    this.travelerPortrait = createTwinPortraitBust(
+      "travelerTwinBust",
+      0xb3a9ff,
+      (r) => this.trackDisposable(r),
+      (m, op) => this.trackOpacity(m, op),
+    );
+    this.travelerPortrait.group.position.set(a.travelerBustX, a.bustY, a.bustZ);
+    this.travelerPortrait.group.rotation.set(0.0, -a.bustYawRad, 0.0);
+    this.travelerPortrait.group.scale.setScalar(1.18);
+    this.portraitsGroup.add(this.travelerPortrait.group);
+  }
+
+  // ==========================================================================
+  // Secondary Centerpiece: Exact 1:1 Scale Minkowski Spacetime Sculpture
+  // ==========================================================================
+
+  private buildMinkowskiSculpture(): void {
+    const a = TWIN_SCENE_ANCHORS;
+    const c = TWIN_RELATIVITY_CONSTANTS;
+    const s = a.minkowskiScalePerUnit;
+
+    const ptA = mapMinkowskiToScene(0, 0);
+    const ptB = mapMinkowskiToScene(c.distanceLy, c.legEarthYears);
+    const ptC = mapMinkowskiToScene(0, c.reunionEarthYears);
+
+    // 1. Subtle dark slate instrument backing plate (center around x=0.06, y=0.36)
+    const plateW = 0.88;
+    const plateH = 1.66;
+    const plateCx = 0.0;
+    const plateCy = a.minkowskiOriginY + c.reunionEarthYears * s * 0.5;
+
+    const plateGeo = this.trackDisposable(new THREE.PlaneGeometry(plateW, plateH));
+    const plateMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({
+        color: 0x0b121e,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+      }),
+    );
+    this.trackOpacity(plateMat, 0.34);
+    const plateMesh = new THREE.Mesh(plateGeo, plateMat);
+    plateMesh.name = "minkowskiPlate";
+    plateMesh.position.set(plateCx, plateCy, a.minkowskiZ - 0.04);
+    this.minkowskiGroup.add(plateMesh);
+
+    // Subtle hairline plate border
+    const borderMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({
+        color: 0x3b4d63,
+        transparent: true,
+        opacity: 0.20,
+        toneMapped: false,
+      }),
+    );
+    this.trackOpacity(borderMat, 0.20);
+    const hBorderGeo = this.trackDisposable(new THREE.PlaneGeometry(plateW, 0.005));
+    const vBorderGeo = this.trackDisposable(new THREE.PlaneGeometry(0.005, plateH));
+    const bTop = new THREE.Mesh(hBorderGeo, borderMat);
+    bTop.position.set(plateCx, plateCy + plateH * 0.5, a.minkowskiZ - 0.035);
+    const bBot = new THREE.Mesh(hBorderGeo, borderMat);
+    bBot.position.set(plateCx, plateCy - plateH * 0.5, a.minkowskiZ - 0.035);
+    const bLeft = new THREE.Mesh(vBorderGeo, borderMat);
+    bLeft.position.set(plateCx - plateW * 0.5, plateCy, a.minkowskiZ - 0.035);
+    const bRight = new THREE.Mesh(vBorderGeo, borderMat);
+    bRight.position.set(plateCx + plateW * 0.5, plateCy, a.minkowskiZ - 0.035);
+    this.minkowskiGroup.add(bTop, bBot, bLeft, bRight);
+
+    // 2. Coordinate axes & subtle equal-scale grid lines (1 ly = 1 yr = s)
+    const axisMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({
+        color: 0x6f8ca6,
+        transparent: true,
+        opacity: 0.72,
+        toneMapped: false,
+      }),
+    );
+    this.trackOpacity(axisMat, 0.72);
+    const gridMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({
+        color: 0x26374b,
+        transparent: true,
+        opacity: 0.5,
+        toneMapped: false,
+      }),
+    );
+    this.trackOpacity(gridMat, 0.5);
+
+    const xAxisLen = 7.6 * s; // 0..7.6 ly
+    const tAxisLen = 21.4 * s; // 0..21.4 yr
+    const xAxisGeo = this.trackDisposable(new THREE.PlaneGeometry(xAxisLen, 0.007));
+    const xAxisMesh = new THREE.Mesh(xAxisGeo, axisMat);
+    xAxisMesh.name = "minkowskiAxisX";
+    xAxisMesh.position.set(a.minkowskiOriginX + xAxisLen * 0.5, a.minkowskiOriginY, a.minkowskiZ - 0.02);
+
+    const tAxisGeo = this.trackDisposable(new THREE.PlaneGeometry(0.007, tAxisLen));
+    const tAxisMesh = new THREE.Mesh(tAxisGeo, axisMat);
+    tAxisMesh.name = "minkowskiAxisCt";
+    tAxisMesh.position.set(a.minkowskiOriginX, a.minkowskiOriginY + tAxisLen * 0.5, a.minkowskiZ - 0.02);
+    this.minkowskiGroup.add(xAxisMesh, tAxisMesh);
+
+    // Equal-interval grid lines (x = 2, 4, 6 ly; ct = 5, 10, 15, 20 yr)
+    const vGridGeo = this.trackDisposable(new THREE.PlaneGeometry(0.004, 20.0 * s));
+    for (const gx of [2, 4, 6]) {
+      const gl = new THREE.Mesh(vGridGeo, gridMat);
+      gl.position.set(a.minkowskiOriginX + gx * s, a.minkowskiOriginY + 10.0 * s, a.minkowskiZ - 0.03);
+      this.minkowskiGroup.add(gl);
+    }
+    const hGridGeo = this.trackDisposable(new THREE.PlaneGeometry(6.5 * s, 0.004));
+    for (const gt of [5, 10, 15, 20]) {
+      const gl = new THREE.Mesh(hGridGeo, gridMat);
+      gl.position.set(a.minkowskiOriginX + 3.25 * s, a.minkowskiOriginY + gt * s, a.minkowskiZ - 0.03);
+      this.minkowskiGroup.add(gl);
+    }
+
+    // 3. Muted future worldline guides (A->C Earth, A->B->C Traveler)
+    const earthFutureMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({
+        color: 0x26566b,
+        transparent: true,
+        opacity: 0.5,
+        toneMapped: false,
+      }),
+    );
+    this.trackOpacity(earthFutureMat, 0.5);
+    const earthTotalLen = ptC.y - ptA.y;
+    const earthFutureGeo = this.trackDisposable(
+      new THREE.CylinderGeometry(0.0045, 0.0045, earthTotalLen, 8),
+    );
+    const earthFutureMesh = new THREE.Mesh(earthFutureGeo, earthFutureMat);
+    earthFutureMesh.name = "minkowskiEarthFuture";
+    earthFutureMesh.position.set(ptA.x, 0.5 * (ptA.y + ptC.y), a.minkowskiZ - 0.01);
+    this.minkowskiGroup.add(earthFutureMesh);
+
+    const travFutureMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({
+        color: 0x4b4378,
+        transparent: true,
+        opacity: 0.5,
+        toneMapped: false,
+      }),
+    );
+    this.trackOpacity(travFutureMat, 0.5);
+    const legLen = Math.hypot(ptB.x - ptA.x, ptB.y - ptA.y);
+    const travFutureLegGeo = this.trackDisposable(
+      new THREE.CylinderGeometry(0.0045, 0.0045, legLen, 8),
+    );
+    const outAngle = Math.atan2(ptB.y - ptA.y, ptB.x - ptA.x) - Math.PI * 0.5;
+    const inAngle = Math.atan2(ptC.y - ptB.y, ptC.x - ptB.x) - Math.PI * 0.5;
+
+    const travFutureOut = new THREE.Mesh(travFutureLegGeo, travFutureMat);
+    travFutureOut.name = "minkowskiTravelerFutureOut";
+    travFutureOut.position.set(0.5 * (ptA.x + ptB.x), 0.5 * (ptA.y + ptB.y), a.minkowskiZ - 0.01);
+    travFutureOut.rotation.z = outAngle;
+
+    const travFutureIn = new THREE.Mesh(travFutureLegGeo, travFutureMat);
+    travFutureIn.name = "minkowskiTravelerFutureIn";
+    travFutureIn.position.set(0.5 * (ptB.x + ptC.x), 0.5 * (ptB.y + ptC.y), a.minkowskiZ - 0.01);
+    travFutureIn.rotation.z = inAngle;
+    this.minkowskiGroup.add(travFutureOut, travFutureIn);
+
+    // 4. Accrued bright worldline segments (unit-height cylinders scaled in place)
+    const unitCylGeo = this.trackDisposable(new THREE.CylinderGeometry(0.009, 0.009, 1.0, 10));
+    unitCylGeo.translate(0.0, 0.5, 0.0); // Anchor base at y=0 so scale.y sets exact length
+
+    const earthAccruedMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0x56d8f5, transparent: true, opacity: 0.96, toneMapped: false }),
+    );
+    this.trackOpacity(earthAccruedMat, 0.96);
+    this.minkowskiEarthAccruedMesh = new THREE.Mesh(unitCylGeo, earthAccruedMat);
+    this.minkowskiEarthAccruedMesh.name = "minkowskiEarthAccrued";
+    this.minkowskiEarthAccruedMesh.position.set(ptA.x, ptA.y, a.minkowskiZ + 0.005);
+
+    const travAccruedMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0xb3a9ff, transparent: true, opacity: 0.96, toneMapped: false }),
+    );
+    this.trackOpacity(travAccruedMat, 0.96);
+    this.minkowskiTravelerOutMesh = new THREE.Mesh(unitCylGeo, travAccruedMat);
+    this.minkowskiTravelerOutMesh.name = "minkowskiTravelerAccruedOut";
+    this.minkowskiTravelerOutMesh.position.set(ptA.x, ptA.y, a.minkowskiZ + 0.005);
+    this.minkowskiTravelerOutMesh.rotation.z = outAngle;
+
+    this.minkowskiTravelerInMesh = new THREE.Mesh(unitCylGeo, travAccruedMat);
+    this.minkowskiTravelerInMesh.name = "minkowskiTravelerAccruedIn";
+    this.minkowskiTravelerInMesh.position.set(ptB.x, ptB.y, a.minkowskiZ + 0.005);
+    this.minkowskiTravelerInMesh.rotation.z = inAngle;
+    this.minkowskiGroup.add(
+      this.minkowskiEarthAccruedMesh,
+      this.minkowskiTravelerOutMesh,
+      this.minkowskiTravelerInMesh,
+    );
+
+    // 5. 20-slot preallocated 45-degree causal light signal rays (dx/d(ct) = +1)
+    const rayGeo = this.trackDisposable(new THREE.PlaneGeometry(1.0, 0.006));
+    rayGeo.translate(0.5, 0.0, 0.0); // Base at origin so scale.x sets exact 45-deg length
+    for (let i = 0; i < c.birthdaySignalCount; i++) {
+      const sig = FROZEN_BIRTHDAY_LEDGER[i];
+      const emitPt = mapMinkowskiToScene(0.0, sig.emitTimeYears);
+      const rayMat = this.trackDisposable(
+        new THREE.MeshBasicMaterial({
+          color: 0xb0eeff,
+          transparent: true,
+          opacity: 0.35,
+          toneMapped: false,
+          side: THREE.DoubleSide,
+        }),
+      );
+      const mesh = new THREE.Mesh(rayGeo, rayMat);
+      mesh.name = `minkowskiSignalRay_${sig.id}`;
+      mesh.position.set(emitPt.x, emitPt.y, a.minkowskiZ);
+      mesh.rotation.z = Math.PI * 0.25; // Exact 45 degrees (equal scale on x and ct)
+      mesh.visible = false;
+      this.minkowskiGroup.add(mesh);
+      this.minkowskiRaySlots.push({ mesh, mat: rayMat });
+    }
+
+    // 6. Fixed event rings at A(0,0), B(6,10), C(0,20) + live moving current-event markers
+    const eventRingGeo = this.trackDisposable(new THREE.RingGeometry(0.016, 0.025, 24));
+    const nodeMatA = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0x56d8f5, transparent: true, opacity: 0.85, toneMapped: false, side: THREE.DoubleSide }),
+    );
+    this.trackOpacity(nodeMatA, 0.85);
+    const nodeA = new THREE.Mesh(eventRingGeo, nodeMatA);
+    nodeA.name = "minkowskiNodeA";
+    nodeA.position.set(ptA.x, ptA.y, a.minkowskiZ + 0.01);
+
+    const nodeMatB = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0xc8bea8, transparent: true, opacity: 0.85, toneMapped: false, side: THREE.DoubleSide }),
+    );
+    this.trackOpacity(nodeMatB, 0.85);
+    this.minkowskiTurnNodeMat = nodeMatB;
+    const nodeB = new THREE.Mesh(eventRingGeo, nodeMatB);
+    nodeB.name = "minkowskiNodeB";
+    nodeB.position.set(ptB.x, ptB.y, a.minkowskiZ + 0.01);
+
+    const nodeC = new THREE.Mesh(eventRingGeo, nodeMatA);
+    nodeC.name = "minkowskiNodeC";
+    nodeC.position.set(ptC.x, ptC.y, a.minkowskiZ + 0.01);
+    this.minkowskiGroup.add(nodeA, nodeB, nodeC);
+
+    const dotGeo = this.trackDisposable(new THREE.SphereGeometry(0.023, 14, 12));
+    const earthDotMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0x76e8ff, transparent: true, opacity: 1.0, toneMapped: false }),
+    );
+    this.trackOpacity(earthDotMat, 1.0);
+    this.minkowskiEarthDot = new THREE.Mesh(dotGeo, earthDotMat);
+    this.minkowskiEarthDot.name = "minkowskiEarthCurrentDot";
+
+    const travDotMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0xc8c0ff, transparent: true, opacity: 1.0, toneMapped: false }),
+    );
+    this.trackOpacity(travDotMat, 1.0);
+    this.minkowskiTravelerDot = new THREE.Mesh(dotGeo, travDotMat);
+    this.minkowskiTravelerDot.name = "minkowskiTravelerCurrentDot";
+    this.minkowskiGroup.add(this.minkowskiEarthDot, this.minkowskiTravelerDot);
+
+    // 7. Sparse crisp English physics axis & event labels (no legacy floating header)
+    const ctLabel = createStaticTextPlane(
+      "minkowskiLabelCt",
+      "ct (yr)",
+      0.34,
+      0.11,
+      192,
+      64,
+      '600 28px Consolas, "SF Mono", ui-monospace, monospace',
+      "#b8cade",
+      "center",
+      (r) => this.trackDisposable(r),
+      (m, op) => this.trackOpacity(m, op),
+    );
+    ctLabel.position.set(ptA.x - 0.11, ptC.y + 0.08, a.minkowskiZ + 0.02);
+
+    const xLabel = createStaticTextPlane(
+      "minkowskiLabelX",
+      "x (ly)",
+      0.32,
+      0.1,
+      176,
+      56,
+      '600 26px Consolas, "SF Mono", ui-monospace, monospace',
+      "#b8cade",
+      "left",
+      (r) => this.trackDisposable(r),
+      (m, op) => this.trackOpacity(m, op),
+    );
+    xLabel.position.set(ptB.x + 0.16, ptA.y - 0.06, a.minkowskiZ + 0.02);
+
+    const labelB = createStaticTextPlane(
+      "minkowskiLabelB",
+      "B (6, 10)",
+      0.36,
+      0.095,
+      200,
+      52,
+      '600 24px Consolas, "SF Mono", ui-monospace, monospace',
+      "#c8bea8",
+      "left",
+      (r) => this.trackDisposable(r),
+      (m, op) => this.trackOpacity(m, op),
+    );
+    labelB.position.set(ptB.x + 0.21, ptB.y + 0.01, a.minkowskiZ + 0.02);
+
+    const labelC = createStaticTextPlane(
+      "minkowskiLabelC",
+      "C (0, 20)",
+      0.36,
+      0.095,
+      200,
+      52,
+      '600 24px Consolas, "SF Mono", ui-monospace, monospace',
+      "#56d8f5",
+      "left",
+      (r) => this.trackDisposable(r),
+      (m, op) => this.trackOpacity(m, op),
+    );
+    labelC.position.set(ptC.x + 0.21, ptC.y - 0.01, a.minkowskiZ + 0.02);
+
+    const slopeOutLabel = createStaticTextPlane(
+      "minkowskiSlopeOut",
+      "+0.6c",
+      0.22,
+      0.08,
+      128,
+      48,
+      '500 22px Consolas, "SF Mono", ui-monospace, monospace',
+      "#b3a9ff",
+      "left",
+      (r) => this.trackDisposable(r),
+      (m, op) => this.trackOpacity(m, op),
+      0.78,
+    );
+    slopeOutLabel.position.set(0.5 * (ptA.x + ptB.x) + 0.14, 0.5 * (ptA.y + ptB.y) - 0.02, a.minkowskiZ + 0.02);
+
+    const slopeInLabel = createStaticTextPlane(
+      "minkowskiSlopeIn",
+      "-0.6c",
+      0.22,
+      0.08,
+      128,
+      48,
+      '500 22px Consolas, "SF Mono", ui-monospace, monospace',
+      "#b3a9ff",
+      "left",
+      (r) => this.trackDisposable(r),
+      (m, op) => this.trackOpacity(m, op),
+      0.78,
+    );
+    slopeInLabel.position.set(0.5 * (ptB.x + ptC.x) + 0.14, 0.5 * (ptB.y + ptC.y) + 0.02, a.minkowskiZ + 0.02);
+
+    this.minkowskiGroup.add(ctLabel, xLabel, labelB, labelC, slopeOutLabel, slopeInLabel);
+  }
+
+  // ==========================================================================
+  // Tertiary Spatial Strip & Miniature Satin Spacecraft (Aligned with Minkowski x)
+  // ==========================================================================
+
+  private buildCompactSpatialStrip(): void {
+    const a = TWIN_SCENE_ANCHORS;
+
+    // Fine spatial route axis aligned directly beneath x = 0..6 ly on Minkowski diagram
+    const routeGeo = this.trackDisposable(new THREE.PlaneGeometry(a.routeLengthScene, 0.008));
+    const routeMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({
+        color: 0x5c8ca8,
+        transparent: true,
+        opacity: 0.48,
+        toneMapped: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    this.trackOpacity(routeMat, 0.48);
+    const routeLine = new THREE.Mesh(routeGeo, routeMat);
+    routeLine.name = "spatialRouteAxis";
+    routeLine.position.set(0.5 * (a.sourceX + a.destinationX), a.routeY, a.routeZ - 0.01);
+    this.spatialStripGroup.add(routeLine);
+
+    // Compact contextual Earth globe emblem below x = 0
+    const earthTex = this.trackDisposable(createCompactEarthTexture());
+    const earthGeo = this.trackDisposable(new THREE.SphereGeometry(a.earthRadius, 28, 20));
     const earthMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
         map: earthTex,
         roughness: 0.72,
-        metalness: 0.05,
+        metalness: 0.06,
         transparent: true,
         opacity: 1.0,
       }),
@@ -1336,206 +1722,46 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     const earthMesh = new THREE.Mesh(earthGeo, earthMat);
     earthMesh.name = "earthGlobe";
     earthMesh.position.set(a.earthCenterX, a.earthCenterY, a.earthCenterZ);
-    this.earthMesh = earthMesh;
-    this.planetsGroup.add(earthMesh);
+    this.earthGlobeMesh = earthMesh;
+    this.spatialStripGroup.add(earthMesh);
 
-    // Restrained Earth atmosphere rim
-    const earthAtmoGeo = this.trackDisposable(
-      new THREE.SphereGeometry(a.earthAtmosphereRadius, segW, segH),
-    );
-    const earthAtmoMat = this.trackDisposable(createAtmosphereMaterial(0x6bc4e8, 0.25, 3.2));
-    this.earthAtmoMat = earthAtmoMat;
-    const earthAtmo = new THREE.Mesh(earthAtmoGeo, earthAtmoMat);
-    earthAtmo.name = "earthAtmosphere";
-    earthAtmo.position.copy(earthMesh.position);
-    earthAtmo.renderOrder = 2;
-    this.planetsGroup.add(earthAtmo);
-
-    // Distant unnamed world
-    const destTex = this.trackDisposable(createDestinationTexture());
-    const destGeo = this.trackDisposable(
-      new THREE.SphereGeometry(a.destinationRadius, segW, segH),
-    );
-    const destMat = this.trackDisposable(
-      new THREE.MeshStandardMaterial({
-        map: destTex,
-        roughness: 0.82,
-        metalness: 0.04,
-        transparent: true,
-        opacity: 1.0,
-      }),
-    );
-    this.trackOpacity(destMat, 1.0);
-    const destMesh = new THREE.Mesh(destGeo, destMat);
-    destMesh.name = "destinationPlanet";
-    destMesh.position.set(a.destinationCenterX, a.destinationCenterY, a.destinationCenterZ);
-    this.destMesh = destMesh;
-    this.planetsGroup.add(destMesh);
-
-    // Subtle warm dusty haze rim on distant world
-    const destAtmoGeo = this.trackDisposable(
-      new THREE.SphereGeometry(a.destinationAtmosphereRadius, segW, segH),
-    );
-    const destAtmoMat = this.trackDisposable(createAtmosphereMaterial(0xc8bea8, 0.16, 3.4));
-    this.destAtmoMat = destAtmoMat;
-    const destAtmo = new THREE.Mesh(destAtmoGeo, destAtmoMat);
-    destAtmo.name = "destinationAtmosphere";
-    destAtmo.position.copy(destMesh.position);
-    destAtmo.renderOrder = 2;
-    this.planetsGroup.add(destAtmo);
-
-    // Fine vertical schematic leaders from planet rim up to route station anchors
+    // Subtle leader from Earth emblem to Earth station anchor + turnaround beacon at x = 6
+    const leaderGeo = this.trackDisposable(new THREE.CylinderGeometry(0.003, 0.003, 0.052, 8));
     const leaderMat = this.trackDisposable(
-      new THREE.MeshBasicMaterial({
-        color: 0x5c7890,
-        transparent: true,
-        opacity: 0.48,
-        toneMapped: false,
-      }),
+      new THREE.MeshBasicMaterial({ color: 0x5c7890, transparent: true, opacity: 0.55, toneMapped: false }),
     );
-    this.trackOpacity(leaderMat, 0.48);
-
-    const earthTopY = a.earthCenterY + a.earthAtmosphereRadius; // +0.02
-    const earthLeaderLen = a.routeY - earthTopY; // 0.26
-    const earthLeaderGeo = this.trackDisposable(
-      new THREE.CylinderGeometry(0.0045, 0.0045, earthLeaderLen, 8),
-    );
-    const earthLeader = new THREE.Mesh(earthLeaderGeo, leaderMat);
+    this.trackOpacity(leaderMat, 0.55);
+    const earthLeader = new THREE.Mesh(leaderGeo, leaderMat);
     earthLeader.name = "earthStationLeader";
-    earthLeader.position.set(a.sourceX, earthTopY + earthLeaderLen * 0.5, a.routeZ);
-    this.planetsGroup.add(earthLeader);
+    earthLeader.position.set(a.sourceX, a.routeY - 0.026, a.routeZ);
+    this.spatialStripGroup.add(earthLeader);
 
-    const destTopY = a.destinationCenterY + a.destinationAtmosphereRadius; // -0.14
-    const destLeaderLen = a.routeY - destTopY; // 0.42
-    const destLeaderGeo = this.trackDisposable(
-      new THREE.CylinderGeometry(0.0045, 0.0045, destLeaderLen, 8),
+    const ringGeo = this.trackDisposable(new THREE.RingGeometry(0.018, 0.026, 24));
+    const earthStationMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0x56d8f5, transparent: true, opacity: 0.85, toneMapped: false, side: THREE.DoubleSide }),
     );
-    const destLeader = new THREE.Mesh(destLeaderGeo, leaderMat);
-    destLeader.name = "destinationStationLeader";
-    destLeader.position.set(a.destinationX, destTopY + destLeaderLen * 0.5, a.routeZ);
-    this.planetsGroup.add(destLeader);
-
-    // Station ring & pin markers centered strictly at EarthEvent and TurnEvent
-    const earthRingGeo = this.trackDisposable(new THREE.RingGeometry(0.044, 0.058, 32));
-    const earthRingMat = this.trackDisposable(
-      new THREE.MeshBasicMaterial({
-        color: 0x56d8f5,
-        transparent: true,
-        opacity: 0.85,
-        toneMapped: false,
-        side: THREE.DoubleSide,
-      }),
-    );
-    this.trackOpacity(earthRingMat, 0.85);
-    const earthStation = new THREE.Mesh(earthRingGeo, earthRingMat);
+    this.trackOpacity(earthStationMat, 0.85);
+    const earthStation = new THREE.Mesh(ringGeo, earthStationMat);
     earthStation.name = "earthStationAnchor";
     earthStation.position.set(a.sourceX, a.routeY, a.routeZ);
-    this.planetsGroup.add(earthStation);
 
-    const turnRingGeo = this.trackDisposable(new THREE.RingGeometry(0.044, 0.058, 32));
-    const turnRingMat = this.trackDisposable(
-      new THREE.MeshBasicMaterial({
-        color: 0xc8bea8,
-        transparent: true,
-        opacity: 0.82,
-        toneMapped: false,
-        side: THREE.DoubleSide,
-      }),
+    const turnMat = this.trackDisposable(
+      new THREE.MeshBasicMaterial({ color: 0xc8bea8, transparent: true, opacity: 0.85, toneMapped: false, side: THREE.DoubleSide }),
     );
-    this.trackOpacity(turnRingMat, 0.82);
-    this.turnMarkerRingMat = turnRingMat;
-    const turnStation = new THREE.Mesh(turnRingGeo, turnRingMat);
+    this.trackOpacity(turnMat, 0.85);
+    this.turnBeaconRingMat = turnMat;
+    const turnStation = new THREE.Mesh(ringGeo, turnMat);
     turnStation.name = "turnStationAnchor";
     turnStation.position.set(a.destinationX, a.routeY, a.routeZ);
-    this.planetsGroup.add(turnStation);
+    this.spatialStripGroup.add(earthStation, turnStation);
   }
-
-  private buildRouteAndGuides(): void {
-    const a = TWIN_SCENE_ANCHORS;
-    const c = TWIN_RELATIVITY_CONSTANTS;
-
-    // Fine spatial coordinate route axis
-    const routeGeo = this.trackDisposable(new THREE.PlaneGeometry(a.routeLengthScene, 0.014));
-    const routeMat = this.trackDisposable(
-      new THREE.MeshBasicMaterial({
-        color: 0x6ba7c4,
-        transparent: true,
-        opacity: 0.45,
-        toneMapped: false,
-        side: THREE.DoubleSide,
-      }),
-    );
-    this.trackOpacity(routeMat, 0.45);
-    const routeLine = new THREE.Mesh(routeGeo, routeMat);
-    routeLine.name = "spatialRouteAxis";
-    routeLine.position.set(0.5 * (a.sourceX + a.destinationX), a.routeY, a.routeZ - 0.01);
-    this.routeGroup.add(routeLine);
-
-    // Sparse light-year tick marks along 0..6 ly
-    const tickGeo = this.trackDisposable(new THREE.PlaneGeometry(0.01, 0.055));
-    const tickMat = this.trackDisposable(
-      new THREE.MeshBasicMaterial({
-        color: 0x8db4cc,
-        transparent: true,
-        opacity: 0.42,
-        toneMapped: false,
-        side: THREE.DoubleSide,
-      }),
-    );
-    this.trackOpacity(tickMat, 0.42);
-    for (let ly = 1; ly < c.distanceLy; ly++) {
-      const tick = new THREE.Mesh(tickGeo, tickMat);
-      tick.name = `routeTick_${ly}ly`;
-      tick.position.set(mapLightYearsToScene(ly), a.routeY, a.routeZ - 0.01);
-      this.routeGroup.add(tick);
-    }
-
-    // Quiet route annotation plane above route (6 ly · v = 0.6c)
-    const labelCanvas = document.createElement("canvas");
-    labelCanvas.width = 512;
-    labelCanvas.height = 64;
-    const lCtx = labelCanvas.getContext("2d")!;
-    lCtx.clearRect(0, 0, 512, 64);
-    lCtx.font = '600 30px Consolas, "SF Mono", ui-monospace, monospace';
-    lCtx.textAlign = "center";
-    lCtx.textBaseline = "middle";
-    lCtx.fillStyle = "rgba(184, 202, 222, 0.9)";
-    lCtx.fillText("6 ly  ·  v = 0.6c", 256, 32);
-
-    const tex = this.trackDisposable(new THREE.CanvasTexture(labelCanvas));
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    this.routeLabelTex = tex;
-
-    const labelGeo = this.trackDisposable(new THREE.PlaneGeometry(1.92, 0.24));
-    const labelMat = this.trackDisposable(
-      new THREE.MeshBasicMaterial({
-        map: tex,
-        transparent: true,
-        opacity: 0.9,
-        toneMapped: false,
-        depthWrite: false,
-      }),
-    );
-    this.trackOpacity(labelMat, 0.9);
-    const labelMesh = new THREE.Mesh(labelGeo, labelMat);
-    labelMesh.name = "routeScaleAnnotation";
-    labelMesh.position.set(0.0, a.routeY + 0.36, 0.0);
-    this.routeGroup.add(labelMesh);
-  }
-
-  // ==========================================================================
-  // Spacecraft (Horizontal Research Craft, +X Forward, Root at Event Center)
-  // ==========================================================================
 
   private buildSpacecraft(): void {
     const a = TWIN_SCENE_ANCHORS;
     this.shipGroup.name = "travelerSpacecraftRoot";
     this.shipGroup.position.set(a.sourceX, a.routeY, a.routeZ);
+    this.shipGroup.scale.setScalar(a.shipScale);
 
-    // 1. Continuous satin-aluminum fuselage lathe (y in [-0.265, +0.32], rotated to +X)
     const hullProfile: THREE.Vector2[] = [
       new THREE.Vector2(0.0, -0.265),
       new THREE.Vector2(0.088, -0.265),
@@ -1550,8 +1776,8 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
       new THREE.Vector2(0.026, 0.312),
       new THREE.Vector2(0.0, 0.32),
     ];
-    const hullGeo = this.trackDisposable(new THREE.LatheGeometry(hullProfile, 36));
-    hullGeo.rotateZ(-Math.PI / 2); // Map Lathe +Y to local +X
+    const hullGeo = this.trackDisposable(new THREE.LatheGeometry(hullProfile, 28));
+    hullGeo.rotateZ(-Math.PI / 2);
 
     const hullMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
@@ -1568,18 +1794,17 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     this.shipHullMesh = hullMesh;
     this.shipGroup.add(hullMesh);
 
-    // 2. Integrated graphite aft nozzle with real recessed inner cavity (overlaps hull at -0.245..-0.265)
     const nozzleProfile: THREE.Vector2[] = [
-      new THREE.Vector2(0.0, -0.275), // Inner cavity floor
+      new THREE.Vector2(0.0, -0.275),
       new THREE.Vector2(0.042, -0.275),
-      new THREE.Vector2(0.06, -0.32), // Inner lip
-      new THREE.Vector2(0.072, -0.32), // Outer bell lip
+      new THREE.Vector2(0.06, -0.32),
+      new THREE.Vector2(0.072, -0.32),
       new THREE.Vector2(0.06, -0.275),
       new THREE.Vector2(0.082, -0.262),
       new THREE.Vector2(0.092, -0.245),
       new THREE.Vector2(0.0, -0.245),
     ];
-    const nozzleGeo = this.trackDisposable(new THREE.LatheGeometry(nozzleProfile, 32));
+    const nozzleGeo = this.trackDisposable(new THREE.LatheGeometry(nozzleProfile, 24));
     nozzleGeo.rotateZ(-Math.PI / 2);
 
     const graphiteMat = this.trackDisposable(
@@ -1597,24 +1822,7 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     this.shipNozzleMesh = nozzleMesh;
     this.shipGroup.add(nozzleMesh);
 
-    // Recessed dark cavity backing + tiny low-intensity thruster core inside nozzle
-    const cavityCoreGeo = this.trackDisposable(new THREE.CircleGeometry(0.038, 20));
-    cavityCoreGeo.rotateY(-Math.PI / 2);
-    const cavityCoreMat = this.trackDisposable(
-      new THREE.MeshBasicMaterial({
-        color: 0x070b12,
-        transparent: true,
-        opacity: 1.0,
-        toneMapped: false,
-      }),
-    );
-    this.trackOpacity(cavityCoreMat, 1.0);
-    const cavityDisk = new THREE.Mesh(cavityCoreGeo, cavityCoreMat);
-    cavityDisk.name = "shipNozzleCavity";
-    cavityDisk.position.set(-0.28, 0.0, 0.0);
-    this.shipGroup.add(cavityDisk);
-
-    const engineCoreGeo = this.trackDisposable(new THREE.SphereGeometry(0.024, 14, 10));
+    const engineCoreGeo = this.trackDisposable(new THREE.SphereGeometry(0.024, 12, 10));
     const engineGlowMat = this.trackDisposable(
       new THREE.MeshBasicMaterial({
         color: 0x8be3f7,
@@ -1626,20 +1834,10 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     this.shipEngineGlowMat = engineGlowMat;
     const engineCore = new THREE.Mesh(engineCoreGeo, engineGlowMat);
     engineCore.name = "shipEngineAccent";
-    engineCore.scale.set(1.2, 0.85, 0.85);
     engineCore.position.set(-0.292, 0.0, 0.0);
     this.shipGroup.add(engineCore);
 
-    // 3. Recessed dorsal canopy viewport seated inside upper hull envelope (y <= 0.142)
-    const canopyFrameGeo = this.trackDisposable(new THREE.SphereGeometry(0.068, 24, 16));
-    canopyFrameGeo.scale(1.55, 0.58, 0.82);
-    const canopyFrame = new THREE.Mesh(canopyFrameGeo, graphiteMat);
-    canopyFrame.name = "shipCanopyFrame";
-    canopyFrame.position.set(0.088, 0.095, 0.0);
-    canopyFrame.rotation.z = -0.14;
-    this.shipGroup.add(canopyFrame);
-
-    const glassGeo = this.trackDisposable(new THREE.SphereGeometry(0.06, 24, 16));
+    const glassGeo = this.trackDisposable(new THREE.SphereGeometry(0.06, 18, 12));
     glassGeo.scale(1.42, 0.55, 0.74);
     const glassMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
@@ -1658,35 +1856,7 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     this.shipCanopyMesh = canopyGlass;
     this.shipGroup.add(canopyGlass);
 
-    // 4. Restrained aft dorsal spine + twin lateral stabilizer fins (firmly rooted inside hull)
-    const spineGeo = this.trackDisposable(new THREE.BoxGeometry(0.15, 0.045, 0.016));
-    const spineMesh = new THREE.Mesh(spineGeo, graphiteMat);
-    spineMesh.name = "shipDorsalSpine";
-    spineMesh.position.set(-0.135, 0.118, 0.0);
-    spineMesh.rotation.z = 0.08;
-    this.shipGroup.add(spineMesh);
-
-    const finGeo = this.trackDisposable(new THREE.BoxGeometry(0.16, 0.014, 0.068));
-    const finPort = new THREE.Mesh(finGeo, graphiteMat);
-    finPort.name = "shipFinPort";
-    finPort.position.set(-0.13, 0.0, 0.114);
-    finPort.rotation.y = 0.18;
-    const finStarboard = new THREE.Mesh(finGeo, graphiteMat);
-    finStarboard.name = "shipFinStarboard";
-    finStarboard.position.set(-0.13, 0.0, -0.114);
-    finStarboard.rotation.y = -0.18;
-    this.shipGroup.add(finPort, finStarboard);
-
-    // Subtle machined bulkhead seam collar between forward nose cone and main hull (no luminous strip)
-    const seamGeo = this.trackDisposable(new THREE.TorusGeometry(0.112, 0.0045, 10, 32));
-    seamGeo.rotateY(Math.PI / 2);
-    const seamRing = new THREE.Mesh(seamGeo, graphiteMat);
-    seamRing.name = "shipNoseSeam";
-    seamRing.position.set(0.165, 0.0, 0.0);
-    this.shipGroup.add(seamRing);
-
-    // 5. Bounded editorial reception glint ring centered at ship reference point
-    const ringGeo = this.trackDisposable(new THREE.RingGeometry(0.08, 0.105, 32));
+    const ringGeo = this.trackDisposable(new THREE.RingGeometry(0.08, 0.11, 24));
     const ringMat = this.trackDisposable(
       new THREE.MeshBasicMaterial({
         color: 0xb0eeff,
@@ -1706,14 +1876,10 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     this.shipGroup.add(ringMesh);
   }
 
-  // ==========================================================================
-  // 20-Slot Reusable Birthday Light Signal Pool
-  // ==========================================================================
-
   private buildPulsePool(): void {
     const c = TWIN_RELATIVITY_CONSTANTS;
-    const dotGeo = this.trackDisposable(new THREE.SphereGeometry(0.032, 12, 10));
-    const trailGeo = this.trackDisposable(new THREE.PlaneGeometry(1.0, 0.022));
+    const dotGeo = this.trackDisposable(new THREE.SphereGeometry(0.011, 10, 8));
+    const trailGeo = this.trackDisposable(new THREE.PlaneGeometry(1.0, 0.007));
 
     for (let i = 0; i < c.birthdaySignalCount; i++) {
       const group = new THREE.Group();
@@ -1729,8 +1895,7 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
         }),
       );
       const dot = new THREE.Mesh(dotGeo, dotMat);
-      dot.name = `birthdayPulseDot_${i + 1}`;
-      dot.position.set(0.0, 0.0, 0.04);
+      dot.position.set(0.0, 0.0, 0.02);
 
       const trailMat = this.trackDisposable(
         new THREE.MeshBasicMaterial({
@@ -1743,8 +1908,7 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
         }),
       );
       const trail = new THREE.Mesh(trailGeo, trailMat);
-      trail.name = `birthdayPulseTrail_${i + 1}`;
-      trail.position.set(-0.5, 0.0, 0.035);
+      trail.position.set(-0.5, 0.0, 0.015);
 
       group.add(trail, dot);
       this.pulsesGroup.add(group);
@@ -1753,77 +1917,127 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
   }
 
   // ==========================================================================
-  // Elapsed-Time Readout Planes
+  // Crisp English Readout Planes & Shared-Scale Comparison Footer
   // ==========================================================================
 
-  private buildClockReadouts(): void {
+  private buildEnglishReadouts(): void {
     const a = TWIN_SCENE_ANCHORS;
-    this.clockEarth = createClockReadout(
-      "clockEarthPlane",
-      "زمین",
+
+    this.earthReadout = createTwinReadoutPlane(
+      "earthTwinReadout",
+      "EARTH TWIN",
       "#56d8f5",
-      "rgba(86, 216, 245, 0.35)",
       (r) => this.trackDisposable(r),
     );
-    this.clockEarth.mesh.position.set(a.clockLeftX, a.clockY, a.clockZ);
-    this.clocksGroup.add(this.clockEarth.mesh);
+    this.earthReadout.mesh.position.set(a.readoutLeftX, a.readoutY, a.readoutZ);
+    this.readoutsGroup.add(this.earthReadout.mesh);
 
-    this.clockTraveler = createClockReadout(
-      "clockTravelerPlane",
-      "مسافر",
+    this.travelerReadout = createTwinReadoutPlane(
+      "travelerTwinReadout",
+      "TRAVELER TWIN",
       "#b3a9ff",
-      "rgba(179, 169, 255, 0.35)",
       (r) => this.trackDisposable(r),
     );
-    this.clockTraveler.mesh.position.set(a.clockRightX, a.clockY, a.clockZ);
-    this.clocksGroup.add(this.clockTraveler.mesh);
+    this.travelerReadout.mesh.position.set(a.readoutRightX, a.readoutY, a.readoutZ);
+    this.readoutsGroup.add(this.travelerReadout.mesh);
+
+    this.comparisonFooter = createComparisonFooterPlane((r) => this.trackDisposable(r));
+    this.comparisonFooter.mesh.position.set(0.0, a.comparisonBarY, a.readoutZ);
+    this.readoutsGroup.add(this.comparisonFooter.mesh);
   }
 
   // ==========================================================================
-  // Apply Sample to Scene (Zero Per-Frame Allocations)
+  // Apply Sample (Zero Per-Frame Allocations)
   // ==========================================================================
-
-  private buildEarthExtraNote(sample: TwinCycleSample): string {
-    if (sample.isReunionEvent || sample.phase === "fade-out") {
-      return `پیام‌ها: ${toPersianDigits(sample.receivedCount)} از ${toPersianDigits(20)}`;
-    }
-    return `ارسال: ${toPersianDigits(sample.emittedCount)} از ${toPersianDigits(20)}`;
-  }
-
-  private buildTravelerExtraNote(sample: TwinCycleSample): string {
-    if (sample.isReunionEvent || sample.phase === "fade-out") {
-      return "اختلاف: ۴ سال";
-    }
-    return `دریافت: ${toPersianDigits(sample.receivedCount)} از ${toPersianDigits(20)}`;
-  }
 
   private applySample(sample: TwinCycleSample): void {
     this.lastAppliedSample = sample;
     const a = TWIN_SCENE_ANCHORS;
+    const c = TWIN_RELATIVITY_CONSTANTS;
 
-    // 1. Opacity across all scene elements (editorial fade-in / fade-out only)
+    // 1. Editorial fade opacity
     for (const entry of this.opacityMaterials) {
       entry.mat.opacity = entry.baseOpacity * sample.opacity;
     }
-    if (this.earthAtmoMat) this.earthAtmoMat.uniforms.uOpacity.value = sample.opacity;
-    if (this.destAtmoMat) this.destAtmoMat.uniforms.uOpacity.value = sample.opacity;
 
-    // 2. Ship exact worldline position (center reference point at routeY) + symbolic yaw
+    // 2. Continuous twin aging (same deterministic function on both subjects)
+    this.earthPortrait?.setAge(sample.earthAgeYears, sample.opacity);
+    this.travelerPortrait?.setAge(sample.travelerAgeYears, sample.opacity);
+
+    // 3. Minkowski accrued worldlines & moving current-event markers
+    const ptA = mapMinkowskiToScene(0, 0);
+    const ptB = mapMinkowskiToScene(c.distanceLy, c.legEarthYears);
+    const ptEarthNow = mapMinkowskiToScene(0, sample.earthTimeYears);
+    const ptTravNow = mapMinkowskiToScene(sample.xLy, sample.earthTimeYears);
+
+    if (this.minkowskiEarthAccruedMesh) {
+      const lenE = Math.max(1e-4, ptEarthNow.y - ptA.y);
+      this.minkowskiEarthAccruedMesh.visible = sample.earthTimeYears > 0.002;
+      this.minkowskiEarthAccruedMesh.scale.set(1.0, lenE, 1.0);
+    }
+    if (this.minkowskiTravelerOutMesh && this.minkowskiTravelerInMesh) {
+      const tOut = Math.min(sample.earthTimeYears, c.legEarthYears);
+      const xOut = c.beta * tOut;
+      const ptOutEnd = mapMinkowskiToScene(xOut, tOut);
+      const lenOut = Math.hypot(ptOutEnd.x - ptA.x, ptOutEnd.y - ptA.y);
+      this.minkowskiTravelerOutMesh.visible = lenOut > 1e-4;
+      this.minkowskiTravelerOutMesh.scale.set(1.0, Math.max(1e-4, lenOut), 1.0);
+
+      if (sample.earthTimeYears > c.legEarthYears + 1e-4) {
+        const lenIn = Math.hypot(ptTravNow.x - ptB.x, ptTravNow.y - ptB.y);
+        this.minkowskiTravelerInMesh.visible = lenIn > 1e-4;
+        this.minkowskiTravelerInMesh.scale.set(1.0, Math.max(1e-4, lenIn), 1.0);
+      } else {
+        this.minkowskiTravelerInMesh.visible = false;
+      }
+    }
+    if (this.minkowskiEarthDot) {
+      this.minkowskiEarthDot.position.set(ptEarthNow.x, ptEarthNow.y, a.minkowskiZ + 0.015);
+    }
+    if (this.minkowskiTravelerDot) {
+      this.minkowskiTravelerDot.position.set(ptTravNow.x, ptTravNow.y, a.minkowskiZ + 0.016);
+    }
+    if (this.minkowskiTurnNodeMat) {
+      this.minkowskiTurnNodeMat.opacity = (0.82 + 0.18 * sample.turnaroundMarkerGlow) * sample.opacity;
+    }
+
+    // 4. Minkowski 45-degree causal birthday light rays (exact dx/dt = +1)
+    for (let i = 0; i < this.minkowskiRaySlots.length; i++) {
+      const sig = FROZEN_BIRTHDAY_LEDGER[i];
+      const slot = this.minkowskiRaySlots[i];
+      if (sample.earthTimeYears < sig.emitTimeYears - EPS || sig.isZeroDuration) {
+        slot.mesh.visible = false;
+        continue;
+      }
+      const endT = Math.min(sample.earthTimeYears, sig.arrivalTimeYears);
+      const endX = Math.max(0.0, endT - sig.emitTimeYears);
+      const rayLen = Math.SQRT2 * endX * a.minkowskiScalePerUnit;
+      if (rayLen < 0.002) {
+        slot.mesh.visible = false;
+        continue;
+      }
+      const inFlight = sample.earthTimeYears < sig.arrivalTimeYears - EPS;
+      // Show all active in-flight rays prominently; keep even-ID settled rays subtle for uncluttered clarity
+      if (!inFlight && sig.id % 2 !== 0) {
+        slot.mesh.visible = false;
+        continue;
+      }
+      slot.mesh.visible = true;
+      slot.mesh.scale.set(rayLen, 1.0, 1.0);
+      slot.mat.opacity = (inFlight ? 0.72 : 0.24) * sample.opacity;
+    }
+
+    // 5. Compact spatial strip spacecraft & 20-slot active pulse pool
     this.shipGroup.position.set(sample.sceneX, a.routeY, a.routeZ);
     this.shipGroup.rotation.set(0.0, sample.shipYawRad, 0.0);
 
-    // Subtle restrained thruster accent only during cruise (0 at departure/reunion holds)
     if (this.shipEngineGlowMat) {
       const cruising = sample.phase === "outbound" || sample.phase === "inbound" || sample.phase === "turnaround";
       this.shipEngineGlowMat.opacity = cruising ? 0.72 * sample.opacity : 0.0;
     }
-
-    // Turnaround marker gentle highlight around d = 9.5
-    if (this.turnMarkerRingMat) {
-      this.turnMarkerRingMat.opacity = (0.82 + 0.18 * sample.turnaroundMarkerGlow) * sample.opacity;
+    if (this.turnBeaconRingMat) {
+      this.turnBeaconRingMat.opacity = (0.82 + 0.18 * sample.turnaroundMarkerGlow) * sample.opacity;
     }
-
-    // Bounded reception glint centered on ship reference point
     if (this.receptionRingMesh && this.receptionRingMat) {
       if (sample.receptionGlint > 0.01 && sample.opacity > 0.02) {
         this.receptionRingMesh.visible = true;
@@ -1836,7 +2050,6 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
       }
     }
 
-    // 3. 20-slot causal light signal pool
     this.activePulseIds = [];
     this.activePulseWorldXs = [];
     for (let i = 0; i < this.pulseSlots.length; i++) {
@@ -1846,41 +2059,29 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
         slot.group.visible = false;
         continue;
       }
-
       slot.group.visible = true;
       slot.group.position.set(sig.sceneX, a.routeY, a.routeZ);
 
-      // Clamp trail behind pulse so it never extends left of EarthEvent (sourceX)
       const traveledScene = Math.max(0.0, sig.sceneX - a.sourceX);
-      const trailLen = Math.min(0.22, traveledScene);
-      if (trailLen > 0.004) {
+      const trailLen = Math.min(0.075, traveledScene);
+      if (trailLen > 0.002) {
         slot.trail.visible = true;
         slot.trail.scale.set(trailLen, 1.0, 1.0);
-        slot.trail.position.set(-trailLen * 0.5, 0.0, 0.035);
+        slot.trail.position.set(-trailLen * 0.5, 0.0, 0.015);
       } else {
         slot.trail.visible = false;
       }
 
       slot.dotMat.opacity = 0.95 * sample.opacity;
       slot.trailMat.opacity = 0.52 * sample.opacity;
-
       this.activePulseIds.push(sig.id);
       this.activePulseWorldXs.push(sig.sceneX);
     }
 
-    // 4. Elapsed-time readouts (from exact same sample)
-    this.clockEarth?.update(
-      sample.earthElapsedYears,
-      sample.earthElapsedYears / TWIN_RELATIVITY_CONSTANTS.reunionEarthYears,
-      sample.opacity,
-      this.buildEarthExtraNote(sample),
-    );
-    this.clockTraveler?.update(
-      sample.travelerElapsedYears,
-      sample.travelerElapsedYears / TWIN_RELATIVITY_CONSTANTS.travelerTotalYears,
-      sample.opacity,
-      this.buildTravelerExtraNote(sample),
-    );
+    // 6. English readouts & shared-scale comparison footer
+    this.earthReadout?.update(sample.earthAgeYears, sample.earthElapsedYears, sample.opacity);
+    this.travelerReadout?.update(sample.travelerAgeYears, sample.travelerElapsedYears, sample.opacity);
+    this.comparisonFooter?.update(sample);
   }
 
   // ==========================================================================
@@ -1891,17 +2092,31 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     const a = TWIN_SCENE_ANCHORS;
     const box = new THREE.Box3();
 
-    this.rootGroup.updateMatrixWorld(true);
-    const staticGroups = [this.planetsGroup, this.routeGroup, this.clocksGroup];
-    for (const grp of staticGroups) {
-      grp.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          box.expandByObject(obj);
-        }
-      });
-    }
+    // Ensure portraits are sampled at both age extrema (30 and 50) for conservative bounds
+    const savedEarthAge = this.earthPortrait?.getAgingState().ageYears ?? 30.0;
+    const savedTravAge = this.travelerPortrait?.getAgingState().ageYears ?? 30.0;
 
-    // Sweep ship across extreme stations & turnaround yaw angles
+    for (const age of [30.0, 50.0]) {
+      this.earthPortrait?.setAge(age, 1.0, true);
+      this.travelerPortrait?.setAge(age, 1.0, true);
+      this.rootGroup.updateMatrixWorld(true);
+      for (const grp of [
+        this.portraitsGroup,
+        this.minkowskiGroup,
+        this.spatialStripGroup,
+        this.readoutsGroup,
+      ]) {
+        grp.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            box.expandByObject(obj);
+          }
+        });
+      }
+    }
+    this.earthPortrait?.setAge(savedEarthAge, 1.0, true);
+    this.travelerPortrait?.setAge(savedTravAge, 1.0, true);
+
+    // Sweep ship across stations & turnaround yaw extrema
     const savedPos = this.shipGroup.position.clone();
     const savedRotY = this.shipGroup.rotation.y;
     const shipPoses: ReadonlyArray<readonly [number, number]> = [
@@ -1939,8 +2154,8 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     let azimRad = 0.0;
     let elevRad = 0.0;
     if (this.debugCameraView === "three-quarter") {
-      azimRad = THREE.MathUtils.degToRad(32);
-      elevRad = THREE.MathUtils.degToRad(18);
+      azimRad = THREE.MathUtils.degToRad(28);
+      elevRad = THREE.MathUtils.degToRad(14);
     } else if (this.debugCameraView === "side") {
       azimRad = THREE.MathUtils.degToRad(86);
       elevRad = THREE.MathUtils.degToRad(6);
@@ -1998,21 +2213,38 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     const projH = maxCamY - minCamY;
     const projDepth = maxCamZ - minCamZ;
 
-    // Modest 8%–11% margins; on mobile preserve full containment with generous width
-    const fillX = this.currentLayoutMode === "mobile" ? 0.92 : 0.88;
-    const fillY = this.currentLayoutMode === "mobile" ? 0.85 : 0.84;
+    const fillX = this.currentLayoutMode === "mobile" ? 0.94 : 0.93;
+    const fillY = this.currentLayoutMode === "mobile" ? 0.90 : 0.91;
 
-    const halfHeight = Math.max(projH / (2.0 * fillY), projW / (2.0 * aspect * fillX));
-    const halfWidth = halfHeight * aspect;
+    let halfHeight = Math.max(projH / (2.0 * fillY), projW / (2.0 * aspect * fillX));
 
-    // On mobile portrait, shift the target upward within the vertical slack so the
-    // elapsed-time clocks sit cleanly in the exposed band below the CTA without clipping.
+    // On mobile portrait, compute exact safe band below .course-hero-copy so the entire
+    // twins + Minkowski exhibit sits cleanly below the Persian copy & CTA with zero occlusion.
     if (this.currentLayoutMode === "mobile" && this.debugCameraView === "front") {
-      const verticalSlack = Math.max(0.0, halfHeight * 0.94 - projH * 0.5);
-      const mobileShiftY = Math.min(1.34, verticalSlack * 0.92);
-      this.cameraTarget.addScaledVector(camUp, mobileShiftY);
+      const stageRect = this.container.getBoundingClientRect();
+      const copyEl = this.container.parentElement?.querySelector(".course-hero-copy");
+      const copyRect = copyEl?.getBoundingClientRect();
+      if (stageRect.height > 0 && copyRect && copyRect.height > 0) {
+        const coveredRatio = clamp(
+          (copyRect.bottom - stageRect.top + 8) / stageRect.height,
+          0.0,
+          0.72,
+        );
+        const safeBandRatio = Math.max(0.28, 0.96 - coveredRatio);
+        // Ensure full exhibit height (projH) fits inside safeBandRatio of stage height
+        halfHeight = Math.max(halfHeight, projH / (2.0 * safeBandRatio * 0.94));
+        // Place scene top just below the copy bottom (with small margin)
+        const targetSceneTopNdc = 1.0 - 2.0 * coveredRatio;
+        const desiredTargetShift = projH * 0.5 - targetSceneTopNdc * halfHeight + 0.04;
+        const maxSafeShift = Math.max(0.0, halfHeight * 0.96 - projH * 0.5);
+        this.cameraTarget.addScaledVector(camUp, clamp(desiredTargetShift, 0.0, maxSafeShift));
+      } else {
+        const verticalSlack = Math.max(0.0, halfHeight * 0.94 - projH * 0.5);
+        this.cameraTarget.addScaledVector(camUp, Math.min(1.4, verticalSlack * 0.9));
+      }
     }
 
+    const halfWidth = halfHeight * aspect;
     this.camera.left = -halfWidth;
     this.camera.right = halfWidth;
     this.camera.top = halfHeight;
@@ -2289,15 +2521,23 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
       sweptCorners.every((c) => c.inFront);
 
     const a = TWIN_SCENE_ANCHORS;
+    const c = TWIN_RELATIVITY_CONSTANTS;
+    const ptA = mapMinkowskiToScene(0, 0);
+    const ptB = mapMinkowskiToScene(c.distanceLy, c.legEarthYears);
+    const ptC = mapMinkowskiToScene(0, c.reunionEarthYears);
+
     const landmarks: Record<string, TwinLandmarkNDC> = {
+      earthTwinCrown: project(new THREE.Vector3(a.earthBustX, a.bustY + 0.52, a.bustZ)),
+      travelerTwinCrown: project(new THREE.Vector3(a.travelerBustX, a.bustY + 0.52, a.bustZ)),
+      earthReadout: project(new THREE.Vector3(a.readoutLeftX, a.readoutY, a.readoutZ)),
+      travelerReadout: project(new THREE.Vector3(a.readoutRightX, a.readoutY, a.readoutZ)),
+      comparisonFooter: project(new THREE.Vector3(0.0, a.comparisonBarY, a.readoutZ)),
+      minkowskiA: project(new THREE.Vector3(ptA.x, ptA.y, ptA.z)),
+      minkowskiB: project(new THREE.Vector3(ptB.x, ptB.y, ptB.z)),
+      minkowskiC: project(new THREE.Vector3(ptC.x, ptC.y, ptC.z)),
       earthStation: project(new THREE.Vector3(a.sourceX, a.routeY, a.routeZ)),
       turnStation: project(new THREE.Vector3(a.destinationX, a.routeY, a.routeZ)),
       shipRoot: project(this.shipGroup.position.clone()),
-      earthBottom: project(
-        new THREE.Vector3(a.earthCenterX, a.earthCenterY - a.earthAtmosphereRadius, 0),
-      ),
-      clockEarthCenter: project(new THREE.Vector3(a.clockLeftX, a.clockY, a.clockZ)),
-      clockTravelerCenter: project(new THREE.Vector3(a.clockRightX, a.clockY, a.clockZ)),
     };
 
     const width = this.container.clientWidth;
@@ -2346,6 +2586,7 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
   public getGeometryDiagnostics(): TwinGeometryDiagnostics {
     this.rootGroup.updateMatrixWorld(true);
     const a = TWIN_SCENE_ANCHORS;
+    const c = TWIN_RELATIVITY_CONSTANTS;
 
     const shipBox = new THREE.Box3();
     this.shipGroup.traverse((obj) => {
@@ -2353,12 +2594,6 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
         shipBox.expandByObject(obj);
       }
     });
-
-    const earthBox = new THREE.Box3();
-    if (this.earthMesh) earthBox.setFromObject(this.earthMesh);
-
-    const destBox = new THREE.Box3();
-    if (this.destMesh) destBox.setFromObject(this.destMesh);
 
     const hullLocalBox = this.shipHullMesh
       ? new THREE.Box3().setFromObject(this.shipHullMesh)
@@ -2379,12 +2614,84 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
       canopyBox.max.x <= hullLocalBox.max.x + 1e-4 &&
       canopyBox.min.y >= hullLocalBox.min.y - 1e-4;
 
-    const clearEarth = shipBox.min.y - (a.earthCenterY + a.earthAtmosphereRadius);
-    const clearDest = shipBox.min.y - (a.destinationCenterY + a.destinationAtmosphereRadius);
+    const minVerticalClearanceToEarth = shipBox.min.y - (a.earthCenterY + a.earthRadius);
+
+    // Sample actual hair temple vertex color (front-side temple vertex index at segU=72, iu=18 -> -PI/2)
+    const sampleHairColor = (portrait: TwinPortraitController | null): string => {
+      if (!portrait) return "#000000";
+      const attr = portrait.hairMesh.geometry.getAttribute("color") as THREE.BufferAttribute;
+      const vi = 4 * 73 + 18;
+      const col = new THREE.Color(attr.getX(vi), attr.getY(vi), attr.getZ(vi));
+      return `#${col.getHexString()}`;
+    };
+
+    const earthStr = this.earthReadout?.getLastStrings() ?? {
+      title: "",
+      ageText: "",
+      properText: "",
+    };
+    const travStr = this.travelerReadout?.getLastStrings() ?? {
+      title: "",
+      ageText: "",
+      properText: "",
+    };
 
     return {
       earthStationWorld: eventAnchor(0),
-      destinationStationWorld: eventAnchor(TWIN_RELATIVITY_CONSTANTS.distanceLy),
+      destinationStationWorld: eventAnchor(c.distanceLy),
+      minkowskiEventsWorld: {
+        A: mapMinkowskiToScene(0, 0),
+        B: mapMinkowskiToScene(c.distanceLy, c.legEarthYears),
+        C: mapMinkowskiToScene(0, c.reunionEarthYears),
+      },
+      minkowskiCurrentMarkersWorld: {
+        earth: this.minkowskiEarthDot
+          ? {
+              x: this.minkowskiEarthDot.position.x,
+              y: this.minkowskiEarthDot.position.y,
+              z: this.minkowskiEarthDot.position.z,
+            }
+          : mapMinkowskiToScene(0, 0),
+        traveler: this.minkowskiTravelerDot
+          ? {
+              x: this.minkowskiTravelerDot.position.x,
+              y: this.minkowskiTravelerDot.position.y,
+              z: this.minkowskiTravelerDot.position.z,
+            }
+          : mapMinkowskiToScene(0, 0),
+      },
+      twinPortraits: {
+        earthBustWorld: {
+          x: this.earthPortrait?.group.position.x ?? a.earthBustX,
+          y: this.earthPortrait?.group.position.y ?? a.bustY,
+          z: this.earthPortrait?.group.position.z ?? a.bustZ,
+        },
+        travelerBustWorld: {
+          x: this.travelerPortrait?.group.position.x ?? a.travelerBustX,
+          y: this.travelerPortrait?.group.position.y ?? a.bustY,
+          z: this.travelerPortrait?.group.position.z ?? a.bustZ,
+        },
+        earthAging:
+          this.earthPortrait?.getAgingState() ?? evaluateTwinAgingState(this.lastAppliedSample.earthAgeYears),
+        travelerAging:
+          this.travelerPortrait?.getAgingState() ??
+          evaluateTwinAgingState(this.lastAppliedSample.travelerAgeYears),
+        earthMorphInfluence: this.earthPortrait?.headMesh.morphTargetInfluences?.[0] ?? 0,
+        travelerMorphInfluence: this.travelerPortrait?.headMesh.morphTargetInfluences?.[0] ?? 0,
+        earthHairColorHex: sampleHairColor(this.earthPortrait),
+        travelerHairColorHex: sampleHairColor(this.travelerPortrait),
+      },
+      renderedLabels: {
+        earthTitle: earthStr.title,
+        earthAgeText: earthStr.ageText,
+        earthProperText: earthStr.properText,
+        travelerTitle: travStr.title,
+        travelerAgeText: travStr.ageText,
+        travelerProperText: travStr.properText,
+        comparisonText: this.comparisonFooter?.getLastText() ?? "",
+        axisXLabel: "x (ly)",
+        axisTLabel: "ct (yr)",
+      },
       shipRootWorld: {
         x: this.shipGroup.position.x,
         y: this.shipGroup.position.y,
@@ -2399,23 +2706,7 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
         minZ: shipBox.min.z,
         maxZ: shipBox.max.z,
       },
-      earthBoundsWorld: {
-        minX: earthBox.min.x,
-        maxX: earthBox.max.x,
-        minY: earthBox.min.y,
-        maxY: earthBox.max.y,
-        minZ: earthBox.min.z,
-        maxZ: earthBox.max.z,
-      },
-      destinationBoundsWorld: {
-        minX: destBox.min.x,
-        maxX: destBox.max.x,
-        minY: destBox.min.y,
-        maxY: destBox.max.y,
-        minZ: destBox.min.z,
-        maxZ: destBox.max.z,
-      },
-      minVerticalClearanceToPlanets: Math.min(clearEarth, clearDest),
+      minVerticalClearanceToEarth,
       hullToNozzleGapX,
       canopyInsideHullBounds,
       activePulseMeshCount: this.pulseSlots.filter((s) => s.group.visible).length,
@@ -2462,9 +2753,12 @@ export class ModernPhysicsTwinsScene implements CourseVisualScene {
     this.disposables.length = 0;
     this.opacityMaterials.length = 0;
     this.pulseSlots = [];
-    this.clockEarth = null;
-    this.clockTraveler = null;
-    this.routeLabelTex = null;
+    this.minkowskiRaySlots = [];
+    this.earthPortrait = null;
+    this.travelerPortrait = null;
+    this.earthReadout = null;
+    this.travelerReadout = null;
+    this.comparisonFooter = null;
 
     if (this.renderer) {
       this.renderer.dispose();

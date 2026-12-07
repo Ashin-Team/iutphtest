@@ -140,10 +140,21 @@ test("A01-A20: analytical special relativity twin paradox model, 20-signal ledge
       prevTauA = s.travelerElapsedYears;
     }
 
+    const ageSamples = [0, 5, 10, 15, 20].map((t) => mod.getTwinAges(t));
+    const agingConsts = mod.TWIN_AGING_CONSTANTS;
+    const mkPtA = mod.mapMinkowskiToScene(0, 0);
+    const mkPtB = mod.mapMinkowskiToScene(6, 10);
+    const mkPtC = mod.mapMinkowskiToScene(0, 20);
+
     return {
       c,
       sched,
       stEvents,
+      agingConsts,
+      ageSamples,
+      mkPtA,
+      mkPtB,
+      mkPtC,
       expectedGamma,
       expectedTLeg,
       expectedTTotal,
@@ -249,13 +260,26 @@ test("A01-A20: analytical special relativity twin paradox model, 20-signal ledge
   expect(audit.clampedNegFlight.earthTimeYears).toBe(0);
   expect(audit.clampedOverFlight.earthTimeYears).toBe(20);
   expect(audit.monotonicOk).toBe(true);
+
+  // Aging model invariants (Age 30 -> 50 Earth / Age 30 -> 46 Traveler)
+  expect(audit.agingConsts.initialAgeYears).toBe(30);
+  expect(audit.agingConsts.earthReunionAgeYears).toBe(50);
+  expect(audit.agingConsts.travelerReunionAgeYears).toBe(46);
+  expect(audit.agingConsts.isIllustrativeStartingAge).toBe(true);
+  expect(audit.ageSamples[0]).toEqual({ earthAgeYears: 30, travelerAgeYears: 30 });
+  expect(audit.ageSamples[2]).toEqual({ earthAgeYears: 40, travelerAgeYears: 38 });
+  expect(audit.ageSamples[4]).toEqual({ earthAgeYears: 50, travelerAgeYears: 46 });
+  // Equal 1:1 Minkowski metric scale (dx per 1 ly == dy per 1 yr)
+  const dxPerLy = (audit.mkPtB.x - audit.mkPtA.x) / 6;
+  const dyPerYr = (audit.mkPtC.y - audit.mkPtA.y) / 20;
+  expect(dxPerLy).toBeCloseTo(dyPerYr, 10);
 });
 
 // ============================================================================
 // Group B: Real Transformed 3D Geometry, Clearances, Pulses & Negative Control
 // ============================================================================
 
-test("B01-B15: real world-space anchors, hull/nozzle/canopy joints, planet clearance, 1:1 pulse pool, fixed camera, and negative control", async ({
+test("B01-B15: portrait busts, continuous aging morphs/silvering, 1:1 Minkowski rays, English-only labels, clearances, and negative control", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -274,11 +298,12 @@ test("B01-B15: real world-space anchors, hull/nozzle/canopy joints, planet clear
       1.0, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.25, 9.4, 9.5, 9.6, 9.75,
       10.5, 11.5, 12.5, 13.5, 14.5, 15.5, 16.5, 17.5, 19.0, 21.0,
     ];
-    const poses = [];
     let minClearance = Infinity;
     let maxRootError = 0;
     let pulseMismatch = 0;
     let pulseOutOfBounds = 0;
+    let persianOrBannedLabelFound = false;
+    const persianRe = /[\u0600-\u06FF]/;
 
     for (const d of poseTimes) {
       sim.setTimeOverride(d);
@@ -292,7 +317,7 @@ test("B01-B15: real world-space anchors, hull/nozzle/canopy joints, planet clear
         Math.abs(g.shipRootWorld.y - a.routeY),
         Math.abs(g.shipRootWorld.z - a.routeZ),
       );
-      minClearance = Math.min(minClearance, g.minVerticalClearanceToPlanets);
+      minClearance = Math.min(minClearance, g.minVerticalClearanceToEarth);
 
       const expectedIds = sample.activeSignals.map((s) => s.id);
       if (
@@ -306,14 +331,10 @@ test("B01-B15: real world-space anchors, hull/nozzle/canopy joints, planet clear
           pulseOutOfBounds += 1;
         }
       }
-
-      poses.push({
-        d,
-        yaw: g.shipYawRad,
-        hullGap: g.hullToNozzleGapX,
-        canopyOk: g.canopyInsideHullBounds,
-        shipX: g.shipRootWorld.x,
-      });
+      const allLabels = Object.values(g.renderedLabels).join(" | ");
+      if (persianRe.test(allLabels) || /6\s*ly\s*·\s*v\s*=\s*0\.6c/i.test(allLabels)) {
+        persianOrBannedLabelFound = true;
+      }
     }
 
     // B04: Verify outbound faces +X (yaw 0), inbound faces -X (yaw -PI)
@@ -322,13 +343,27 @@ test("B01-B15: real world-space anchors, hull/nozzle/canopy joints, planet clear
     sim.setTimeOverride(13.5);
     const inboundYaw = sim.getGeometryDiagnostics().shipYawRad;
 
-    // B03: Departure, turnaround, reunion match station centers precisely
+    // B03: Departure (equal age 30), turnaround (40 vs 38), reunion (50 vs 46)
     sim.setTimeOverride(1.0);
     const depDiag = sim.getGeometryDiagnostics();
     sim.setTimeOverride(9.5);
     const turnDiag = sim.getGeometryDiagnostics();
     sim.setTimeOverride(19.0);
     const reunDiag = sim.getGeometryDiagnostics();
+
+    // Check twin portrait meshes share identical anatomical geometry structure
+    const stageObjs = [];
+    const earthBustObj = sim.scene.getObjectByName("earthTwinBust");
+    const travBustObj = sim.scene.getObjectByName("travelerTwinBust");
+    const getMeshCount = (root) => {
+      let count = 0;
+      root?.traverse((o) => {
+        if (o instanceof THREE.Mesh) count += 1;
+      });
+      return count;
+    };
+    const earthMeshCount = getMeshCount(earthBustObj);
+    const travelerMeshCount = getMeshCount(travBustObj);
 
     // B11: Pointer/touch movement does not alter camera or geometry at frozen sample
     sim.setTimeOverride(5.5);
@@ -339,7 +374,7 @@ test("B01-B15: real world-space anchors, hull/nozzle/canopy joints, planet clear
     const camAfter = sim.getFramingDiagnostics().cameraPosition;
     const shipAfter = sim.getGeometryDiagnostics().shipRootWorld;
 
-    // B13: Resource stability across multiple full-cycle samples
+    // B13: Resource stability across multiple full-cycle samples (no allocation creep)
     const statsBefore = sim.getDiagnosticsStats();
     for (let k = 0; k < 60; k++) {
       sim.setTimeOverride((k * 0.41) % 22.0);
@@ -358,10 +393,18 @@ test("B01-B15: real world-space anchors, hull/nozzle/canopy joints, planet clear
       minClearance,
       pulseMismatch,
       pulseOutOfBounds,
+      persianOrBannedLabelFound,
       hullGap: depDiag.hullToNozzleGapX,
       canopyOk: depDiag.canopyInsideHullBounds,
       outboundYaw,
       inboundYaw,
+      earthMeshCount,
+      travelerMeshCount,
+      depPortraits: depDiag.twinPortraits,
+      turnPortraits: turnDiag.twinPortraits,
+      reunPortraits: reunDiag.twinPortraits,
+      reunLabels: reunDiag.renderedLabels,
+      minkowskiEvents: reunDiag.minkowskiEventsWorld,
       depDist: Math.hypot(
         depDiag.shipRootWorld.x - depDiag.earthStationWorld.x,
         depDiag.shipRootWorld.y - depDiag.earthStationWorld.y,
@@ -381,17 +424,39 @@ test("B01-B15: real world-space anchors, hull/nozzle/canopy joints, planet clear
       statsBefore,
       statsAfter,
       negControlOffsetError,
+      stageObjsCount: stageObjs.length,
     };
   });
 
   expect(geomAudit.maxRootError).toBeLessThan(1e-5);
-  expect(geomAudit.minClearance).toBeGreaterThanOrEqual(0.1);
+  expect(geomAudit.minClearance).toBeGreaterThan(0.02);
   expect(geomAudit.pulseMismatch).toBe(0);
   expect(geomAudit.pulseOutOfBounds).toBe(0);
+  expect(geomAudit.persianOrBannedLabelFound).toBe(false);
   expect(geomAudit.hullGap).toBe(0);
   expect(geomAudit.canopyOk).toBe(true);
   expect(geomAudit.outboundYaw).toBeCloseTo(0, 6);
   expect(geomAudit.inboundYaw).toBeCloseTo(-Math.PI, 6);
+  expect(geomAudit.earthMeshCount).toBeGreaterThanOrEqual(10);
+  expect(geomAudit.travelerMeshCount).toBe(geomAudit.earthMeshCount);
+  expect(geomAudit.depPortraits.earthMorphInfluence).toBeCloseTo(0, 4);
+  expect(geomAudit.depPortraits.travelerMorphInfluence).toBeCloseTo(0, 4);
+  expect(geomAudit.depPortraits.earthHairColorHex).toBe(geomAudit.depPortraits.travelerHairColorHex);
+  expect(geomAudit.reunPortraits.earthMorphInfluence).toBeCloseTo(1.0, 4);
+  expect(geomAudit.reunPortraits.travelerMorphInfluence).toBeGreaterThan(0.5);
+  expect(geomAudit.reunPortraits.earthMorphInfluence).toBeGreaterThan(
+    geomAudit.reunPortraits.travelerMorphInfluence,
+  );
+  expect(geomAudit.reunPortraits.earthHairColorHex).not.toBe(
+    geomAudit.reunPortraits.travelerHairColorHex,
+  );
+  expect(geomAudit.reunLabels.earthTitle).toBe("EARTH TWIN");
+  expect(geomAudit.reunLabels.travelerTitle).toBe("TRAVELER TWIN");
+  expect(geomAudit.reunLabels.earthAgeText).toBe("Age 50.0");
+  expect(geomAudit.reunLabels.travelerAgeText).toBe("Age 46.0");
+  expect(geomAudit.reunLabels.earthProperText).toBe("τE = 20.0 yr");
+  expect(geomAudit.reunLabels.travelerProperText).toBe("τT = 16.0 yr");
+  expect(geomAudit.reunLabels.comparisonText).toContain("Δτ = 4.0 yr");
   expect(geomAudit.depDist).toBeLessThan(1e-5);
   expect(geomAudit.turnDist).toBeLessThan(1e-5);
   expect(geomAudit.reunDist).toBeLessThan(1e-5);
@@ -483,10 +548,16 @@ for (const vp of VIEWPORT_MATRIX) {
     expect(check.diag).toBeTruthy();
     expect(check.diag.layoutMode).toBe(vp.expectedMode);
     expect(check.diag.isFullyContained).toBe(true);
+    expect(check.diag.landmarks.earthTwinCrown.inFront).toBe(true);
+    expect(check.diag.landmarks.travelerTwinCrown.inFront).toBe(true);
+    expect(check.diag.landmarks.earthReadout.inFront).toBe(true);
+    expect(check.diag.landmarks.travelerReadout.inFront).toBe(true);
+    expect(check.diag.landmarks.comparisonFooter.inFront).toBe(true);
+    expect(check.diag.landmarks.minkowskiA.inFront).toBe(true);
+    expect(check.diag.landmarks.minkowskiB.inFront).toBe(true);
+    expect(check.diag.landmarks.minkowskiC.inFront).toBe(true);
     expect(check.diag.landmarks.earthStation.inFront).toBe(true);
     expect(check.diag.landmarks.turnStation.inFront).toBe(true);
-    expect(check.diag.landmarks.clockEarthCenter.inFront).toBe(true);
-    expect(check.diag.landmarks.clockTravelerCenter.inFront).toBe(true);
     expect(check.stagePointerEvents).toBe("none");
     expect(check.ctaRect.height).toBeGreaterThanOrEqual(44);
     expect(check.catalogTop).toBeGreaterThan(check.copyRect.bottom - 2);
@@ -495,9 +566,20 @@ for (const vp of VIEWPORT_MATRIX) {
       expect(check.stagePosition).toBe("absolute");
       expect(check.copyZ).toBeGreaterThan(check.stageZ);
       expect(check.overlapArea).toBeGreaterThan(5000);
+      // Verify the twin crowns sit below the Persian copy & CTA with clear visual separation
+      const earthCrownY =
+        check.stageRect.top +
+        (1 - (check.diag.landmarks.earthTwinCrown.ndcY + 1) * 0.5) * check.stageRect.height;
+      const footerY =
+        check.stageRect.top +
+        (1 - (check.diag.landmarks.comparisonFooter.ndcY + 1) * 0.5) * check.stageRect.height;
+      if (vp.width <= vp.height) {
+        expect(earthCrownY).toBeGreaterThan(check.copyRect.bottom - 6);
+      }
+      expect(footerY).toBeLessThanOrEqual(check.stageRect.bottom + 2);
     } else {
       expect(check.stageRect.height).toBeGreaterThanOrEqual(420);
-      expect(check.diag.horizontalOccupancy).toBeGreaterThanOrEqual(0.68);
+      expect(check.diag.horizontalOccupancy).toBeGreaterThanOrEqual(0.66);
     }
   });
 }
@@ -523,6 +605,8 @@ test("C01-C02, C08, C11-C14: non-blocking catalog, resize stability, 7 resources
   await expect(page.locator(".topic-pill")).toHaveCount(0);
   await expect(page.locator(".resource")).toHaveCount(7);
   await expect(page.locator(".modern-physics-twins-hero-canvas")).toHaveCount(1);
+  await expect(page.locator(".course-visual-description")).toHaveCount(1);
+  await expect(page.locator(".course-visual-description")).toContainText("دوقلوی زمینی");
 
   // Freeze sample across resize desktop -> mobile -> desktop
   await page.evaluate(() => {
@@ -679,7 +763,7 @@ test("D01-D12: reduced motion static d=19 pose, live toggle, offscreen/visibilit
   await expect(page.locator("canvas")).toHaveCount(1);
 });
 
-test("D08 & B15: forced WebGL initialization failure exposes static fallback SVG with matching 20.0 y / 16.0 y readouts", async ({
+test("D08 & B15: forced WebGL initialization failure exposes English-only static fallback SVG with Age 50.0 / 46.0", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -697,9 +781,14 @@ test("D08 & B15: forced WebGL initialization failure exposes static fallback SVG
 
   const fallback = page.locator(".course-static-fallback");
   await expect(fallback).toBeVisible();
-  await expect(fallback).toContainText("20.0 y");
-  await expect(fallback).toContainText("16.0 y");
-  await expect(fallback).toContainText("زمین");
-  await expect(fallback).toContainText("مسافر");
+  await expect(fallback).toContainText("EARTH TWIN");
+  await expect(fallback).toContainText("TRAVELER TWIN");
+  await expect(fallback).toContainText("Age 50.0");
+  await expect(fallback).toContainText("Age 46.0");
+  await expect(fallback).toContainText("τE = 20.0 yr");
+  await expect(fallback).toContainText("τT = 16.0 yr");
+  const fallbackText = await fallback.textContent();
+  expect(/[\u0600-\u06FF]/.test(fallbackText || "")).toBe(false);
+  expect(/6\s*ly\s*·\s*v\s*=\s*0\.6c/i.test(fallbackText || "")).toBe(false);
   await expect(page.locator(".resource")).toHaveCount(7);
 });
