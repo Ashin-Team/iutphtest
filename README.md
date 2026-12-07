@@ -77,7 +77,7 @@ npm run test:smoke
 # Verify smoke suite selection invariants
 node scripts/verify-smoke-selection.js
 
-# Full comprehensive test suite (450 discovered tests in 20 files)
+# Full comprehensive test suite (451 discovered tests in 20 files)
 npm test
 
 # Visual QA screenshot capture battery (143 screenshot tests)
@@ -95,7 +95,7 @@ npx playwright test tests/download.spec.js -g "LIVE IUTBox"
 
 ### Remote CI vs. Local Author Gate
 - **GitHub PR Fast Gate (`verify.yml`, <120s operational target):** Automatically executes on PRs targeting `develop` or `main` and pushes to `develop`. Runs `npm run build`, `node scripts/verify-smoke-selection.js`, and `npm run test:smoke` (23 critical assertions verifying catalog count, security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants).
-- **Opt-In Full Remote Gate (`full-verify.yml`):** Runs the full 450-test suite (`npm test`) on PRs targeting `develop` when the `run-full-ci` label is attached to the PR. (Runs automatically on PRs targeting `main` for release gating).
+- **Opt-In Full Remote Gate (`full-verify.yml`):** Runs the full 451-test suite (`npm test`) on PRs targeting `develop` when the `run-full-ci` label is attached to the PR. (Runs automatically on PRs targeting `main` for release gating).
 - **Local Author Gate:** Local execution of `npm test` and `npm run test:visual` before submitting visual or structural code changes. Screenshot outputs in `.local/` must be manually reviewed; green automated tests never replace human visual inspection.
 
 ### Test coverage breakdown (20 spec files):

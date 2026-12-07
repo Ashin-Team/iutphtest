@@ -417,7 +417,54 @@ test("B01-B22: real transformed load-path contacts, identical equal blocks, 6 sp
     const massesEqualSize =
       Math.abs(m1Body.size.x - m2Body.size.x) < 1e-4 &&
       Math.abs(m1Body.size.y - m2Body.size.y) < 1e-4 &&
-      Math.abs(m1Body.size.z - m2Body.size.z) < 1e-4;
+      Math.abs(m1Body.size.z - m2Body.size.z) < 1e-4 &&
+      Math.abs(m1Body.size.y - a.blockHeightY) < 1e-3;
+
+    // Verify zero mass accent stripes / emissive inlays and identical non-emissive shared material
+    const m1BodyObj = scene.getObjectByName("oscillatorMass1Body");
+    const m2BodyObj = scene.getObjectByName("oscillatorMass2Body");
+    const m1GroupObj = scene.getObjectByName("oscillatorMass1Group");
+    const m2GroupObj = scene.getObjectByName("oscillatorMass2Group");
+    const noMassStripesOrEmission = (() => {
+      const forbidden = [
+        "oscillatorMass1Accent",
+        "oscillatorMass2Accent",
+        "oscillatorMass1TopAccent",
+        "oscillatorMass2TopAccent",
+      ];
+      if (forbidden.some((n) => Boolean(scene.getObjectByName(n)))) return false;
+      if (!m1BodyObj || !m2BodyObj || !m1GroupObj || !m2GroupObj) return false;
+      if (m1BodyObj.geometry !== m2BodyObj.geometry || m1BodyObj.material !== m2BodyObj.material) {
+        return false;
+      }
+      let clean = true;
+      for (const grp of [m1GroupObj, m2GroupObj]) {
+        grp.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            const mat = obj.material;
+            if (mat && mat.emissive && mat.emissive.getHex() !== 0x000000 && (mat.emissiveIntensity ?? 1) > 0) {
+              clean = false;
+            }
+          }
+        });
+      }
+      return clean;
+    })();
+
+    // Verify intentional seat overlaps (wall seats embed 0.02 into upright; mass seats embed 0.01 into body)
+    const seat1L = getBox("oscillatorSeat1L");
+    const seat1R = getBox("oscillatorSeat1R");
+    const seat2L = getBox("oscillatorSeat2L");
+    const seat2R = getBox("oscillatorSeat2R");
+    const intentionalSeatOverlapsValid =
+      Math.abs(seatWL.min.x - (leftUp.max.x - 0.02)) < 0.002 &&
+      Math.abs(seatWL.max.x - a.wallLeftSeatX) < 0.002 &&
+      Math.abs(seatWR.max.x - (rightUp.min.x + 0.02)) < 0.002 &&
+      Math.abs(seatWR.min.x - a.wallRightSeatX) < 0.002 &&
+      Math.abs(seat1L.max.x - (m1Body.min.x + 0.01)) < 0.002 &&
+      Math.abs(seat1R.min.x - (m1Body.max.x - 0.01)) < 0.002 &&
+      Math.abs(seat2L.max.x - (m2Body.min.x + 0.01)) < 0.002 &&
+      Math.abs(seat2R.min.x - (m2Body.max.x - 0.01)) < 0.002;
 
     // Track spring mesh/geometry identity across phases (B16)
     const springLObj = scene.getObjectByName("oscillatorSpringLeft");
@@ -539,6 +586,8 @@ test("B01-B22: real transformed load-path contacts, identical equal blocks, 6 sp
       railsContactDeck,
       supportsSeatedOnDeck,
       massesEqualSize,
+      noMassStripesOrEmission,
+      intentionalSeatOverlapsValid,
       maxEndpointGap,
       maxLengthErr,
       minClearanceAll,
@@ -558,6 +607,8 @@ test("B01-B22: real transformed load-path contacts, identical equal blocks, 6 sp
   expect(report.railsContactDeck).toBe(true);
   expect(report.supportsSeatedOnDeck).toBe(true);
   expect(report.massesEqualSize).toBe(true);
+  expect(report.noMassStripesOrEmission).toBe(true);
+  expect(report.intentionalSeatOverlapsValid).toBe(true);
   expect(report.maxEndpointGap).toBeLessThan(0.002);
   expect(report.maxLengthErr).toBeLessThan(0.002);
   expect(report.minClearanceAll).toBeGreaterThan(0.015);
@@ -618,6 +669,107 @@ test("B23-B24: negative controls verify diagnostics detect broken spring seat an
   expect(neg.baseOnRail).toBe(true);
   expect(neg.offRailDetected).toBe(false);
   expect(neg.restoredOnRail).toBe(true);
+});
+
+test("B26: all six spring seats taper narrower toward their spring contact plane in world vertex slices (with inverted-taper negative control)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=physics-3");
+  await waitSimReady(page);
+
+  const taperAudit = await page.evaluate(async () => {
+    const { THREE, PHYSICS3_OSCILLATOR_ANCHORS } = await import(
+      "/src/courseVisuals/physics3CoupledOscillators.ts"
+    );
+    const stage = document.querySelector(".course-hero-stage");
+    const sim = stage.__physics3CoupledSim;
+    const scene = sim.getScene();
+    const a = PHYSICS3_OSCILLATOR_ANCHORS;
+    sim.setTimeOverride(0);
+
+    const seats = [
+      { name: "oscillatorSeatWallL", springDir: 1 },
+      { name: "oscillatorSeat1L", springDir: -1 },
+      { name: "oscillatorSeat1R", springDir: 1 },
+      { name: "oscillatorSeat2L", springDir: -1 },
+      { name: "oscillatorSeat2R", springDir: 1 },
+      { name: "oscillatorSeatWallR", springDir: -1 },
+    ];
+
+    const measureSeatTaper = (seatName, springDir) => {
+      const mesh = scene.getObjectByName(seatName);
+      mesh.updateWorldMatrix(true, false);
+      const pos = mesh.geometry.getAttribute("position");
+      const v = new THREE.Vector3();
+
+      let minX = Infinity;
+      let maxX = -Infinity;
+      const worldVerts = [];
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        worldVerts.push({ x: v.x, y: v.y, z: v.z });
+        if (v.x < minX) minX = v.x;
+        if (v.x > maxX) maxX = v.x;
+      }
+
+      const springFaceX = springDir === 1 ? maxX : minX;
+      const mountFaceX = springDir === 1 ? minX : maxX;
+
+      const avgOuterRadiusAtSlice = (targetX) => {
+        let maxR = 0;
+        let count = 0;
+        for (const p of worldVerts) {
+          if (Math.abs(p.x - targetX) < 0.002) {
+            const r = Math.hypot(p.y - a.springAxisY, p.z - a.springAxisZ);
+            if (r > 0.005) {
+              maxR = Math.max(maxR, r);
+              count += 1;
+            }
+          }
+        }
+        return { maxR, count };
+      };
+
+      const springSlice = avgOuterRadiusAtSlice(springFaceX);
+      const mountSlice = avgOuterRadiusAtSlice(mountFaceX);
+      return {
+        seatName,
+        springFaceX,
+        mountFaceX,
+        springRadius: springSlice.maxR,
+        mountRadius: mountSlice.maxR,
+        springCount: springSlice.count,
+        mountCount: mountSlice.count,
+        narrowerTowardSpring: springSlice.maxR > 0 && mountSlice.maxR > springSlice.maxR + 0.015,
+      };
+    };
+
+    const baseline = seats.map((s) => measureSeatTaper(s.name, s.springDir));
+
+    // Negative control: invert oscillatorSeat1L orientation in try/finally and confirm detection
+    const seat1L = scene.getObjectByName("oscillatorSeat1L");
+    const origRotY = seat1L.rotation.y;
+    let invertedCheck;
+    let restoredCheck;
+    try {
+      seat1L.rotation.y = Math.PI;
+      invertedCheck = measureSeatTaper("oscillatorSeat1L", -1);
+    } finally {
+      seat1L.rotation.y = origRotY;
+      restoredCheck = measureSeatTaper("oscillatorSeat1L", -1);
+    }
+
+    return { baseline, invertedCheck, restoredCheck };
+  });
+
+  for (const s of taperAudit.baseline) {
+    expect(s.springCount, `${s.seatName} spring slice verts`).toBeGreaterThan(10);
+    expect(s.mountCount, `${s.seatName} mount slice verts`).toBeGreaterThan(10);
+    expect(s.narrowerTowardSpring, `${s.seatName} tapers narrower toward spring`).toBe(true);
+  }
+  expect(taperAudit.invertedCheck.narrowerTowardSpring).toBe(false);
+  expect(taperAudit.restoredCheck.narrowerTowardSpring).toBe(true);
 });
 
 test("B25: debug multi-angle views (three-quarter, side, top, rear) render cleanly and restore front view", async ({
@@ -1182,4 +1334,36 @@ test("E05-E06, E15: forced WebGL failure cleans canvas, reveals static SVG fallb
   await expect(stage.locator("canvas")).toHaveCount(0);
   await expect(page.locator(".resource")).toHaveCount(1);
   expect(externalRequests).toEqual([]);
+
+  // Verify fallback SVG depicts unpowered masses without cyan/violet stripes and connects 3 springs to 6 sockets
+  const svgAudit = await page.evaluate(() => {
+    const svg = document.querySelector(".course-static-fallback svg");
+    if (!svg) return null;
+    const html = svg.outerHTML;
+    const hasCyanOrViolet = /56d8f5|b4a5ee/i.test(html);
+    const paths = Array.from(svg.querySelectorAll("path"));
+    const polygons = Array.from(svg.querySelectorAll("polygon"));
+    return {
+      hasCyanOrViolet,
+      springPathCount: paths.length,
+      socketPolygonCount: polygons.length,
+      leftStartsAtWallL: paths[0]?.getAttribute("d")?.startsWith("M 52 109.3") ?? false,
+      leftEndsAtM1L: paths[0]?.getAttribute("d")?.endsWith("186.5 109.3") ?? false,
+      midStartsAtM1R: paths[1]?.getAttribute("d")?.startsWith("M 255.4 109.3") ?? false,
+      midEndsAtM2L: paths[1]?.getAttribute("d")?.endsWith("334.1 109.3") ?? false,
+      rightStartsAtM2R: paths[2]?.getAttribute("d")?.startsWith("M 403 109.3") ?? false,
+      rightEndsAtWallR: paths[2]?.getAttribute("d")?.endsWith("508 109.3") ?? false,
+    };
+  });
+
+  expect(svgAudit).not.toBeNull();
+  expect(svgAudit.hasCyanOrViolet).toBe(false);
+  expect(svgAudit.springPathCount).toBe(3);
+  expect(svgAudit.socketPolygonCount).toBe(6);
+  expect(svgAudit.leftStartsAtWallL).toBe(true);
+  expect(svgAudit.leftEndsAtM1L).toBe(true);
+  expect(svgAudit.midStartsAtM1R).toBe(true);
+  expect(svgAudit.midEndsAtM2L).toBe(true);
+  expect(svgAudit.rightStartsAtM2R).toBe(true);
+  expect(svgAudit.rightEndsAtWallR).toBe(true);
 });

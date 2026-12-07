@@ -168,9 +168,10 @@ const SLAB_TOP_Y = 0.24;
 const DECK_TOP_Y = 0.3;
 const RAIL_TOP_Y = 0.48;
 const CARRIAGE_TOP_Y = 0.6;
-const BLOCK_HEIGHT_Y = 0.88;
-const BODY_TOP_Y = CARRIAGE_TOP_Y + BLOCK_HEIGHT_Y; // 1.48
-const SPRING_AXIS_Y = CARRIAGE_TOP_Y + BLOCK_HEIGHT_Y * 0.5; // 1.04
+const BLOCK_HEIGHT_Y = 0.72;
+const BODY_TOP_Y = CARRIAGE_TOP_Y + BLOCK_HEIGHT_Y; // 1.32
+const SPRING_AXIS_Y = CARRIAGE_TOP_Y + BLOCK_HEIGHT_Y * 0.5; // 0.96
+const SUPPORT_TOP_Y = BODY_TOP_Y + 0.08; // 1.40
 const MASS1_EQ_X = -1.08;
 const MASS2_EQ_X = 1.08;
 const WALL_SEAT_ABS_X = 2.78;
@@ -221,7 +222,7 @@ export const PHYSICS3_OSCILLATOR_ANCHORS: Physics3OscillatorAnchors = Object.fre
   supportFootTopY: 0.38,
   supportFootDepthZ: 1.0,
   supportUprightDepthZ: 0.62,
-  supportTopY: 1.56,
+  supportTopY: SUPPORT_TOP_Y,
   springConnectorOffsetX: CONNECTOR_OFFSET_X,
   wallLeftSeatX: -WALL_SEAT_ABS_X,
   wallRightSeatX: WALL_SEAT_ABS_X,
@@ -234,7 +235,7 @@ export const PHYSICS3_OSCILLATOR_ANCHORS: Physics3OscillatorAnchors = Object.fre
   springTurns: 10,
   springEndLeadLength: 0.06,
   maxDisplacementScene: INITIAL_AMP_M * SCENE_UNITS_PER_M, // 0.36
-  cameraElevationDeg: 7.5,
+  cameraElevationDeg: 9.5,
 });
 
 // ============================================================================
@@ -1095,6 +1096,7 @@ function createChamferedBoxGeometry(
   depth: number,
   bevel: number,
   cornerRadius: number,
+  bevelSegments = 2,
 ): THREE.ExtrudeGeometry {
   const b = Math.min(bevel, width * 0.15, height * 0.15, depth * 0.15);
   const innerW = width - 2.0 * b;
@@ -1104,15 +1106,24 @@ function createChamferedBoxGeometry(
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: innerD,
     bevelEnabled: true,
-    bevelSegments: 2,
+    bevelSegments,
     steps: 1,
     bevelSize: b,
     bevelThickness: b,
-    curveSegments: 8,
+    curveSegments: bevelSegments > 2 ? 12 : 8,
   });
   geo.translate(0, 0, -innerD * 0.5);
   geo.computeVertexNormals();
   return geo;
+}
+
+/**
+ * Orients a conical seat geometry (whose CylinderGeometry +Y narrow end was
+ * rotated by +90° about Z onto -X) so its narrower end faces toward the spring
+ * along `springDirectionSign` (-1 for -X, +1 for +X).
+ */
+function orientSeatTowardSpring(mesh: THREE.Mesh, springDirectionSign: -1 | 1): void {
+  mesh.rotation.y = springDirectionSign === -1 ? 0 : Math.PI;
 }
 
 // ============================================================================
@@ -1140,8 +1151,6 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
   private springLeft: DynamicHelicalSpring | null = null;
   private springCoupling: DynamicHelicalSpring | null = null;
   private springRight: DynamicHelicalSpring | null = null;
-  private mass1AccentMat: THREE.MeshStandardMaterial | null = null;
-  private mass2AccentMat: THREE.MeshStandardMaterial | null = null;
 
   // Named seat meshes for exact world-transform diagnostics
   private seatMeshes: Partial<
@@ -1357,25 +1366,25 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
     envScene.background = new THREE.Color(0x0c1320);
 
     const panelGeo = new THREE.PlaneGeometry(12, 6);
-    const topPanelMat = new THREE.MeshBasicMaterial({ color: 0x455f7c, side: THREE.DoubleSide });
+    const topPanelMat = new THREE.MeshBasicMaterial({ color: 0x4c5866, side: THREE.DoubleSide });
     const topPanel = new THREE.Mesh(panelGeo, topPanelMat);
     topPanel.position.set(0, 6.5, 2.5);
     topPanel.rotation.x = Math.PI * 0.42;
     envScene.add(topPanel);
 
-    const leftPanelMat = new THREE.MeshBasicMaterial({ color: 0x334b65, side: THREE.DoubleSide });
+    const leftPanelMat = new THREE.MeshBasicMaterial({ color: 0x364250, side: THREE.DoubleSide });
     const leftPanel = new THREE.Mesh(panelGeo, leftPanelMat);
     leftPanel.position.set(-7, 2.2, 3.5);
     leftPanel.rotation.y = Math.PI * 0.35;
     envScene.add(leftPanel);
 
-    const rightPanelMat = new THREE.MeshBasicMaterial({ color: 0x2d435a, side: THREE.DoubleSide });
+    const rightPanelMat = new THREE.MeshBasicMaterial({ color: 0x303b48, side: THREE.DoubleSide });
     const rightPanel = new THREE.Mesh(panelGeo, rightPanelMat);
     rightPanel.position.set(7, 2.2, 3.5);
     rightPanel.rotation.y = -Math.PI * 0.35;
     envScene.add(rightPanel);
 
-    const warmBounceMat = new THREE.MeshBasicMaterial({ color: 0x4b3f30, side: THREE.DoubleSide });
+    const warmBounceMat = new THREE.MeshBasicMaterial({ color: 0x463d32, side: THREE.DoubleSide });
     const warmBounce = new THREE.Mesh(panelGeo, warmBounceMat);
     warmBounce.position.set(0.5, -3.5, 4.5);
     warmBounce.rotation.x = -Math.PI * 0.38;
@@ -1396,29 +1405,29 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
   }
 
   private setupLighting(): void {
-    const ambient = new THREE.AmbientLight(0x1b2738, 1.18);
+    const ambient = new THREE.AmbientLight(0x1e242d, 1.05);
     this.lightingGroup.add(ambient);
 
-    const hemi = new THREE.HemisphereLight(0xb8d0e8, 0x0c1320, 0.92);
+    const hemi = new THREE.HemisphereLight(0xc2ccd6, 0x0e131b, 0.88);
     this.lightingGroup.add(hemi);
 
     // Neutral cool studio key light
-    const keyLight = new THREE.DirectionalLight(0xf3f7fc, 2.45);
+    const keyLight = new THREE.DirectionalLight(0xf6f8fb, 2.45);
     keyLight.position.set(2.8, 5.2, 5.0);
     this.lightingGroup.add(keyLight);
 
-    // Soft slate fill light from opposite side
-    const fillLight = new THREE.DirectionalLight(0x88a8c8, 1.25);
+    // Restrained neutral fill light from opposite side
+    const fillLight = new THREE.DirectionalLight(0xb4c1cf, 1.02);
     fillLight.position.set(-3.8, 2.6, 3.8);
     this.lightingGroup.add(fillLight);
 
-    // Restrained cool rim light separating metallic contours from dark canvas
-    const rimLight = new THREE.DirectionalLight(0x8acbe8, 1.02);
+    // Neutral cool rim light separating metallic contours from dark canvas
+    const rimLight = new THREE.DirectionalLight(0xc0d4df, 0.84);
     rimLight.position.set(0.0, 4.2, -4.4);
     this.lightingGroup.add(rimLight);
 
     // Subtle warm kicker enriching the bronze coupling spring and brass feet
-    const warmKicker = new THREE.DirectionalLight(0xe5cfa0, 0.78);
+    const warmKicker = new THREE.DirectionalLight(0xe5cfa0, 0.72);
     warmKicker.position.set(0.4, 0.45, 4.4);
     this.lightingGroup.add(warmKicker);
   }
@@ -1432,23 +1441,16 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
 
     const plinthMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x263546,
-        roughness: 0.5,
-        metalness: 0.36,
+        color: 0x212934,
+        roughness: 0.52,
+        metalness: 0.32,
       }),
     );
     const deckMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x33475a,
-        roughness: 0.42,
-        metalness: 0.44,
-      }),
-    );
-    const trimMat = this.trackDisposable(
-      new THREE.MeshStandardMaterial({
-        color: 0x4b6279,
-        roughness: 0.36,
-        metalness: 0.58,
+        color: 0x2c3644,
+        roughness: 0.46,
+        metalness: 0.38,
       }),
     );
     const rubberMat = this.trackDisposable(
@@ -1485,13 +1487,6 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
     deckMesh.name = "oscillatorDeck";
     deckMesh.position.set(0, a.slabTopY + deckH * 0.5, 0);
     this.plinthGroup.add(deckMesh);
-
-    // Quiet front machined edge accent line on deck
-    const trimGeo = this.trackDisposable(new THREE.BoxGeometry(a.deckWidth - 0.08, 0.01, 0.012));
-    const trimMesh = new THREE.Mesh(trimGeo, trimMat);
-    trimMesh.name = "oscillatorDeckFrontTrim";
-    trimMesh.position.set(0, a.deckTopY - 0.008, a.deckDepth * 0.5);
-    this.plinthGroup.add(trimMesh);
 
     // 3. Four grounded leveling feet seated strictly from y=0.00 to y=0.10 inside plinth footprint
     const padH = a.footPadHeight;
@@ -1567,23 +1562,23 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
 
     const bedMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x223040,
-        roughness: 0.48,
-        metalness: 0.42,
+        color: 0x212a35,
+        roughness: 0.5,
+        metalness: 0.38,
       }),
     );
     const railMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x768ea5,
-        roughness: 0.26,
-        metalness: 0.78,
+        color: 0x738190,
+        roughness: 0.28,
+        metalness: 0.76,
       }),
     );
     const railCrownMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x93aac0,
-        roughness: 0.2,
-        metalness: 0.84,
+        color: 0x8795a4,
+        roughness: 0.22,
+        metalness: 0.82,
       }),
     );
 
@@ -1612,7 +1607,7 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
     this.railRearMesh = railRear;
     this.railGroup.add(railRear);
 
-    // Narrow polished running crown inlay seated flush at rail top (y: 0.474 .. 0.480)
+    // Subtle polished running crown inlay seated flush at rail top (y: 0.474 .. 0.480)
     const crownGeo = this.trackDisposable(new THREE.BoxGeometry(railLen - 0.04, 0.006, 0.048));
     const crownFront = new THREE.Mesh(crownGeo, railCrownMat);
     crownFront.name = "oscillatorRailCrownFront";
@@ -1622,46 +1617,28 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
     crownRear.position.set(0, a.railTopY - 0.003, -a.twinRailAbsZ);
     this.railGroup.add(crownFront, crownRear);
 
-    // Quiet fixed equilibrium reference marks flush on front deck face at x = -1.08, +1.08
-    const markGeo = this.trackDisposable(new THREE.BoxGeometry(0.022, 0.014, 0.08));
-    const mark1Mat = this.trackDisposable(
+    // Quiet non-emissive satin-metal equilibrium reference marks flush on front deck at x = -1.08, 0, +1.08
+    const markGeo = this.trackDisposable(new THREE.BoxGeometry(0.02, 0.012, 0.075));
+    const markMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x56d8f5,
-        emissive: new THREE.Color(0x56d8f5),
-        emissiveIntensity: 0.22,
-        roughness: 0.35,
-        metalness: 0.3,
-      }),
-    );
-    const mark2Mat = this.trackDisposable(
-      new THREE.MeshStandardMaterial({
-        color: 0xb4a5ee,
-        emissive: new THREE.Color(0xb4a5ee),
-        emissiveIntensity: 0.22,
-        roughness: 0.35,
-        metalness: 0.3,
-      }),
-    );
-    const markCenterMat = this.trackDisposable(
-      new THREE.MeshStandardMaterial({
-        color: 0x6f849a,
-        roughness: 0.45,
-        metalness: 0.4,
+        color: 0x667382,
+        roughness: 0.42,
+        metalness: 0.52,
       }),
     );
 
-    const eqMark1 = new THREE.Mesh(markGeo, mark1Mat);
+    const eqMark1 = new THREE.Mesh(markGeo, markMat);
     eqMark1.name = "oscillatorEqMark1";
-    eqMark1.position.set(a.mass1EquilibriumX, a.deckTopY + 0.007, 0.44);
+    eqMark1.position.set(a.mass1EquilibriumX, a.deckTopY + 0.006, 0.44);
     this.railGroup.add(eqMark1);
 
-    const eqMark2 = new THREE.Mesh(markGeo, mark2Mat);
+    const eqMark2 = new THREE.Mesh(markGeo, markMat);
     eqMark2.name = "oscillatorEqMark2";
-    eqMark2.position.set(a.mass2EquilibriumX, a.deckTopY + 0.007, 0.44);
+    eqMark2.position.set(a.mass2EquilibriumX, a.deckTopY + 0.006, 0.44);
     this.railGroup.add(eqMark2);
 
     const centerMarkGeo = this.trackDisposable(new THREE.BoxGeometry(0.014, 0.01, 0.05));
-    const centerMark = new THREE.Mesh(centerMarkGeo, markCenterMat);
+    const centerMark = new THREE.Mesh(centerMarkGeo, markMat);
     centerMark.name = "oscillatorCenterMark";
     centerMark.position.set(0, a.deckTopY + 0.005, 0.44);
     this.railGroup.add(centerMark);
@@ -1676,23 +1653,23 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
 
     const supportMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x52687e,
-        roughness: 0.36,
-        metalness: 0.58,
+        color: 0x465260,
+        roughness: 0.38,
+        metalness: 0.56,
       }),
     );
     const footPlateMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x3b4f64,
-        roughness: 0.42,
-        metalness: 0.5,
+        color: 0x343e4b,
+        roughness: 0.44,
+        metalness: 0.48,
       }),
     );
     const seatMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x8ea4ba,
-        roughness: 0.26,
-        metalness: 0.82,
+        color: 0x909ca7,
+        roughness: 0.32,
+        metalness: 0.76,
       }),
     );
 
@@ -1703,22 +1680,20 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
     );
 
     const uprightW = a.endSupportOuterFaceX - a.endSupportInnerFaceX; // 0.12
-    const uprightH = a.supportTopY - a.supportFootTopY; // 1.18
+    const uprightH = a.supportTopY - a.supportFootTopY; // 1.02
     const uprightGeo = this.trackDisposable(
-      createChamferedBoxGeometry(uprightW, uprightH, a.supportUprightDepthZ, 0.014, 0.03),
+      createChamferedBoxGeometry(uprightW, uprightH, a.supportUprightDepthZ, 0.014, 0.03, 3),
     );
 
     // Subtle side gusset rib connecting foot plate cleanly into upright
-    const gussetGeo = this.trackDisposable(new THREE.BoxGeometry(0.06, 0.18, 0.14));
+    const gussetGeo = this.trackDisposable(new THREE.BoxGeometry(0.06, 0.16, 0.14));
 
     // Machined cylindrical wall spring seat spanning from upright into exact wall seat plane (±2.78)
     // Length = 0.04 (0.02 seated into upright + 0.02 boss protruding to exact ±2.78)
+    // CylinderGeometry radiusTop (0.048) is rotated from +Y onto -X; orientSeatTowardSpring aims narrow end toward spring.
     const seatLen = 0.04;
-    const seatGeo = this.trackDisposable(new THREE.CylinderGeometry(0.064, 0.072, seatLen, 28));
+    const seatGeo = this.trackDisposable(new THREE.CylinderGeometry(0.048, 0.072, seatLen, 28));
     seatGeo.rotateZ(Math.PI * 0.5);
-
-    const colletGeo = this.trackDisposable(new THREE.CylinderGeometry(0.034, 0.04, 0.016, 24));
-    colletGeo.rotateZ(Math.PI * 0.5);
 
     const sides: ReadonlyArray<{ sign: -1 | 1; label: "Left" | "Right"; seatKey: "wallL" | "wallR" }> = [
       { sign: -1, label: "Left", seatKey: "wallL" },
@@ -1743,9 +1718,9 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
 
       // Gusset inside upright/foot shoulder (away from spring axis)
       const gussetFront = new THREE.Mesh(gussetGeo, footPlateMat);
-      gussetFront.position.set(sign * (a.endSupportInnerFaceX - 0.02), a.supportFootTopY + 0.09, 0.22);
+      gussetFront.position.set(sign * (a.endSupportInnerFaceX - 0.02), a.supportFootTopY + 0.08, 0.22);
       const gussetRear = new THREE.Mesh(gussetGeo, footPlateMat);
-      gussetRear.position.set(sign * (a.endSupportInnerFaceX - 0.02), a.supportFootTopY + 0.09, -0.22);
+      gussetRear.position.set(sign * (a.endSupportInnerFaceX - 0.02), a.supportFootTopY + 0.08, -0.22);
       supportGroup.add(gussetFront, gussetRear);
 
       // Fixed spring seat socket whose spring-facing plane is EXACTLY wallLeftSeatX (-2.78) or wallRightSeatX (+2.78)
@@ -1754,17 +1729,10 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
       const seatMesh = new THREE.Mesh(seatGeo, seatMat);
       seatMesh.name = sign === -1 ? "oscillatorSeatWallL" : "oscillatorSeatWallR";
       seatMesh.position.set(seatCenterX, a.springAxisY, a.springAxisZ);
-      // Orient taper so narrower face faces the spring
-      if (sign === 1) {
-        seatMesh.rotation.y = Math.PI;
-      }
+      // Left wall spring extends toward +X; right wall spring extends toward -X
+      orientSeatTowardSpring(seatMesh, sign === -1 ? 1 : -1);
       this.seatMeshes[seatKey] = seatMesh;
       supportGroup.add(seatMesh);
-
-      // Inner collet ring seated flush at the spring seat plane (x within [seatPlaneX, upright])
-      const colletMesh = new THREE.Mesh(colletGeo, supportMat);
-      colletMesh.position.set(seatPlaneX + sign * 0.008, a.springAxisY, a.springAxisZ);
-      supportGroup.add(colletMesh);
 
       this.fixedSupportsGroup.add(supportGroup);
     }
@@ -1777,51 +1745,33 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
   private buildEqualMasses(): void {
     const a = PHYSICS3_OSCILLATOR_ANCHORS;
 
+    // Neutral satin machined alloy for both identical weights (zero emissive output)
     const bodyMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x40566e,
-        roughness: 0.38,
-        metalness: 0.52,
+        color: 0x5e6873,
+        roughness: 0.4,
+        metalness: 0.68,
       }),
     );
     const carriageMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x2c3c4f,
-        roughness: 0.42,
-        metalness: 0.58,
+        color: 0x2f3844,
+        roughness: 0.46,
+        metalness: 0.44,
       }),
     );
     const sliderPadMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x627a92,
-        roughness: 0.28,
-        metalness: 0.72,
+        color: 0x778492,
+        roughness: 0.3,
+        metalness: 0.74,
       }),
     );
     const socketMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0x8ea4ba,
-        roughness: 0.26,
-        metalness: 0.82,
-      }),
-    );
-
-    this.mass1AccentMat = this.trackDisposable(
-      new THREE.MeshStandardMaterial({
-        color: 0x56d8f5,
-        emissive: new THREE.Color(0x56d8f5),
-        emissiveIntensity: 0.34,
-        roughness: 0.28,
-        metalness: 0.25,
-      }),
-    );
-    this.mass2AccentMat = this.trackDisposable(
-      new THREE.MeshStandardMaterial({
-        color: 0xb4a5ee,
-        emissive: new THREE.Color(0xb4a5ee),
-        emissiveIntensity: 0.18,
-        roughness: 0.28,
-        metalness: 0.25,
+        color: 0x909ca7,
+        roughness: 0.32,
+        metalness: 0.76,
       }),
     );
 
@@ -1837,15 +1787,12 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
     );
 
     const bodyGeo = this.trackDisposable(
-      createChamferedBoxGeometry(a.blockWidthX, a.blockHeightY, a.blockDepthZ, 0.022, 0.045),
+      createChamferedBoxGeometry(a.blockWidthX, a.blockHeightY, a.blockDepthZ, 0.035, 0.06, 4),
     );
 
-    // Narrow vertical front accent inlay & thin top cap accent line (restrained identity cue)
-    const frontInlayGeo = this.trackDisposable(new THREE.BoxGeometry(0.046, 0.44, 0.012));
-    const topInlayGeo = this.trackDisposable(new THREE.BoxGeometry(0.046, 0.01, 0.38));
-
     // Machined spring seat flange + stud occupying interval [bodyFace ±0.34 .. seatPlane ±0.42]
-    // Embedded 0.01 into body face (±0.33 .. ±0.42 => length 0.09), outer face EXACTLY ±0.42
+    // Embedded 0.01 into body face (±0.33 .. ±0.42 => length 0.09), outer face EXACTLY ±0.42.
+    // CylinderGeometry radiusTop (0.042) lies at -X after +90° Z rotation; orientSeatTowardSpring aims narrow end outward.
     const seatLen = a.springConnectorOffsetX - (a.blockWidthX * 0.5 - 0.01); // 0.09
     const seatGeo = this.trackDisposable(new THREE.CylinderGeometry(0.042, 0.068, seatLen, 28));
     seatGeo.rotateZ(Math.PI * 0.5);
@@ -1853,7 +1800,6 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
     const buildMassAssembly = (
       group: THREE.Group,
       id: 1 | 2,
-      accentMat: THREE.MeshStandardMaterial,
       leftSeatKey: "m1L" | "m2L",
       rightSeatKey: "m1R" | "m2R",
     ) => {
@@ -1877,41 +1823,31 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
         this.carriageMeshes.m2 = padFront;
       }
 
-      // Main equal mass body (y: 0.60 .. 1.48, x: -0.34 .. +0.34, z: -0.34 .. +0.34)
+      // Main equal mass body (y: 0.60 .. 1.32, x: -0.34 .. +0.34, z: -0.34 .. +0.34)
       const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
       bodyMesh.name = `oscillatorMass${id}Body`;
       bodyMesh.position.set(0, a.massBodyCenterY, 0);
       group.add(bodyMesh);
 
-      // Restrained front + top accent inlay (strictly inside body bounds)
-      const frontInlay = new THREE.Mesh(frontInlayGeo, accentMat);
-      frontInlay.name = `oscillatorMass${id}Accent`;
-      frontInlay.position.set(0, a.massBodyCenterY, a.blockDepthZ * 0.5 - 0.004);
-      group.add(frontInlay);
-
-      const topInlay = new THREE.Mesh(topInlayGeo, accentMat);
-      topInlay.name = `oscillatorMass${id}TopAccent`;
-      topInlay.position.set(0, a.bodyTopY - 0.003, 0);
-      group.add(topInlay);
-
-      // Left spring seat socket (local x: -0.42 .. -0.33, outer seat plane at exact -0.42)
+      // Left spring seat socket (local x: -0.42 .. -0.33, outer seat plane at exact -0.42; narrow end faces -X)
       const leftSeat = new THREE.Mesh(seatGeo, socketMat);
       leftSeat.name = `oscillatorSeat${id}L`;
       leftSeat.position.set(-a.springConnectorOffsetX + seatLen * 0.5, a.springAxisY, a.springAxisZ);
-      leftSeat.rotation.y = Math.PI; // Taper narrow toward -X spring contact
+      orientSeatTowardSpring(leftSeat, -1);
       this.seatMeshes[leftSeatKey] = leftSeat;
       group.add(leftSeat);
 
-      // Right spring seat socket (local x: +0.33 .. +0.42, outer seat plane at exact +0.42)
+      // Right spring seat socket (local x: +0.33 .. +0.42, outer seat plane at exact +0.42; narrow end faces +X)
       const rightSeat = new THREE.Mesh(seatGeo, socketMat);
       rightSeat.name = `oscillatorSeat${id}R`;
       rightSeat.position.set(a.springConnectorOffsetX - seatLen * 0.5, a.springAxisY, a.springAxisZ);
+      orientSeatTowardSpring(rightSeat, 1);
       this.seatMeshes[rightSeatKey] = rightSeat;
       group.add(rightSeat);
     };
 
-    buildMassAssembly(this.mass1Group, 1, this.mass1AccentMat, "m1L", "m1R");
-    buildMassAssembly(this.mass2Group, 2, this.mass2AccentMat, "m2L", "m2R");
+    buildMassAssembly(this.mass1Group, 1, "m1L", "m1R");
+    buildMassAssembly(this.mass2Group, 2, "m2L", "m2R");
   }
 
   // ==========================================================================
@@ -1923,16 +1859,16 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
 
     const outerSpringMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0xa8bad0, // Muted silver steel
-        roughness: 0.25,
-        metalness: 0.86,
+        color: 0xb3c0cd, // Clean silver steel
+        roughness: 0.26,
+        metalness: 0.85,
       }),
     );
 
     const couplingSpringMat = this.trackDisposable(
       new THREE.MeshStandardMaterial({
-        color: 0xc29c6e, // Muted brushed bronze (mechanical distinction, never electric glow)
-        roughness: 0.27,
+        color: 0xc09b6c, // Muted champagne bronze (mechanical distinction, never electric glow)
+        roughness: 0.28,
         metalness: 0.84,
       }),
     );
@@ -1975,7 +1911,7 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
   }
 
   // ==========================================================================
-  // Apply Analytic Sample to Masses, Inlays & Springs (Zero Allocations)
+  // Apply Analytic Sample to Masses & Springs (Zero Allocations)
   // ==========================================================================
 
   private applySample(sample: CoupledOscillatorSample): void {
@@ -1990,14 +1926,6 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
     this.springLeft?.updateEndpoints(endpoints.left.start.x, endpoints.left.end.x);
     this.springCoupling?.updateEndpoints(endpoints.coupling.start.x, endpoints.coupling.end.x);
     this.springRight?.updateEndpoints(endpoints.right.start.x, endpoints.right.end.x);
-
-    // Subtle, restrained inlay brightness derived from documented local energy share
-    if (this.mass1AccentMat) {
-      this.mass1AccentMat.emissiveIntensity = 0.16 + 0.34 * sample.localEnergy1Share;
-    }
-    if (this.mass2AccentMat) {
-      this.mass2AccentMat.emissiveIntensity = 0.16 + 0.34 * sample.localEnergy2Share;
-    }
   }
 
   // ==========================================================================
@@ -2641,8 +2569,6 @@ export class Physics3CoupledOscillatorScene implements CourseVisualScene {
     this.springLeft = null;
     this.springCoupling = null;
     this.springRight = null;
-    this.mass1AccentMat = null;
-    this.mass2AccentMat = null;
     this.seatMeshes = {};
     this.carriageMeshes = {};
     this.railFrontMesh = null;
