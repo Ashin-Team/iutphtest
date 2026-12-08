@@ -4,12 +4,13 @@
  * Defines course-specific editorial copy and lazy-loaded visual configuration
  * without duplicating canonical course identity or resource catalogs.
  *
- * Nine laboratory courses feature dedicated 3D visualizations: Optics (lab-optics),
- * Physics 1 (lab-physics-1), Physics 2 (lab-physics-2), Physics 3 (lab-physics-3),
- * Advanced Physics (lab-advanced-physics), Solid State (lab-solid-state),
- * Modern Physics (lab-modern-physics), Chemistry (lab-chemistry), and
- * Nuclear Physics (lab-nuclear-physics).
- * The remaining two theoretical courses maintain a restrained, accessible text-first presentation.
+ * All 11 curated courses feature dedicated 3D scientific visualizations:
+ * Optics (lab-optics), Physics 1 (lab-physics-1), Physics 2 (lab-physics-2),
+ * Physics 3 Lab (lab-physics-3), Advanced Physics (lab-advanced-physics),
+ * Solid State (lab-solid-state), Modern Physics Lab (lab-modern-physics),
+ * Chemistry Lab (lab-chemistry), Nuclear Physics Lab (lab-nuclear-physics),
+ * Modern Physics Theory (modern-physics), and Physics 3 Theory (physics-3).
+ * Unrecognized slugs retain a defensive, accessible text-first fallback.
  */
 
 export interface CoursePresentation {
@@ -19,6 +20,7 @@ export interface CoursePresentation {
   visualKind: "3d-scene" | "text-only";
   visualLoader?: () => Promise<{ initCourseVisual: (container: HTMLElement) => Promise<unknown> }>;
   fallbackSvg?: string;
+  visualDescription?: string;
 }
 
 const OPTICS_FALLBACK_SVG = `
@@ -850,6 +852,137 @@ const PHYSICS3_COUPLED_OSCILLATORS_FALLBACK_SVG = `
   </div>
 `;
 
+const MODERN_THEORY_TWINS_FALLBACK_SVG = `
+  <div class="course-static-fallback" hidden aria-hidden="true">
+    <svg viewBox="0 0 640 400" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="twins-skin-earth" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#deb89f" />
+          <stop offset="65%" stop-color="#c99f85" />
+          <stop offset="100%" stop-color="#aa8169" />
+        </linearGradient>
+        <linearGradient id="twins-skin-traveler" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#e3bfa6" />
+          <stop offset="65%" stop-color="#cfa68d" />
+          <stop offset="100%" stop-color="#b18870" />
+        </linearGradient>
+        <linearGradient id="twins-torso-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#3c4e66" />
+          <stop offset="100%" stop-color="#273446" />
+        </linearGradient>
+        <linearGradient id="twins-hull-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#c8d5e0" />
+          <stop offset="100%" stop-color="#697987" />
+        </linearGradient>
+      </defs>
+
+      <!-- Stylized metric Minkowski centerpiece (9 px per 1 ly = 1 yr -> 45-degree rays) -->
+      <g id="twins-fallback-minkowski">
+        <line x1="274" y1="232" x2="362" y2="232" stroke="#6f879e" stroke-opacity="0.55" stroke-width="1.3" />
+        <line x1="286" y1="240" x2="286" y2="40" stroke="#6f879e" stroke-opacity="0.55" stroke-width="1.3" />
+        <text x="366" y="236" fill="#9eb4c8" font-size="10.5" font-family="Consolas, monospace">x (ly)</text>
+        <text x="286" y="34" text-anchor="middle" fill="#9eb4c8" font-size="10.5" font-family="Consolas, monospace">ct (yr)</text>
+
+        <line x1="281" y1="142" x2="344" y2="142" stroke="#5f768c" stroke-opacity="0.24" stroke-dasharray="3 3" stroke-width="1" />
+        <line x1="281" y1="52" x2="344" y2="52" stroke="#5f768c" stroke-opacity="0.24" stroke-dasharray="3 3" stroke-width="1" />
+        <line x1="340" y1="232" x2="340" y2="142" stroke="#5f768c" stroke-opacity="0.24" stroke-dasharray="3 3" stroke-width="1" />
+        <text x="275" y="146" text-anchor="end" fill="#89a1b8" font-size="9.5" font-family="Consolas, monospace">10</text>
+        <text x="275" y="56" text-anchor="end" fill="#89a1b8" font-size="9.5" font-family="Consolas, monospace">20</text>
+        <text x="340" y="244" text-anchor="middle" fill="#89a1b8" font-size="9.5" font-family="Consolas, monospace">6</text>
+
+        <!-- 45-degree causal birthday light rays -->
+        <line x1="286" y1="232" x2="310" y2="208" stroke="#f0d99f" stroke-opacity="0.45" stroke-dasharray="2.5 2.5" stroke-width="1.1" />
+        <line x1="286" y1="196" x2="322" y2="160" stroke="#f0d99f" stroke-opacity="0.48" stroke-dasharray="2.5 2.5" stroke-width="1.1" />
+        <line x1="286" y1="160" x2="328" y2="118" stroke="#f0d99f" stroke-opacity="0.5" stroke-dasharray="2.5 2.5" stroke-width="1.1" />
+        <line x1="286" y1="124" x2="313" y2="97" stroke="#f0d99f" stroke-opacity="0.45" stroke-dasharray="2.5 2.5" stroke-width="1.1" />
+
+        <line x1="286" y1="232" x2="286" y2="52" stroke="#56d8f5" stroke-width="3.2" stroke-linecap="round" />
+        <polyline points="286,232 340,142 286,52" fill="none" stroke="#b3a9ff" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" />
+
+        <circle cx="286" cy="232" r="4" fill="#eef4fa" stroke="#56d8f5" stroke-width="1.5" />
+        <circle cx="340" cy="142" r="4.5" fill="#f3d69b" stroke="#b3a9ff" stroke-width="1.5" />
+        <circle cx="286" cy="52" r="4.8" fill="#eef4fa" stroke="#b3a9ff" stroke-width="1.6" />
+        <text x="348" y="145" fill="#d9e4ef" font-size="10" font-family="Consolas, monospace">B (6, 10)</text>
+        <text x="295" y="54" fill="#eef4fa" font-size="10" font-family="Consolas, monospace">C (0, 20)</text>
+
+        <!-- Subordinate column-aligned spatial transfer strip below x-axis -->
+        <line x1="286" y1="264" x2="340" y2="264" stroke="#5d7288" stroke-opacity="0.55" stroke-width="1.2" />
+        <circle cx="286" cy="264" r="4.5" fill="#2c6f97" stroke="#56d8f5" stroke-width="1.1" />
+        <circle cx="340" cy="264" r="3.2" fill="#2c2938" stroke="#c8bea8" stroke-width="1.1" />
+        <path d="M 278 264 L 291 261 L 291 267 Z" fill="url(#twins-hull-grad)" />
+      </g>
+
+      <!-- Left Stylized Character: Earth Twin (Age 50.0, silvered temples, warm slate tunic) -->
+      <g transform="translate(118, 148)">
+        <!-- Broad muted slate shoulders & crewneck collar -->
+        <path d="M -52 58 Q -46 20 -18 12 L -11 2 L 11 2 L 18 12 Q 46 20 52 58 Z" fill="url(#twins-torso-grad)" />
+        <path d="M -18 13 Q 0 23 18 13" fill="none" stroke="#56d8f5" stroke-width="2" stroke-opacity="0.8" />
+        <!-- Proportional warm neck & jaw -->
+        <path d="M -11 8 L -10 -12 L 10 -12 L 11 8 Z" fill="#c99f85" />
+        <path d="M -25 -44 C -27 -69 -15 -82 0 -82 C 15 -82 27 -69 25 -44 C 24 -23 14 -6 0 -6 C -14 -6 -24 -23 -25 -44 Z" fill="url(#twins-skin-earth)" />
+        <!-- Swept chestnut hair with distinguished silver temples -->
+        <path d="M -27 -46 C -29 -73 -17 -86 0 -86 C 17 -86 29 -73 27 -46 C 23 -61 14 -66 0 -66 C -14 -66 -23 -61 -27 -46 Z" fill="#463730" />
+        <path d="M -27 -46 C -28 -57 -24 -64 -17 -65 C -20 -56 -21 -49 -23 -42 Z" fill="#cbd1d9" fill-opacity="0.92" />
+        <path d="M 27 -46 C 28 -57 24 -64 17 -65 C 20 -56 21 -49 23 -42 Z" fill="#cbd1d9" fill-opacity="0.92" />
+        <path d="M -14 -76 Q 0 -79 14 -76" stroke="#c3c9d1" stroke-opacity="0.58" stroke-width="2.2" fill="none" />
+        <!-- Calm brows, almond eyes with soft lids, warm nose & neutral smile line -->
+        <path d="M -17 -51 Q -10 -54 -3 -50" stroke="#5e524c" stroke-width="1.8" fill="none" stroke-linecap="round" />
+        <path d="M 3 -50 Q 10 -54 17 -51" stroke="#5e524c" stroke-width="1.8" fill="none" stroke-linecap="round" />
+        <ellipse cx="-9.5" cy="-43.5" rx="4.4" ry="2.5" fill="#eee4db" />
+        <ellipse cx="9.5" cy="-43.5" rx="4.4" ry="2.5" fill="#eee4db" />
+        <circle cx="-8.8" cy="-43.5" r="2.1" fill="#3e3632" />
+        <circle cx="10.2" cy="-43.5" r="2.1" fill="#3e3632" />
+        <path d="M -14 -44.5 Q -9.5 -46.8 -5 -44.5" stroke="#523f35" stroke-width="1.3" fill="none" stroke-linecap="round" />
+        <path d="M 5 -44.5 Q 9.5 -46.8 14 -44.5" stroke="#523f35" stroke-width="1.3" fill="none" stroke-linecap="round" />
+        <path d="M 0 -46 L -1.5 -30 L 2 -29" stroke="#a37a64" stroke-width="1.6" fill="none" stroke-linecap="round" />
+        <path d="M -7 -21 Q 0 -19 7 -21" stroke="#9e6e5d" stroke-width="1.6" fill="none" stroke-linecap="round" />
+        <!-- Restrained age-50 expression lines -->
+        <path d="M -13 -60 Q 0 -61.5 13 -60" stroke="#9a725d" stroke-opacity="0.55" stroke-width="1" fill="none" />
+        <path d="M -8 -29 Q -11 -22 -10 -17" stroke="#9a725d" stroke-opacity="0.45" stroke-width="1" fill="none" />
+        <path d="M 8 -29 Q 11 -22 10 -17" stroke="#9a725d" stroke-opacity="0.45" stroke-width="1" fill="none" />
+
+        <text x="0" y="108" text-anchor="middle" fill="#56d8f5" font-size="11.5" font-weight="700" letter-spacing="0.9" font-family="Inter, Segoe UI, Arial, sans-serif">EARTH TWIN</text>
+        <text x="0" y="134" text-anchor="middle" fill="#f3f6fb" font-size="23" font-weight="700" font-family="Consolas, monospace">Age 50.0</text>
+        <text x="0" y="153" text-anchor="middle" fill="#a8bed1" font-size="11.5" font-family="Consolas, monospace">τE = 20.0 yr</text>
+      </g>
+
+      <!-- Right Stylized Character: Traveler Twin (Age 46.0, darker chestnut crown & light temple silver) -->
+      <g transform="translate(522, 148)">
+        <path d="M -52 58 Q -46 20 -18 12 L -11 2 L 11 2 L 18 12 Q 46 20 52 58 Z" fill="url(#twins-torso-grad)" />
+        <path d="M -18 13 Q 0 23 18 13" fill="none" stroke="#b3a9ff" stroke-width="2" stroke-opacity="0.8" />
+        <path d="M -11 8 L -10 -12 L 10 -12 L 11 8 Z" fill="#cfa68d" />
+        <path d="M -25 -44 C -27 -69 -15 -82 0 -82 C 15 -82 27 -69 25 -44 C 24 -23 14 -6 0 -6 C -14 -6 -24 -23 -25 -44 Z" fill="url(#twins-skin-traveler)" />
+        <path d="M -27 -46 C -29 -73 -17 -86 0 -86 C 17 -86 29 -73 27 -46 C 23 -61 14 -66 0 -66 C -14 -66 -23 -61 -27 -46 Z" fill="#3a2c25" />
+        <path d="M -26 -46 C -27 -55 -24 -61 -19 -62 C -21 -55 -22 -49 -23 -43 Z" fill="#b4bac2" fill-opacity="0.56" />
+        <path d="M 26 -46 C 27 -55 24 -61 19 -62 C 21 -55 22 -49 23 -43 Z" fill="#b4bac2" fill-opacity="0.56" />
+        <path d="M -17 -51 Q -10 -54 -3 -50" stroke="#443731" stroke-width="1.8" fill="none" stroke-linecap="round" />
+        <path d="M 3 -50 Q 10 -54 17 -51" stroke="#443731" stroke-width="1.8" fill="none" stroke-linecap="round" />
+        <ellipse cx="-9.5" cy="-43.5" rx="4.4" ry="2.5" fill="#eee4db" />
+        <ellipse cx="9.5" cy="-43.5" rx="4.4" ry="2.5" fill="#eee4db" />
+        <circle cx="-10.2" cy="-43.5" r="2.1" fill="#3e3632" />
+        <circle cx="8.8" cy="-43.5" r="2.1" fill="#3e3632" />
+        <path d="M -14 -44.5 Q -9.5 -46.8 -5 -44.5" stroke="#523f35" stroke-width="1.3" fill="none" stroke-linecap="round" />
+        <path d="M 5 -44.5 Q 9.5 -46.8 14 -44.5" stroke="#523f35" stroke-width="1.3" fill="none" stroke-linecap="round" />
+        <path d="M 0 -46 L -1.5 -30 L 2 -29" stroke="#a67c66" stroke-width="1.6" fill="none" stroke-linecap="round" />
+        <path d="M -7 -21 Q 0 -19 7 -21" stroke="#a27261" stroke-width="1.6" fill="none" stroke-linecap="round" />
+        <path d="M -11 -60 Q 0 -61.2 11 -60" stroke="#a47c67" stroke-opacity="0.34" stroke-width="0.9" fill="none" />
+
+        <text x="0" y="108" text-anchor="middle" fill="#b3a9ff" font-size="11.5" font-weight="700" letter-spacing="0.9" font-family="Inter, Segoe UI, Arial, sans-serif">TRAVELER TWIN</text>
+        <text x="0" y="134" text-anchor="middle" fill="#f3f6fb" font-size="23" font-weight="700" font-family="Consolas, monospace">Age 46.0</text>
+        <text x="0" y="153" text-anchor="middle" fill="#b7c6d8" font-size="11.5" font-family="Consolas, monospace">τT = 16.0 yr</text>
+      </g>
+
+      <!-- Bottom Shared-Scale Comparison Footer (/ 20 yr denominator) -->
+      <g transform="translate(320, 344)">
+        <line x1="-112" y1="0" x2="112" y2="0" stroke="#56d8f5" stroke-width="3" stroke-linecap="round" />
+        <line x1="-112" y1="9" x2="112" y2="9" stroke="rgba(168,190,214,0.22)" stroke-width="3" stroke-linecap="round" />
+        <line x1="-112" y1="9" x2="67.2" y2="9" stroke="#b3a9ff" stroke-width="3" stroke-linecap="round" />
+        <text x="0" y="27" text-anchor="middle" fill="#edf3fa" font-size="11.5" font-weight="600" font-family="Consolas, monospace">Reunion: Δτ = 4.0 yr  ·  Earth-frame comparison</text>
+      </g>
+    </svg>
+  </div>
+`;
+
 export const coursePresentations: Record<string, CoursePresentation> = {
   "lab-optics": {
     slug: "lab-optics",
@@ -924,7 +1057,11 @@ export const coursePresentations: Record<string, CoursePresentation> = {
     slug: "modern-physics",
     lead: "جزوه درس فیزیک جدید، مجموعه تکالیف و نمونه‌سؤال پایان‌ترم، در کنار کتاب‌های مرجع تیپلر و کرین.",
     secondary: "حل‌المسائل تیپلر و حل تمرین‌های فصل‌های ۱ تا ۷ کرین نیز در فهرست منابع قرار دارند.",
-    visualKind: "text-only",
+    visualKind: "3d-scene",
+    visualLoader: () => import("./courseVisuals/modernPhysicsTwins.js"),
+    fallbackSvg: MODERN_THEORY_TWINS_FALLBACK_SVG,
+    visualDescription:
+      "مدل سه‌بعدی آزمایش پارادوکس دوقلوها: دوقلوی زمینی (لخت) و دوقلوی مسافر در سن فرضی ۳۰ سالگی از هم جدا می‌شوند؛ پس از سفر رفت‌وبرگشت تا فاصله ۶ سال نوری با سرعت ۰٫۶c و چرخش در نقطه میانی، در بازگشت دوقلوی زمینی به سن ۵۰ سالگی (۲۰ سال زمان ویژه) و دوقلوی مسافر به سن ۴۶ سالگی (۱۶ سال زمان ویژه) می‌رسند که با نمودار فضا-زمان مینکوفسکی و پرتوهای نوری ۴۵ درجه همراه است.",
   },
   "physics-3": {
     slug: "physics-3",

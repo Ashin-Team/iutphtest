@@ -1622,3 +1622,212 @@ test("QA 139: capture Physics 3 coupled oscillators mobile WebGL failure fallbac
   await page.waitForTimeout(250);
   await capturePhysics3Coupled(page, "physics3-coupled-mobile-fallback.png");
 });
+
+// ============================================================================
+// Modern Physics (Theory) Twin Paradox Captures (QA 140 – QA 158)
+// ============================================================================
+
+async function captureModernTheoryTwins(page, filename, clipTarget) {
+  const p1 = path.join(outDir, filename);
+  const p2 = path.join(docsDir, filename);
+  if (clipTarget) {
+    await clipTarget.screenshot({ path: p1 });
+    try {
+      await clipTarget.screenshot({ path: p2 });
+    } catch {
+      // safe ignore if docsDir unavailable
+    }
+    return;
+  }
+  await page.screenshot({ path: p1, fullPage: false });
+  try {
+    await page.screenshot({ path: p2, fullPage: false });
+  } catch {
+    // safe ignore if docsDir unavailable
+  }
+}
+
+async function waitModernTheoryTwinsFrame(page, displaySeconds) {
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".course-hero-stage")?.getAttribute("data-ready") === "true" &&
+      Boolean(document.querySelector(".course-hero-stage")?.__modernPhysicsTwinsSim),
+  );
+  if (displaySeconds !== null && displaySeconds !== undefined) {
+    await page.evaluate((d) => {
+      const stage = document.querySelector(".course-hero-stage");
+      stage?.__modernPhysicsTwinsSim?.setTimeOverride(d);
+    }, displaySeconds);
+  }
+  await page.evaluate(() => document.fonts?.ready);
+  await page.waitForTimeout(250);
+}
+
+test("QA 140: capture Modern Physics Twins desktop departure d=1.0 (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 1.0);
+  await captureModernTheoryTwins(page, "modern-theory-twins-desktop-departure.png");
+});
+
+test("QA 141: capture Modern Physics Twins desktop outbound d=5.2 (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 5.2);
+  await captureModernTheoryTwins(page, "modern-theory-twins-desktop-outbound.png");
+});
+
+test("QA 142: capture Modern Physics Twins desktop turnaround d=9.5 (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 9.5);
+  await captureModernTheoryTwins(page, "modern-theory-twins-desktop-turnaround.png");
+});
+
+test("QA 143: capture Modern Physics Twins desktop inbound d=13.3 (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 13.3);
+  await captureModernTheoryTwins(page, "modern-theory-twins-desktop-inbound.png");
+});
+
+test("QA 144: capture Modern Physics Twins desktop reunion d=19.0 (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 19.0);
+  await captureModernTheoryTwins(page, "modern-theory-twins-desktop-reunion.png");
+});
+
+test("QA 145: capture Modern Physics Twins stage detail outbound d=5.2 (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=modern-physics");
+  const stage = page.locator(".course-hero-stage");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 5.2);
+  await captureModernTheoryTwins(page, "modern-theory-twins-stage-detail-outbound.png", stage);
+});
+
+test("QA 146: capture Modern Physics Twins stage detail reunion d=19.0 (1440x900)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=modern-physics");
+  const stage = page.locator(".course-hero-stage");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 19.0);
+  await captureModernTheoryTwins(page, "modern-theory-twins-stage-detail-reunion.png", stage);
+});
+
+test("QA 147: capture Modern Physics Twins desktop 1366x768 d=13.5", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 13.5);
+  await captureModernTheoryTwins(page, "modern-theory-twins-desktop-1366.png");
+});
+
+test("QA 148: capture Modern Physics Twins desktop 1920x1080 d=19.0", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 19.0);
+  await captureModernTheoryTwins(page, "modern-theory-twins-desktop-1920.png");
+});
+
+test("QA 149: capture Modern Physics Twins overlay breakpoint 899x900 d=5.5", async ({ page }) => {
+  await page.setViewportSize({ width: 899, height: 900 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 5.5);
+  await captureModernTheoryTwins(page, "modern-theory-twins-breakpoint-899.png");
+});
+
+test("QA 150: capture Modern Physics Twins desktop breakpoint 900x900 d=5.5", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 5.5);
+  await captureModernTheoryTwins(page, "modern-theory-twins-breakpoint-900.png");
+});
+
+test("QA 151: capture Modern Physics Twins tablet 768x1024 d=9.5", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 9.5);
+  await captureModernTheoryTwins(page, "modern-theory-twins-tablet-768.png");
+});
+
+test("QA 152: capture Modern Physics Twins mobile 320x640 d=5.5", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 5.5);
+  await captureModernTheoryTwins(page, "modern-theory-twins-mobile-320.png");
+});
+
+test("QA 153: capture Modern Physics Twins mobile 360x800 d=13.5", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 13.5);
+  await captureModernTheoryTwins(page, "modern-theory-twins-mobile-360.png");
+});
+
+test("QA 154: capture Modern Physics Twins mobile 360x800 reunion d=19.0", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 19.0);
+  await captureModernTheoryTwins(page, "modern-theory-twins-mobile-360-reunion.png");
+});
+
+test("QA 155: capture Modern Physics Twins mobile 390x844 d=5.5", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, 5.5);
+  await captureModernTheoryTwins(page, "modern-theory-twins-mobile-390.png");
+});
+
+test("QA 156: capture Modern Physics Twins desktop reduced-motion static pose d=19.0 (1440x900)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=modern-physics");
+  await expect(page.locator(".modern-physics-twins-hero-canvas")).toBeVisible();
+  await waitModernTheoryTwinsFrame(page, null);
+  await captureModernTheoryTwins(page, "modern-theory-twins-reduced-motion.png");
+});
+
+test("QA 157: capture Modern Physics Twins desktop WebGL failure fallback SVG (1440x900)", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = function () {
+      return null;
+    };
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library.html?course=modern-physics");
+  const fallback = page.locator(".course-static-fallback");
+  await expect(fallback).toBeVisible();
+  await page.evaluate(() => document.fonts?.ready);
+  await page.waitForTimeout(250);
+  await captureModernTheoryTwins(page, "modern-theory-twins-webgl-fallback.png");
+});
+
+test("QA 158: capture Modern Physics Twins mobile WebGL failure fallback SVG (360x800)", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = function () {
+      return null;
+    };
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/library.html?course=modern-physics");
+  const fallback = page.locator(".course-static-fallback");
+  await expect(fallback).toBeVisible();
+  await page.evaluate(() => document.fonts?.ready);
+  await page.waitForTimeout(250);
+  await captureModernTheoryTwins(page, "modern-theory-twins-mobile-fallback.png");
+});

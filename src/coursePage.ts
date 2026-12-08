@@ -173,6 +173,7 @@ export class CoursePageView {
               </div>
             </div>
             ${stageHtml}
+            ${hasVisual && pres.visualDescription ? `<p class="sr-only course-visual-description">${escapeHtml(pres.visualDescription)}</p>` : ""}
           </div>
         </section>
 
