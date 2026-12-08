@@ -452,14 +452,17 @@ The repository employs a **tiered validation strategy** balancing fast, determin
 
 Test counts should be derived dynamically via Playwright discovery tools rather than hardcoded into documentation:
 ```bash
-# Discover all Playwright tests across repository
+# Discover all Playwright tests across repository (497 tests, 21 files)
 npx playwright test --list
 
-# Discover fast deterministic smoke tests (@smoke tag)
-npx playwright test --grep @smoke --list
+# Discover engineering regression tests excluding capture-only visual-qa.spec.js (335 tests, 20 files)
+npm run test:regression -- --list
 
-# Discover visual QA screenshot capture tests
-npx playwright test tests/visual-qa.spec.js --list
+# Discover fast deterministic smoke tests (@smoke tag; 24 tests, 12 files)
+npm run test:smoke -- --list
+
+# Discover visual QA screenshot capture tests (162 tests, 1 file)
+npm run test:visual -- --list
 
 # Validate smoke suite composition invariants
 node scripts/verify-smoke-selection.js
@@ -494,19 +497,20 @@ Dynamic test discovery (`npx playwright test --list`) enumerates **497 total tes
 | `tests/visual-qa.spec.js` | 162 | Automated screenshot capture across desktop, tablet, mobile viewports, animation states, reduced motion, and fallback SVG for all 11 course heroes and homepage hero. |
 | **Total Discovered Tests** | **497** | **Full repository test coverage across 21 spec files.** |
 
-### 9.3 Tiered CI Contract (<120-Second Remote Target; Heavy Tests Local)
+### 9.3 Tiered CI Contract (<120-Second Remote Target; Lean On-Demand Full Gate)
 
 1. **Remote Fast Gate (`.github/workflows/verify.yml`):**
    - Automatically executes on pull requests to `develop` or `main`, and on direct push to `develop`.
    - Steps: `checkout` $\to$ Node.js 20 $\to$ `npm ci` $\to$ `npx playwright install --with-deps chromium` $\to$ `npm run build` $\to$ `node scripts/verify-smoke-selection.js` $\to$ `npm run test:smoke`.
-   - Executes exactly the **24 deterministic smoke tests** verifying catalog count (86 files/11 courses), security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants.
+   - Executes exactly the **24 deterministic smoke tests** (a strict subset of `test:regression`) verifying catalog count (86 files/11 courses), security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants.
    - **Operational Target:** Under 120 seconds execution time on GitHub Actions.
-   - Excludes heavy test batteries: `npm test` and `npm run test:visual` do NOT run in this fast gate.
-2. **Final Merge / Release Full Verification (`.github/workflows/full-verify.yml`):**
-   - On pull requests targeting `develop`: Executes only once explicitly labeled `run-full-ci` on a frozen final merge candidate.
-   - On pull requests targeting `main` (release gate): Executes mandatory full suite (`npm test`).
+   - Excludes heavy test batteries: `npm test` and `npm run test:visual` do NOT run automatically on either `develop` or `main` PRs.
+2. **On-Demand Full Verification (`.github/workflows/full-verify.yml`) & Final Release Gate:**
+   - Executes `npm test` **only on demand**: via the `run-full-ci` label on pull requests targeting `develop` or `main`, or via manual `workflow_dispatch` (available in GitHub Actions UI once `full-verify.yml` exists on the default branch `main`).
+   - Without the `run-full-ci` label, `full-verify` is intentionally skipped on both `develop` and `main` PRs (skipped $\neq$ passed).
+   - Final releases to `main` rely on **one** clean local `npm test` pass on the exact frozen Git tree (`HEAD^{tree}`)—recording commit/tree SHA, command, exit code, counts, skips, duration, and log path in the PR body—and reuse that verified evidence across merge commits whenever the Git tree is identical. Any source-tree change invalidates prior evidence.
 3. **Local Feature Iteration (Targeted Verification):**
-   - Authors iterating on UI or a single course scene run `npm run build` plus targeted spec/screenshot commands (`npx playwright test tests/<suite>.spec.js --grep "<pattern>"`, `npx playwright test tests/visual-qa.spec.js --grep "<course-regex>"`) and inspect desktop/mobile screenshots manually, avoiding full `npm test` or unfiltered `npm run test:visual` on intermediate edits.
+   - Authors iterating on UI or a single course scene run `npm run build` plus targeted spec/screenshot commands (`npx playwright test tests/<suite>.spec.js --grep "<pattern>"`, `npx playwright test tests/visual-qa.spec.js --grep "<course-regex>"`) and inspect desktop/mobile screenshots manually; broaden to `npm run test:regression` (335 tests across 20 spec files, via `playwright.regression.config.js`) only for shared-code changes.
    - Green automated tests never replace human visual inspection.
 
 ---
@@ -557,9 +561,9 @@ When developing or extending a dedicated 3D visualization for any course (all 11
    - Create `tests/<slug>.spec.js` asserting analytical formula correctness, WebGL mount, context loss recovery, fallback SVG visibility, and responsive framing.
    - Tag at most **ONE** fast, deterministic, critical assertion with `@smoke`.
    - Add screenshot capture tests in `tests/visual-qa.spec.js`.
-8. **Targeted Local Verification & Final Merge Gate:**
-   - During development/fixes: verify locally with `npm run build`, targeted `npx playwright test tests/<slug>.spec.js` (and `--grep` filters for rapid iteration), and targeted `npx playwright test tests/visual-qa.spec.js --grep "<course-regex>"`; inspect desktop and mobile screenshots manually. Do not run full `npm test` or unfiltered `npm run test:visual` for routine isolated edits.
-   - When a frozen PR candidate is ready for final integration into `develop`, obtain ONE comprehensive full-suite validation (`run-full-ci` on GitHub or single local `npm test`).
+8. **Targeted Local Verification & Final Release Gate:**
+   - During development/fixes: verify locally with `npm run build`, targeted `npx playwright test tests/<slug>.spec.js` (and `--grep` filters for rapid iteration), and targeted `npx playwright test tests/visual-qa.spec.js --grep "<course-regex>"`; inspect desktop and mobile screenshots manually. Use `npm run test:regression` for shared-impact changes. Do not run full `npm test` or unfiltered `npm run test:visual` for routine isolated edits.
+   - For final isolated integration into `develop`, targeted local verification + passing fast `verify` smoke CI is sufficient; reserve one clean local `npm test` (or explicitly opted-in `full-verify`) for the final frozen release tree to `main`.
 9. **Submit PR & Follow Integration Workflow:**
    - Push to `github` and open PR targeting `develop` (never `main`).
    - Allow fast remote `verify` workflow to validate build and smoke tests.

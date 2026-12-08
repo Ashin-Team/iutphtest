@@ -71,16 +71,19 @@ Only the following environment variables are actually read and parsed by `src/se
 The repository enforces a **tiered quality gate** balancing fast remote CI with comprehensive local verification:
 
 ```sh
-# Fast deterministic smoke suite (24 tests, ~12–20s)
+# Fast deterministic smoke suite (24 tests across 12 spec files, ~12–20s)
 npm run test:smoke
 
 # Verify smoke suite selection invariants
 node scripts/verify-smoke-selection.js
 
-# Full comprehensive test suite (497 discovered tests in 21 files)
+# Engineering regression suite without dedicated capture-only file (335 tests across 20 spec files)
+npm run test:regression
+
+# Full comprehensive test suite (497 discovered tests across 21 spec files)
 npm test
 
-# Visual QA screenshot capture battery (162 screenshot tests)
+# Visual QA screenshot capture battery (162 screenshot tests in tests/visual-qa.spec.js)
 npm run test:visual
 
 # Run audit invariant validator (30/30 inventory checks)
@@ -93,10 +96,10 @@ npm run verify:iutbox
 npx playwright test tests/download.spec.js -g "LIVE IUTBox"
 ```
 
-### Remote CI vs. Targeted Iteration & Final Merge Gate
-- **Local Feature Iteration (Targeted Only):** During development and course visual fixes, run `npm run build` and targeted Playwright filters (`npx playwright test tests/<suite>.spec.js --grep "<pattern>"`, `npx playwright test tests/visual-qa.spec.js --grep "<pattern>"`). Do **NOT** execute `npm test`, `npm run test:full`, or unfiltered `npm run test:visual` for every intermediate edit. Screenshot outputs must be manually reviewed; green automated tests never replace human visual inspection.
-- **GitHub PR Fast Gate (`verify.yml`, <120s operational target):** Automatically executes on PRs targeting `develop` or `main` and pushes to `develop`. Runs `npm run build`, `node scripts/verify-smoke-selection.js`, and `npm run test:smoke` (24 critical assertions verifying catalog count, security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants).
-- **Final Merge / Release Full Gate (`full-verify.yml`):** Reserved for **final merge candidates** into `develop` (via a single `run-full-ci` label on the frozen candidate PR, or a single clean local `npm test` run for that exact commit) and mandatory automatically for release PRs targeting `main`.
+### Remote CI vs. Targeted Iteration & Final Release Gate
+- **Local Feature Iteration (Targeted Only):** During development and course visual fixes, run `npm run build` and targeted Playwright filters (`npx playwright test tests/<suite>.spec.js --grep "<pattern>"`, `npx playwright test tests/visual-qa.spec.js --grep "<pattern>"`). Broaden to `npm run test:regression` (335 tests across 20 spec files, excluding `tests/visual-qa.spec.js`) only for shared-code changes. Do **NOT** execute `npm test`, `npm run test:full`, or unfiltered `npm run test:visual` for every intermediate edit. Screenshot outputs must be manually reviewed; green automated tests never replace human visual inspection.
+- **GitHub PR Fast Gate (`verify.yml`, <120s operational target):** Automatically executes on PRs targeting `develop` or `main` and pushes to `develop`. Runs `npm run build`, `node scripts/verify-smoke-selection.js`, and `npm run test:smoke` (24 critical assertions verifying catalog count, security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants). Neither `develop` nor `main` PRs run the full capture battery automatically in CI.
+- **On-Demand Full Verification (`full-verify.yml`) & Final Release Gate:** `full-verify.yml` runs `npm test` **only on demand** via the `run-full-ci` label on PRs to `develop` or `main`, or via manual `workflow_dispatch` (registered in GitHub Actions UI once the workflow is on the default branch `main`). Without `run-full-ci`, `full-verify` is intentionally skipped (skipped ≠ passed). For a final release to `main`, run **one** clean local `npm test` on the exact frozen Git tree (`HEAD^{tree}`), record commit/tree SHA, command, exit code, counts, skips, duration, and log path in the PR body, and reuse that evidence across `feature -> develop -> main` merge commits whenever the Git tree is unchanged. Production releases to `main` always require explicit owner sign-off and manual server deployment.
 
 ### Test coverage breakdown (21 spec files):
 - `tests/ui.spec.js`: Both pages across 8 viewports (`320px`–`1920px`), RTL, local fonts, 44px touch targets, 1–4 column responsive grid, category filtering, course navigation, and Persian/Arabic search normalization.

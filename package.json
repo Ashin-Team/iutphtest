@@ -11,6 +11,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "playwright test",
     "test:full": "playwright test",
+    "test:regression": "playwright test --config=playwright.regression.config.js",
     "test:smoke": "playwright test --grep @smoke",
     "test:visual": "playwright test tests/visual-qa.spec.js"
   },

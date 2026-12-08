@@ -68,9 +68,12 @@ npx playwright test tests/<suite>.spec.js --grep "<pattern>"
 
 # Run targeted visual QA screenshots when touching UI or 3D visuals
 npx playwright test tests/visual-qa.spec.js --grep "<course-regex>"
+
+# Run broad engineering regression suite (all non-capture specs) when touching shared code
+npm run test:regression
 ```
 
-Do **NOT** run the full suite (`npm test` / `npm run test:full` / unfiltered `npm run test:visual`) routinely on intermediate edits or isolated course fixes; reserve comprehensive full-suite execution (`npm test` locally or `run-full-ci` on GitHub) for **one final validation pass on the frozen merge candidate** when preparing to integrate into `develop` (and mandatory full-verify for release PRs to `main`). Inspect visual appearance and responsiveness on desktop and mobile viewports before submitting. Green tests never replace human visual review.
+Do **NOT** run the full suite (`npm test` / `npm run test:full` / unfiltered `npm run test:visual`) routinely on intermediate edits or isolated course integrations; reserve comprehensive full-suite execution (`npm test` locally on the exact frozen release tree, or an explicitly authorized opt-in `full-verify` run on GitHub) for **one final validation pass per frozen release tree** (reusing that evidence across `feature -> develop -> main` merge commits when `HEAD^{tree}` is identical). Inspect visual appearance and responsiveness on desktop and mobile viewports before submitting. Green tests never replace human visual review.
 
 ### 5. Open Pull Request to `develop`
 
@@ -82,9 +85,9 @@ git push github feat/course-<slug>-visual
 
 Open a Pull Request on GitHub with base: `develop` (never `main`).
 
-GitHub Actions automatically executes the fast `verify` workflow (<120s operational target on CI, running `build`, `scripts/verify-smoke-selection.js`, and `test:smoke`).
-Once implementation settles and the merge candidate is ready for final integration review, obtain ONE comprehensive full-suite run (`run-full-ci` label on the GitHub PR to execute `full-verify`, or a single local `npm test` if accepted for that exact frozen HEAD). Do not duplicate both on the same unchanged commit.
-*Note on manual dispatch*: The manual "Run workflow" UI button (`workflow_dispatch`) registers only when a workflow file exists on the repository's default branch (`main`). Label-based triggering (`run-full-ci`) is the operational opt-in mechanism on `develop`.
+GitHub Actions automatically executes the fast `verify` workflow (<120s operational target on CI, running `build`, `scripts/verify-smoke-selection.js`, and `test:smoke`) on PRs targeting both `develop` and `main`.
+For isolated feature integration into `develop`, targeted local tests plus a passing fast `verify` check are sufficient (broaden to `npm run test:regression` for shared-code changes).
+The full suite workflow (`.github/workflows/full-verify.yml`) is **opt-in on demand only** via the `run-full-ci` label on PRs to `develop` or `main`, or via manual `workflow_dispatch` (once `full-verify.yml` exists on the default branch `main`). Without `run-full-ci`, `full-verify` is intentionally skipped (and a skipped check must never be reported as a passed full run).
 
 *Documentation-Only Changes*: Documentation PRs also target `develop`. They do not require visual captures or the `run-full-ci` label. When pre-authorized by maintainers, docs PRs may be merged to `develop` once the fast remote `verify` checks pass.
 
@@ -131,10 +134,11 @@ Both remotes must report the identical commit SHA.
 ## Future Release to `main` (Owner Action)
 
 When all upcoming course features are verified on `develop`:
-1. Open PR on GitHub: `develop` -> `main`.
-2. Automated full CI suite (`full-verify` workflow running the complete test suite) executes and must pass completely.
-3. Perform end-to-end user checks, visual inspection, and download validation.
-4. Obtain explicit repository owner sign-off.
-5. Merge PR with merge commit on GitHub.
-6. Mirror released `main` to Gitea (`git push origin main`).
-7. Deploy production via documented operational procedures.
+1. Freeze the release tree and run **one** clean local full suite (`npm test`) on that exact frozen tree (or explicitly authorize a remote `full-verify` run via `run-full-ci` / `workflow_dispatch`). Record candidate commit SHA, tree SHA (`HEAD^{tree}`), Node version, command, exit code, passed/failed/skipped counts, duration, and local log path in the PR description. If `develop`'s merge tree is identical (`HEAD^{tree}`) to the already-validated frozen candidate, reuse that evidence without redundant full reruns; any source-tree change invalidates prior evidence.
+2. Open PR on GitHub: `develop` -> `main` (do not add `run-full-ci` when valid local full evidence already covers the exact tree).
+3. Automatic fast CI (`verify` workflow) executes and must pass; `full-verify` stays intentionally skipped unless explicitly opted in.
+4. Perform end-to-end visual inspection and download review.
+5. Obtain explicit repository owner sign-off.
+6. Merge PR with a merge commit on GitHub.
+7. Mirror released `main` to Gitea (`git push origin main`), and align `develop` if needed via fast-forward.
+8. Deploy production manually via documented operational procedures (no automatic deployment from GitHub Actions).

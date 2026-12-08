@@ -10,6 +10,7 @@ on:
       - synchronize
       - reopened
       - labeled
+      - unlabeled
   workflow_dispatch:
 
 permissions:
@@ -24,8 +25,7 @@ jobs:
     name: full-verify
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      github.event.pull_request.base.ref == 'main' ||
-      (github.event.pull_request.base.ref == 'develop' &&
+      (github.event_name == 'pull_request' &&
        contains(github.event.pull_request.labels.*.name, 'run-full-ci'))
     runs-on: ubuntu-latest
     steps:
