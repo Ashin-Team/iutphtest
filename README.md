@@ -33,9 +33,20 @@ npm run verify:iutbox # Verify configured IUTBox share and all 86 published reso
 
 - **86-File, 11-Course Educational Library**: Organizes resources across 9 laboratories and 2 theoretical courses (`lab-optics`, `lab-physics-1`, `lab-physics-2`, `lab-physics-3`, `lab-advanced-physics`, `lab-solid-state`, `lab-modern-physics`, `lab-chemistry`, `lab-nuclear-physics`, `modern-physics`, `physics-3`).
 - **Complete 86-Resource Publication**: All 86 audited catalog resources are published, including the four theoretical modern physics textbooks and solution manuals (Tipler 6th edition and Krane Persian translation) under `modern-physics` (`فیزیک جدید`). Exactly 86 resources are published across 11 courses.
+- **Dedicated 3D Scientific Visualizations & Defensive Fallback**: In addition to the homepage dipole hero, all 11 courses feature dedicated, lazy-loaded Three.js simulations depicting curriculum-specific physical phenomena on this feature branch (pending review/integration into `develop`): `lab-optics` for wave interference, `lab-physics-1` for ballistic projectile motion, `lab-physics-2` for Faraday–Lenz induction, `lab-physics-3` for linear thermal expansion, `lab-advanced-physics` for wind tunnel flight physics, `lab-solid-state` for powder XRD, `lab-modern-physics` for Thomson's $e/m_e$ experiment, `lab-chemistry` for acid–base burette titration, `lab-nuclear-physics` for NaI(Tl) scintillation gamma spectroscopy & MCA, `modern-physics` for the Twin Paradox in special relativity, and `physics-3` for coupled mass–spring oscillators. Unrecognized course slugs retain a defensive text-only presentation (`getCoursePresentation`). Course visualizations honor `prefers-reduced-motion` by rendering a settled, stationary scene without an animation loop; if WebGL is unavailable or fails to initialize, the page gracefully displays its accessible static SVG diagram fallback. See [`docs/course-pages-architecture.md`](./docs/course-pages-architecture.md) for full architectural specifications.
 - **Preserved Kinetic Physics Hero**: The Persian RTL dark visual interface features an interactive Three.js sculptural magnetic-dipole field hero and restrained instrument aesthetic, with full responsive layouts across 320px–1920px viewports.
 - **Direct download without IUTBox UI**: Clicking an enabled download button checks availability via `/api/download/:id/check` and dispatches via an unsandboxed hidden `<iframe>` to `/api/download/:id`, which responds with `302 Found` to the exact verified IUTBox WebDAV file URL (`Content-Disposition: attachment`). The user remains on `/library.html` and file bytes travel directly from IUTBox to the browser.
 - **Strict Curated Allowlist**: Only explicitly curated, published items in `src/catalog.ts` can be enumerated, checked, or downloaded. Uncurated or held files in the remote share are never auto-published or accessible via API.
+
+## Gitflow-Lite branching & contribution model
+
+This repository follows a lightweight Gitflow model to protect production while supporting parallel development:
+- `github` (`https://github.com/Ashin-Team/iutphtest.git`): Authoritative integration remote and destination for Pull Requests.
+- `origin` (`https://git.ashinteam.ir/GayMan/iutphtest.git`): Synchronized Gitea mirror. All merges occur on GitHub first; accepted commits are fast-forward mirrored to Gitea. Never merge independently on Gitea.
+- `main`: Production release branch. Deployed to live servers; PRs to `main` require full test suite pass and explicit repository owner sign-off.
+- `develop`: Integration branch for upcoming releases. Feature branches (`feat/course-<slug>-visual` or `fix/...`) branch from `github/develop` and target `develop` via GitHub PR.
+- After GitHub PR merge to `develop`, the exact merge commit SHA is mirrored to Gitea `origin/develop` via fast-forward push.
+See [`docs/branching.md`](./docs/branching.md) for complete branching procedures.
 
 ## Environment variables
 
@@ -55,11 +66,25 @@ Only the following environment variables are actually read and parsed by `src/se
 
 > **Note**: Variables such as `IUTBOX_BASE_URL` or `IUTBOX_SHARE_TOKEN` are **not** read by `src/server/config.ts`. The host, origin, and share token are parsed directly from `IUTBOX_SHARE_URL`.
 
-## Automated tests & verification
+## Automated tests & CI verification
+
+The repository enforces a **tiered quality gate** balancing fast remote CI with comprehensive local verification:
 
 ```sh
-# Run full automated test suite (Playwright)
+# Fast deterministic smoke suite (24 tests across 12 spec files, ~12–20s)
+npm run test:smoke
+
+# Verify smoke suite selection invariants
+node scripts/verify-smoke-selection.js
+
+# Engineering regression suite without dedicated capture-only file (335 tests across 20 spec files)
+npm run test:regression
+
+# Full comprehensive test suite (497 discovered tests across 21 spec files)
 npm test
+
+# Visual QA screenshot capture battery (162 screenshot tests in tests/visual-qa.spec.js)
+npm run test:visual
 
 # Run audit invariant validator (30/30 inventory checks)
 node docs/audits/iutbox/validate-invariants.mjs
@@ -71,11 +96,29 @@ npm run verify:iutbox
 npx playwright test tests/download.spec.js -g "LIVE IUTBox"
 ```
 
-Tests cover:
-- `tests/ui.spec.js`: Both pages across 8 viewports (`320px`–`1920px`), RTL, local fonts, 44px touch targets, 1–4 column responsive grid, category filtering, course pills, and Persian/Arabic search normalization.
+### Remote CI vs. Targeted Iteration & Final Release Gate
+- **Local Feature Iteration (Targeted Only):** During development and course visual fixes, run `npm run build` and targeted Playwright filters (`npx playwright test tests/<suite>.spec.js --grep "<pattern>"`, `npx playwright test tests/visual-qa.spec.js --grep "<pattern>"`). Broaden to `npm run test:regression` (335 tests across 20 spec files, excluding `tests/visual-qa.spec.js`) only for shared-code changes. Do **NOT** execute `npm test`, `npm run test:full`, or unfiltered `npm run test:visual` for every intermediate edit. Screenshot outputs must be manually reviewed; green automated tests never replace human visual inspection.
+- **GitHub PR Fast Gate (`verify.yml`, <120s operational target):** Automatically executes on PRs targeting `develop` or `main` and pushes to `develop`. Runs `npm run build`, `node scripts/verify-smoke-selection.js`, and `npm run test:smoke` (24 critical assertions verifying catalog count, security/URL rejection, WebDAV parser, download iframe, core navigation/RTL, and critical hero math invariants). Neither `develop` nor `main` PRs run the full capture battery automatically in CI.
+- **On-Demand Full Verification (`full-verify.yml`) & Final Release Gate:** `full-verify.yml` runs `npm test` **only on demand** via the `run-full-ci` label on PRs to `develop` or `main`, or via manual `workflow_dispatch` (registered in GitHub Actions UI once the workflow is on the default branch `main`). Without `run-full-ci`, `full-verify` is intentionally skipped (skipped ≠ passed). For a final release to `main`, run **one** clean local `npm test` on the exact frozen Git tree (`HEAD^{tree}`), record commit/tree SHA, command, exit code, counts, skips, duration, and log path in the PR body, and reuse that evidence across `feature -> develop -> main` merge commits whenever the Git tree is unchanged. Production releases to `main` always require explicit owner sign-off and manual server deployment.
+
+### Test coverage breakdown (21 spec files):
+- `tests/ui.spec.js`: Both pages across 8 viewports (`320px`–`1920px`), RTL, local fonts, 44px touch targets, 1–4 column responsive grid, category filtering, course navigation, and Persian/Arabic search normalization.
 - `tests/backend.spec.js`: Environment config validation, WebDAV `207 Multi-Status` parsing, 86-resource data model, full publication of all 86 resources, 4-level deep paths, non-PDF types (.xlsx, .docx, .jpg), traversal protection, `Depth: infinity` to `Depth: 1` fallback, caching, and API security.
-- `tests/download.spec.js`: Hidden-iframe browser download flow, error banner handling, and optional live IUTBox smoke test against the live Nextcloud WebDAV share.
-- `tests/motion.spec.js`: Three-dimensional magnetic hero and UI motion lifecycle, intersection observer pause/resume, search focus preservation, and reduced-motion fallbacks.
+- `tests/download.spec.js` & `tests/challenger_stress_download.spec.js`: Hidden-iframe browser download flow, error status code handling, concurrency stress, single in-flight lock, and optional live IUTBox smoke test.
+- `tests/hero.spec.js` & `tests/motion.spec.js`: Homepage 3D dipole hero mathematics, pointer bounded displacement, UI motion lifecycle, intersection observer pause/resume, and reduced-motion fallbacks.
+- Course-specific visual test suites:
+  - `tests/optics.spec.js`: Wave interference, Fraunhofer diffraction, slit aperture geometry invariants.
+  - `tests/physics1-projectile.spec.js`: Parabolic trajectory, Pasco launcher, photogate kinematics.
+  - `tests/physics2-induction.spec.js` & `tests/physics2-responsive-framing.spec.js`: Faraday–Lenz induction, galvanometer needle deflection, responsive framing.
+  - `tests/physics3-expansion.spec.js`: Linear thermal expansion, steam jacket, dial gauge angle.
+  - `tests/advanced-physics-flight.spec.js` & `tests/flight-responsive-framing.spec.js`: Wind tunnel aerodynamics, airfoil lift/drag polar models, sector force meter.
+  - `tests/solid-state-xrd.spec.js` & `tests/solid-state-xrd-responsive.spec.js`: Bragg's law, silicon XRD reflection rules, NIST peak matching, goniometer kinematics.
+  - `tests/modern-physics-thomson.spec.js`: Thomson specific charge ($e/m_e$) analytical model, Helmholtz field, world-space beam buffers centered on bulb axis, fixed frontal camera, responsive mobile overlay.
+  - `tests/lab-chemistry-titration.spec.js`: Acid–base burette titration deterministic schedule, real transformed mechanical load-path & open-bore audits, liquid containment, droplet trajectory, responsive mobile overlay & framing.
+  - `tests/lab-nuclear-physics-mca.spec.js`: NaI(Tl) + MCA gamma-ray spectroscopy deterministic synthetic Cs-137 ledger, Compton edge & channel mapping, real transformed mechanical load-path & dynode/collector/cable contacts, causal 18.0 s animation timeline, 28-viewport responsive overlay & framing, lifecycle & fallback SVG.
+  - `tests/modern-physics-twins.spec.js`: Modern Physics (theory) Twin Paradox special relativity model ($\beta=0.6$, $6\,\text{ly}$, $\gamma=1.25$, $20\,\text{yr}/16\,\text{yr}$), 20-signal causal birthday ledger (4 outbound / 16 inbound), real world-space ship/hull/nozzle/planet clearances, 22-viewport responsive overlay matrix, reduced-motion static reunion pose, and fallback SVG. (Includes 1 `@smoke` test).
+  - `tests/physics3-coupled-oscillators.spec.js`: Physics III (theory) coupled mass–spring oscillators analytical SI normal-mode model, equations of motion, energy conservation, real transformed load-path & 6 spring seat contacts, constant circular wire & pitch clearance, negative controls, 22-viewport + landscape responsive overlay matrix, lifecycle & fallback SVG.
+- `tests/visual-qa.spec.js`: 162 automated screenshot captures across viewports, animation states, reduced motion, and fallback SVGs.
 
 ## Production deployment & service management
 

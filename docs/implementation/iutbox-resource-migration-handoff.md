@@ -1,5 +1,8 @@
 # IUTBox Resource Migration & Public Physics Library Handoff Report
 
+> [!NOTE]
+> **Historical Document Note:** This report documents the historical migration from the legacy 10-resource demo dataset to the 86-resource WebDAV catalog on feature branch `feat/iutbox-resource-migration` as of 2026-10-20. The interim statistics recorded herein (such as 82 published / 4 held for review during initial audit) reflect that specific snapshot; on `develop` today, all 86 audited resources across 11 courses are fully published. See [`README.md`](../../README.md) and [`docs/course-pages-architecture.md`](../course-pages-architecture.md) for current catalog and architectural truth.
+
 - **Project**: Physics Library (دانشکده فیزیک دانشگاه صنعتی اصفهان)
 - **Feature Branch**: `feat/iutbox-resource-migration`
 - **Base Commit**: `43544a7e127533f761a263a26adfc839feefc721` (`main`)

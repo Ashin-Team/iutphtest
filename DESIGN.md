@@ -118,7 +118,7 @@ This is a dark, scholarly physics laboratory interface that treats educational r
 
 The system serves Isfahan University of Technology's Physics Department as a Persian RTL resource library. Its density is deliberately restrained: generous negative space, muted metallic textures, and two accent colors (cyan and violet) wielded sparingly against an abyss-deep dark canvas. The interface never competes with its content. It presents, organizes, and steps back.
 
-The kinetic 3D hero sculpture — a dipole magnetic field of instanced metallic fins rendered in Three.js — is currently the homepage's signature expressive gesture. Future course pages may introduce their own physics-native hero visualizations without competing with navigation or resource access. It is physics made visible, not decoration. Everything else is structural, quiet, and precise.
+The kinetic 3D hero sculpture — a dipole magnetic field of instanced metallic fins rendered in Three.js — is the homepage's signature expressive gesture. Course-specific pages extend this system with their own physics-native hero visualizations (all 11 curated courses implement dedicated 3D scenes on the `feat/course-modern-physics-visual` feature branch, pending review/integration into `develop`: Optics, Physics 1, Physics 2, Physics 3 Lab, Advanced Physics, Solid State, Modern Physics Lab, Chemistry Lab, Nuclear Physics Lab, Modern Physics Theory, and Physics 3 Theory; unrecognized slugs retain the defensive text-first fallback) without competing with navigation or resource access. It is physics made visible, not decoration. Everything else is structural, quiet, and precise.
 
 **Key Characteristics:**
 - **Deep dark canvas** with layered tonal surfaces, never pure black
@@ -315,7 +315,7 @@ Shadows appear only as **hover responses** on pointer-capable devices (gated beh
 - **Do** use `text-wrap: balance` on all h1, h2, h3 elements. Persian text with orphaned numbers or particles on the last line is a typographic failure.
 - **Do** provide explicit `aria-label` attributes in Persian for all buttons, inputs, and navigation landmarks. All download buttons include the resource title in their label.
 - **Do** use CSS `animation-delay` with the `--stagger-step` token (60ms) to create measured entrance choreography, not simultaneous reveals.
-- **Do** keep each Three.js renderer scoped to its **own dedicated host container**, with proper initialization, resize, lifecycle, cleanup, and fallback. The existing homepage uses `.hero-stage`; future course pages may use `.course-hero-stage` or another namespaced container. Decorative canvases use `aria-hidden="true"` and `tabIndex=-1`; any meaningful controls must remain accessible in semantic HTML outside the canvas.
+- **Do** keep each Three.js renderer scoped to its **own dedicated host container**, with proper initialization, resize, lifecycle, cleanup, and fallback. The existing homepage uses `.hero-stage`; dedicated course pages use `.course-hero-stage` (namespaced inside `.course-hero-<slug>`). Decorative canvases use `aria-hidden="true"` and `tabIndex=-1`; any meaningful controls must remain accessible in semantic HTML outside the canvas.
 - **Do** keep the primary font import size minimal — only Arabic-400, Arabic-500, Arabic-600 for Vazirmatn and Arabic-600, Arabic-700 for Estedad. No Latin subsets are loaded.
 
 ### Don't:
@@ -325,10 +325,10 @@ Shadows appear only as **hover responses** on pointer-capable devices (gated beh
 - **Don't** use `box-shadow` on elements at rest. Shadows are earned through interaction (hover, focus). The only exceptions are the mobile download toast and the active course pill.
 - **Don't** add a kicker, eyebrow, or overline label above section headings. The `.eyebrow` component exists only inside the `.section-heading` pattern alongside the heading — it is a contextual sibling, not a decorative prefix. The heading speaks for itself.
 - **Don't** use icon fonts or emoji. All icons are inline SVGs with consistent `viewBox="0 0 24 24"`, `stroke-width="1.6"`, `stroke-linecap="round"`, `stroke-linejoin="round"`. The icon vocabulary is defined in `main.ts` paths object.
-- **Don't** use `white-space: nowrap` on Persian text content without `overflow: hidden` and `text-overflow: ellipsis`. Unbounded nowrap on Persian in narrow containers causes catastrophic overflow in RTL layout (documented in UI_UX_MOBILE_ISSUES_REPORT.md, Issue #1).
+- **Don't** use `white-space: nowrap` on Persian text content without `overflow: hidden` and `text-overflow: ellipsis`. Unbounded nowrap on Persian in narrow containers causes catastrophic overflow in RTL layout (documented in [docs/archive/UI_UX_MOBILE_ISSUES_REPORT.md](./docs/archive/UI_UX_MOBILE_ISSUES_REPORT.md), Issue #1).
 - **Don't** nest cards inside cards. The collection tile, manual card, and report row are flat — they contain text, icons, and buttons, never other cards.
 - **Don't** auto-play sound, video, or distracting high-frequency animation on page load. The homepage has one continuous visual scene; a course page may likewise have one restrained, curriculum-specific continuous hero animation. Pause work when hidden or offscreen, respect reduced-motion, and never animate decorative elements continuously in competition with content.
-- **Don't** add new Three.js scenes to non-hero sections of existing pages. The homepage hero is the only 3D viewport. Future course-specific pages may introduce their own scientific Three.js visualizations (see guidelines below), but they must follow the same lifecycle, performance, and accessibility patterns.
+- **Don't** add new Three.js scenes to non-hero sections of existing pages. Three.js scenes live strictly in hero viewports (`.hero-stage` on the homepage; `.course-hero-stage` on 3D course pages). Non-hero content and catalog sections remain 2D and free of 3D canvases. All scenes must follow the same lifecycle, performance, and accessibility patterns.
 
 ---
 
@@ -351,8 +351,7 @@ Future pages for individual courses (e.g., "Optics Laboratory") should extend th
 
 ### Layout Continuity
 - Same container widths, same breakpoints, same spacing tokens.
-- Course pages should use a **compact, borderless, course-specific scientific hero** that blends into the dark page background (breadcrumb → course title and useful summary alongside a scientifically accurate visualization → immediately accessible resources). Do not wrap the visualization in the legacy `.library-intro` card or introduce an artificial frame. The homepage keeps its larger signature dipole hero; course heroes remain shorter so students can reach files quickly.
-- The current `.library-intro` is a **legacy implementation detail**, not a template requirement for the future redesigned course page. Preserve its behavior until that page is deliberately implemented, tested, and approved.
+- Course pages use a **compact, borderless, course-specific scientific hero** (`.course-hero`) that blends into the dark page background (breadcrumb → course title and useful summary alongside a scientifically accurate visualization → immediately accessible resources). The legacy `.library-intro` card is preserved exclusively on the bare `/library.html` catalog route, not used as a frame for course heroes. The homepage keeps its larger signature dipole hero; course heroes remain shorter (min-height 440px desktop, 290px–350px mobile) so students can reach files quickly.
 - Course hero scenes are optional enhancements: if WebGL fails or motion is reduced, title, metadata, resource filters, and downloads remain fully usable.
 
 ---
@@ -369,7 +368,7 @@ These rules exist to prevent the common failure modes of AI-generated UI, which 
 
 4. **No stock gradient backgrounds.** Every gradient in this system has a specific justification: the hero background gradient simulates observatory lighting; the collection tile gradient provides material warmth; the library-intro gradient creates depth for the SVG watermark. Do not add mesh gradients, conic gradients, or multi-stop decorative gradients.
 
-5. **No decorative illustrations, Lottie animations, or SVG "hero images."** The only illustration in this system is the instrument-fragments.svg, which serves a specific material-identity purpose. If a new page needs visual content, it should be a scientific Three.js visualization of real physics.
+5. **No decorative illustrations, Lottie animations, or generic SVG "hero images."** The only ambient illustration in this system is `instrument-fragments.svg`, which serves a specific material-identity purpose. Course hero visuals are either a scientific Three.js visualization of real curriculum physics or a restrained, accessible static SVG diagram acting as a functional fallback when WebGL is unavailable—never generic stock illustrations.
 
 6. **No light mode.** This is a dark interface by conviction (the `color-scheme: dark` declaration), not by toggle. The dark canvas is integral to the observatory aesthetic and to the 3D hero's visual integration. Do not add a theme switcher.
 
@@ -403,7 +402,7 @@ These rules exist to prevent the common failure modes of AI-generated UI, which 
 - Search input at 16px to prevent iOS auto-zoom
 - Course pills and category filters become horizontally scrollable
 - Container padding: 16px per side
-- Hero min-height: 480px to ensure 3D canvas has vertical presence
+- Homepage hero min-height: 480px to ensure 3D canvas has vertical presence (course heroes are more compact: 290px–350px on mobile to ensure immediate catalog visibility)
 - Touch targets: all interactive elements ≥44px in both dimensions
 
 ### Tablet (700–1050px)

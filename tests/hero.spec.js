@@ -18,7 +18,7 @@ test("pointer displacement stays bounded and returns to the original position", 
   expect(result[3]).toBe(0);
 });
 
-test("ideal dipole field is finite and has correct axial and equatorial directions", async ({ page }) => {
+test("ideal dipole field is finite and has correct axial and equatorial directions @smoke", async ({ page }) => {
   await page.goto("/");
   const result = await page.evaluate(async () => {
     const { DipoleFieldModel } = await import("/src/hero/field.ts");
@@ -35,7 +35,7 @@ test("ideal dipole field is finite and has correct axial and equatorial directio
   await expect(page.locator(".hero-canvas")).toHaveAttribute("tabindex", "-1");
 });
 
-test("failed WebGL keeps the borderless fallback and resource links available", async ({ page }) => {
+test("failed WebGL keeps the borderless fallback and resource links available @smoke", async ({ page }) => {
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
@@ -50,8 +50,12 @@ test("failed WebGL keeps the borderless fallback and resource links available", 
   await expect(page.locator(".hero-fallback")).toHaveCount(0);
   await expect(page.locator(".hero-canvas")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.getByRole("link", { name: /مشاهده منابع و فایل‌ها/ }).click();
-  await expect(page.locator(".resource")).toHaveCount(86);
+  await page.locator(".hero-actions .primary").click();
+  expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
+  expect(page.url()).not.toContain("library.html");
+  await expect(page.locator("#courses")).toBeInViewport();
+  await page.locator(".collection-tile").first().click();
+  await expect(page.locator(".resource")).toHaveCount(17);
 });
 
 test("context loss restores one canvas without duplicating the field", async ({ page }) => {
@@ -89,8 +93,12 @@ test("a failed hero module leaves static art and disables unavailable controls",
   await expect(page.locator(".hero-stage")).toHaveAttribute("data-motion", "static");
   await expect(page.locator(".hero-fallback")).toHaveCount(0);
   expect(await page.locator(".hero-controls, .hero-pause-btn, .hero-polarity-btn").count()).toBe(0);
-  await page.getByRole("link", { name: /مشاهده منابع و فایل‌ها/ }).click();
-  await expect(page.locator(".resource")).toHaveCount(86);
+  await page.locator(".hero-actions .primary").click();
+  expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
+  expect(page.url()).not.toContain("library.html");
+  await expect(page.locator("#courses")).toBeInViewport();
+  await page.locator(".collection-tile").first().click();
+  await expect(page.locator(".resource")).toHaveCount(17);
 });
 
 

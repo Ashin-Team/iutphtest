@@ -71,9 +71,7 @@ test("home: perceptible entrance samples, changing geometry, local assets, acces
     "running",
   );
   const first = await geometry(page);
-  await page.waitForTimeout(650);
-  const later = await geometry(page);
-  expect(later).not.toBe(first);
+  await expect.poll(() => geometry(page)).not.toBe(first);
   await expect(heading).toHaveCSS("opacity", "1");
   expect(errors).toEqual([]);
   expect(external).toEqual([]);
@@ -257,8 +255,13 @@ test("input during mount wins; delayed availability applies only to current filt
   await expect(search).toBeFocused();
   await page.goto("/");
   await page.locator(".hero-actions .primary").click();
-  await expect(page.locator(".resource")).toHaveCount(86);
+  expect(page.url()).toMatch(/\/(index\.html)?#courses$/);
+  expect(page.url()).not.toContain("library.html");
+  await expect(page.locator("#courses")).toBeInViewport();
+  await page.locator(".collection-tile").first().click();
+  await expect(page.locator(".resource")).toHaveCount(17);
   await page.goBack();
+  await page.locator(".hero-stage").scrollIntoViewIfNeeded();
   await expect(page.locator(".hero-stage")).toHaveAttribute(
     "data-motion",
     "running",
