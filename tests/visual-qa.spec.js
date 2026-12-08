@@ -144,20 +144,8 @@ test("QA 10: capture Lab 3 desktop 1920x1080", async ({ page }) => {
 // Physics Laboratory 1 (lab-physics-1) Projectile Visual QA Suite
 // ============================================================================
 
-const docsDir = "./docs/screenshots";
-if (!fs.existsSync(docsDir)) {
-  fs.mkdirSync(docsDir, { recursive: true });
-}
-
 async function captureLab1(page, filename) {
-  const p1 = path.join(outDir, filename);
-  const p2 = path.join(docsDir, filename);
-  await page.screenshot({ path: p1 });
-  try {
-    fs.copyFileSync(p1, p2);
-  } catch {
-    // fallback if copy fails
-  }
+  await page.screenshot({ path: path.join(outDir, filename) });
 }
 
 test("QA 11: capture Lab 1 desktop initial frame (1440x900)", async ({ page }) => {
@@ -309,14 +297,7 @@ test("QA 22: capture Lab 1 mobile 320x700 narrow-screen check", async ({ page })
 // ============================================================================
 
 async function captureFlight(page, filename) {
-  const p1 = path.join(outDir, filename);
-  const p2 = path.join(docsDir, filename);
-  await page.screenshot({ path: p1 });
-  try {
-    fs.copyFileSync(p1, p2);
-  } catch {
-    // fallback if copy fails
-  }
+  await page.screenshot({ path: path.join(outDir, filename) });
 }
 
 test("QA 23: capture Advanced Physics Flight desktop 1440x900", async ({ page }) => {
@@ -492,14 +473,7 @@ test("QA 36: capture Advanced Physics Flight state: webgl-fallback", async ({ pa
 // ============================================================================
 
 async function captureInduction(page, filename) {
-  const p1 = path.join(outDir, filename);
-  const p2 = path.join(docsDir, filename);
-  await page.screenshot({ path: p1 });
-  try {
-    fs.copyFileSync(p1, p2);
-  } catch {
-    // fallback if copy fails
-  }
+  await page.screenshot({ path: path.join(outDir, filename) });
 }
 
 test("QA 37: capture Physics 2 Induction desktop 1440x900", async ({ page }) => {
@@ -723,8 +697,7 @@ test("QA 54: capture Physics 2 Induction state: webgl-fallback", async ({ page }
 // ============================================================================
 
 async function captureXrd(page, filename) {
-  const filePath = path.join(docsDir, filename);
-  await page.screenshot({ path: filePath, fullPage: false });
+  await page.screenshot({ path: path.join(outDir, filename), fullPage: false });
 }
 
 test("QA 55: capture Solid State XRD desktop initial frame (1440x900)", async ({ page }) => {
@@ -888,14 +861,7 @@ test("QA 70: capture Solid State XRD desktop transition breakpoint (900x900)", a
 // ============================================================================
 
 async function captureThomson(page, filename) {
-  const p1 = path.join(outDir, filename);
-  const p2 = path.join(docsDir, filename);
-  await page.screenshot({ path: p1, fullPage: false });
-  try {
-    await page.screenshot({ path: p2, fullPage: false });
-  } catch {
-    // safe ignore
-  }
+  await page.screenshot({ path: path.join(outDir, filename), fullPage: false });
 }
 
 test("QA 71: capture Modern Physics Thomson desktop initial frame (1440x900)", async ({ page }) => {
@@ -1039,14 +1005,7 @@ test("QA 84: capture Modern Physics Thomson desktop transition breakpoint (900x9
 // ============================================================================
 
 async function captureChemistry(page, filename) {
-  const p1 = path.join(outDir, filename);
-  const p2 = path.join(docsDir, filename);
-  await page.screenshot({ path: p1, fullPage: false });
-  try {
-    await page.screenshot({ path: p2, fullPage: false });
-  } catch {
-    // safe ignore if docsDir unavailable
-  }
+  await page.screenshot({ path: path.join(outDir, filename), fullPage: false });
 }
 
 async function waitChemistryFrame(page, timeSeconds) {
@@ -1220,14 +1179,7 @@ test("QA 101: capture Chemistry Titration mobile WebGL failure fallback SVG (360
 // ============================================================================
 
 async function captureNuclear(page, filename) {
-  const p1 = path.join(outDir, filename);
-  const p2 = path.join(docsDir, filename);
-  await page.screenshot({ path: p1, fullPage: false });
-  try {
-    await page.screenshot({ path: p2, fullPage: false });
-  } catch {
-    // safe ignore if docsDir unavailable
-  }
+  await page.screenshot({ path: path.join(outDir, filename), fullPage: false });
 }
 
 async function waitNuclearFrame(page, timeSeconds) {
@@ -1417,23 +1369,12 @@ test("QA 120: capture Nuclear MCA mobile WebGL failure fallback SVG (360x800)", 
 // ============================================================================
 
 async function capturePhysics3Coupled(page, filename, clipTarget) {
-  const p1 = path.join(outDir, filename);
-  const p2 = path.join(docsDir, filename);
+  const outPath = path.join(outDir, filename);
   if (clipTarget) {
-    await clipTarget.screenshot({ path: p1 });
-    try {
-      await clipTarget.screenshot({ path: p2 });
-    } catch {
-      // safe ignore if docsDir unavailable
-    }
+    await clipTarget.screenshot({ path: outPath });
     return;
   }
-  await page.screenshot({ path: p1, fullPage: false });
-  try {
-    await page.screenshot({ path: p2, fullPage: false });
-  } catch {
-    // safe ignore if docsDir unavailable
-  }
+  await page.screenshot({ path: outPath, fullPage: false });
 }
 
 async function waitPhysics3CoupledFrame(page, timeSeconds) {
@@ -1628,23 +1569,12 @@ test("QA 139: capture Physics 3 coupled oscillators mobile WebGL failure fallbac
 // ============================================================================
 
 async function captureModernTheoryTwins(page, filename, clipTarget) {
-  const p1 = path.join(outDir, filename);
-  const p2 = path.join(docsDir, filename);
+  const outPath = path.join(outDir, filename);
   if (clipTarget) {
-    await clipTarget.screenshot({ path: p1 });
-    try {
-      await clipTarget.screenshot({ path: p2 });
-    } catch {
-      // safe ignore if docsDir unavailable
-    }
+    await clipTarget.screenshot({ path: outPath });
     return;
   }
-  await page.screenshot({ path: p1, fullPage: false });
-  try {
-    await page.screenshot({ path: p2, fullPage: false });
-  } catch {
-    // safe ignore if docsDir unavailable
-  }
+  await page.screenshot({ path: outPath, fullPage: false });
 }
 
 async function waitModernTheoryTwinsFrame(page, displaySeconds) {

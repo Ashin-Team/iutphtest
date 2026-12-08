@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { createAppServer } from '../dist-server/server/app.js';
 import { loadConfig } from '../dist-server/server/config.js';
 
-const outDir = resolve('docs/screenshots');
+const outDir = resolve(process.env.SCREENSHOT_DIR || 'test-results/review-screenshots');
 await mkdir(outDir, { recursive: true });
 
 // Start local production server
