@@ -66,12 +66,14 @@ npx playwright test tests/<suite>.spec.js --list
 # Run only the affected spec or filtered subset
 npx playwright test tests/<suite>.spec.js --grep "<pattern>"
 
-# Run targeted visual QA screenshots when touching UI or 3D visuals
+# Run targeted visual QA screenshots when touching UI or 3D visuals (writes to ignored test-results/screenshots/)
 npx playwright test tests/visual-qa.spec.js --grep "<course-regex>"
 
 # Run broad engineering regression suite (all non-capture specs) when touching shared code
 npm run test:regression
 ```
+
+**Generated-Artifact Rule:** Local captures, traces, and reports must stay in ignored output directories (`test-results/screenshots/`, `test-results/`, `playwright-report/`, `.local/`). CI visual captures are uploaded as short-retention GitHub Actions artifacts when `full-verify` is invoked. Do **NOT** commit routine QA screenshots or introduce a second tracked screenshot output path (`/docs/screenshots/` is ignored). Only reviewed, intentional assertion baselines or production runtime assets belong in Git.
 
 Do **NOT** run the full suite (`npm test` / `npm run test:full` / unfiltered `npm run test:visual`) routinely on intermediate edits or isolated course integrations; reserve comprehensive full-suite execution (`npm test` locally on the exact frozen release tree, or an explicitly authorized opt-in `full-verify` run on GitHub) for **one final validation pass per frozen release tree** (reusing that evidence across `feature -> develop -> main` merge commits when `HEAD^{tree}` is identical). Inspect visual appearance and responsiveness on desktop and mobile viewports before submitting. Green tests never replace human visual review.
 
