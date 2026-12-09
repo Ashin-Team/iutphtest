@@ -1,4 +1,8 @@
 import { defineConfig } from "@playwright/test";
+
+const port = Number(process.env.PW_PORT || 5173);
+const baseURL = `http://127.0.0.1:${port}`;
+
 export default defineConfig({
   testDir: "./tests",
   workers: 2,
@@ -7,7 +11,7 @@ export default defineConfig({
     timeout: 10000,
   },
   use: {
-    baseURL: "http://127.0.0.1:5173",
+    baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     launchOptions: {
@@ -18,9 +22,9 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: "npm run dev -- --port 5173",
-    url: "http://127.0.0.1:5173",
-    reuseExistingServer: !process.env.CI,
+    command: `npm run dev -- --port ${port}`,
+    url: baseURL,
+    reuseExistingServer: !process.env.CI && !process.env.PW_PORT,
     env: {
       ...process.env,
       IUTBOX_DISABLE_DOTENV: "1",

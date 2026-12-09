@@ -18,18 +18,20 @@ const viewports = [
 ];
 
 test.describe("Solid State XRD Responsive Camera & Composition Engine", () => {
-  for (const vp of viewports) {
-    test(`framing and containment at ${vp.width}x${vp.height} (${vp.expectedMode} mode)`, async ({
-      page,
-    }) => {
+  test("framing and containment across all 14 viewports (mobile, tablet, desktop)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewports[0].width, height: viewports[0].height });
+    await page.goto("/library.html?course=lab-solid-state");
+
+    const canvas = page.locator(".solid-state-xrd-hero-canvas");
+    await expect(canvas).toBeVisible({ timeout: 10000 });
+    await page.waitForTimeout(200);
+
+    for (const vp of viewports) {
+      const ctx = `${vp.width}x${vp.height} (${vp.expectedMode})`;
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.goto("/library.html?course=lab-solid-state");
-
-      const canvas = page.locator(".solid-state-xrd-hero-canvas");
-      await expect(canvas).toBeVisible({ timeout: 10000 });
-
-      // Settle initial render
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(100);
 
       const diag = await page.evaluate(() => {
         const stage = document.querySelector(".course-hero-stage");
@@ -47,37 +49,37 @@ test.describe("Solid State XRD Responsive Camera & Composition Engine", () => {
         };
       });
 
-      expect(diag).not.toBeNull();
-      expect(diag.layoutMode).toBe(vp.expectedMode);
-      expect(diag.hasHorizontalOverflow).toBe(false);
+      expect(diag, ctx).not.toBeNull();
+      expect(diag.layoutMode, ctx).toBe(vp.expectedMode);
+      expect(diag.hasHorizontalOverflow, ctx).toBe(false);
 
       // Verify all key landmarks are in front of camera
-      expect(diag.landmarks.sampleCenter.inFront).toBe(true);
-      expect(diag.landmarks.sourceHousing.inFront).toBe(true);
-      expect(diag.landmarks.detectorStart.inFront).toBe(true);
-      expect(diag.landmarks.detectorEnd.inFront).toBe(true);
+      expect(diag.landmarks.sampleCenter.inFront, ctx).toBe(true);
+      expect(diag.landmarks.sourceHousing.inFront, ctx).toBe(true);
+      expect(diag.landmarks.detectorStart.inFront, ctx).toBe(true);
+      expect(diag.landmarks.detectorEnd.inFront, ctx).toBe(true);
 
       if (vp.expectedMode === "desktop") {
         // Desktop split mode: apparatus must fit inside canvas with front-facing angle
-        expect(diag.isFullyContained).toBe(true);
-        expect(Math.abs(diag.cameraAzimuthDeg)).toBeLessThan(12.0);
-        expect(diag.horizontalSpan).toBeGreaterThan(0.60);
+        expect(diag.isFullyContained, ctx).toBe(true);
+        expect(Math.abs(diag.cameraAzimuthDeg), ctx).toBeLessThan(12.0);
+        expect(diag.horizontalSpan, ctx).toBeGreaterThan(0.60);
       } else if (vp.expectedMode === "tablet") {
         // Tablet mode: entire apparatus must fit inside canvas
-        expect(diag.isFullyContained).toBe(true);
+        expect(diag.isFullyContained, ctx).toBe(true);
       } else {
         // Mobile mode: central sample puck and detector are in primary view
-        expect(diag.landmarks.sampleCenter.ndcX).toBeGreaterThan(-0.85);
-        expect(diag.landmarks.sampleCenter.ndcX).toBeLessThan(0.85);
-        expect(diag.landmarks.sampleCenter.ndcY).toBeGreaterThan(-0.85);
-        expect(diag.landmarks.sampleCenter.ndcY).toBeLessThan(0.85);
+        expect(diag.landmarks.sampleCenter.ndcX, ctx).toBeGreaterThan(-0.85);
+        expect(diag.landmarks.sampleCenter.ndcX, ctx).toBeLessThan(0.85);
+        expect(diag.landmarks.sampleCenter.ndcY, ctx).toBeGreaterThan(-0.85);
+        expect(diag.landmarks.sampleCenter.ndcY, ctx).toBeLessThan(0.85);
       }
 
       // Verify Persian copy and primary CTA button are visible and interactable
       const cta = page.locator(".course-hero-actions a.button.primary");
       await expect(cta).toBeVisible();
-    });
-  }
+    }
+  });
 
   test("899px to 900px breakpoint transition is seamless and dynamically updates camera", async ({
     page,

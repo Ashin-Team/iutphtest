@@ -691,14 +691,18 @@ const viewports = [
   { width: 1920, height: 1080, expectedMode: "desktop", label: "wide-desktop-1920" },
 ];
 
-for (const vp of viewports) {
-  test(`D01-D12: Viewport ${vp.width}x${vp.height} (${vp.label}): full apparatus containment, zero overflow, overlay layering, and occupancy`, async ({
-    page,
-  }) => {
+test("D01-D12: 22-viewport responsive matrix: full apparatus containment, zero overflow, overlay layering, and occupancy", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: viewports[0].width, height: viewports[0].height });
+  await page.goto("/library.html?course=lab-chemistry");
+  await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(200);
+
+  for (const vp of viewports) {
+    const ctx = `${vp.width}x${vp.height} (${vp.label})`;
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    await page.goto("/library.html?course=lab-chemistry");
-    await expect(page.locator(".chemistry-titration-hero-canvas")).toBeVisible();
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(100);
 
     const check = await page.evaluate(() => {
       const stage = document.querySelector(".course-hero-stage");
@@ -734,29 +738,29 @@ for (const vp of viewports) {
       };
     });
 
-    expect(check.overflow).toBe(true);
-    expect(check.diag).toBeTruthy();
-    expect(check.diag.layoutMode).toBe(vp.expectedMode);
-    expect(check.diag.isFullyContained).toBe(true);
-    expect(check.diag.verticalOccupancy).toBeGreaterThanOrEqual(0.60);
-    expect(check.diag.landmarks.buretteTopLip.inFront).toBe(true);
-    expect(check.diag.landmarks.baseLeftFoot.inFront).toBe(true);
-    expect(check.diag.landmarks.baseRightFoot.inFront).toBe(true);
-    expect(check.stagePointerEvents).toBe("none");
-    expect(check.ctaRect.width).toBeGreaterThan(0);
-    expect(check.ctaRect.height).toBeGreaterThanOrEqual(44);
-    expect(check.catalogTop).toBeGreaterThan(check.copyRect.bottom - 2);
+    expect(check.overflow, ctx).toBe(true);
+    expect(check.diag, ctx).toBeTruthy();
+    expect(check.diag.layoutMode, ctx).toBe(vp.expectedMode);
+    expect(check.diag.isFullyContained, ctx).toBe(true);
+    expect(check.diag.verticalOccupancy, ctx).toBeGreaterThanOrEqual(0.60);
+    expect(check.diag.landmarks.buretteTopLip.inFront, ctx).toBe(true);
+    expect(check.diag.landmarks.baseLeftFoot.inFront, ctx).toBe(true);
+    expect(check.diag.landmarks.baseRightFoot.inFront, ctx).toBe(true);
+    expect(check.stagePointerEvents, ctx).toBe("none");
+    expect(check.ctaRect.width, ctx).toBeGreaterThan(0);
+    expect(check.ctaRect.height, ctx).toBeGreaterThanOrEqual(44);
+    expect(check.catalogTop, ctx).toBeGreaterThan(check.copyRect.bottom - 2);
 
     if (vp.expectedMode !== "desktop") {
-      expect(check.stagePosition).toBe("absolute");
-      expect(check.copyZ).toBeGreaterThan(check.stageZ);
-      expect(check.stageRect.top).toBeLessThanOrEqual(check.copyRect.top + 4);
-      expect(check.stageRect.bottom).toBeGreaterThanOrEqual(check.copyRect.bottom - 4);
+      expect(check.stagePosition, ctx).toBe("absolute");
+      expect(check.copyZ, ctx).toBeGreaterThan(check.stageZ);
+      expect(check.stageRect.top, ctx).toBeLessThanOrEqual(check.copyRect.top + 4);
+      expect(check.stageRect.bottom, ctx).toBeGreaterThanOrEqual(check.copyRect.bottom - 4);
     } else {
-      expect(check.stageRect.height).toBeGreaterThanOrEqual(420);
+      expect(check.stageRect.height, ctx).toBeGreaterThanOrEqual(420);
     }
-  });
-}
+  }
+});
 
 test("D06-D07: Fixed frontal camera has zero pointer/mouse sensitivity and CTA scrolls to catalog", async ({
   page,

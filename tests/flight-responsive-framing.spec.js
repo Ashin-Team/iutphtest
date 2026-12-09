@@ -18,18 +18,20 @@ const viewports = [
 ];
 
 test.describe("Advanced Physics Flight Responsive Camera & Composition Engine", () => {
-  for (const vp of viewports) {
-    test(`framing and containment at ${vp.width}x${vp.height} (${vp.expectedMode} mode)`, async ({
-      page,
-    }) => {
+  test("framing and containment across all 14 viewports (mobile, tablet, desktop)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewports[0].width, height: viewports[0].height });
+    await page.goto("/library.html?course=lab-advanced-physics");
+
+    const canvas = page.locator(".flight-wind-tunnel-hero-canvas");
+    await expect(canvas).toBeVisible({ timeout: 10000 });
+    await page.waitForTimeout(200);
+
+    for (const vp of viewports) {
+      const ctx = `${vp.width}x${vp.height} (${vp.expectedMode})`;
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.goto("/library.html?course=lab-advanced-physics");
-
-      const canvas = page.locator(".flight-wind-tunnel-hero-canvas");
-      await expect(canvas).toBeVisible({ timeout: 10000 });
-
-      // Settle initial render
-      await page.waitForTimeout(250);
+      await page.waitForTimeout(100);
 
       const diag = await page.evaluate(() => {
         const stage = document.querySelector(".course-hero-stage");
@@ -47,45 +49,45 @@ test.describe("Advanced Physics Flight Responsive Camera & Composition Engine", 
         };
       });
 
-      expect(diag).not.toBeNull();
-      expect(diag.layoutMode).toBe(vp.expectedMode);
-      expect(diag.hasHorizontalOverflow).toBe(false);
+      expect(diag, ctx).not.toBeNull();
+      expect(diag.layoutMode, ctx).toBe(vp.expectedMode);
+      expect(diag.hasHorizontalOverflow, ctx).toBe(false);
 
       // Verify landmarks are in front of camera
-      expect(diag.landmarks.wingPivot.inFront).toBe(true);
-      expect(diag.landmarks.sectorGauge.inFront).toBe(true);
-      expect(diag.landmarks.inletMouth.inFront).toBe(true);
-      expect(diag.landmarks.blowerMotor.inFront).toBe(true);
+      expect(diag.landmarks.wingPivot.inFront, ctx).toBe(true);
+      expect(diag.landmarks.sectorGauge.inFront, ctx).toBe(true);
+      expect(diag.landmarks.inletMouth.inFront, ctx).toBe(true);
+      expect(diag.landmarks.blowerMotor.inFront, ctx).toBe(true);
 
       if (vp.expectedMode === "desktop") {
         // Desktop split mode: entire apparatus must fit inside canvas with front-facing angle and large presence
-        expect(diag.isFullyContained).toBe(true);
-        expect(Math.abs(diag.azimuthDeg)).toBeLessThan(6.0); // Front-facing, noble scientific orientation (no crooked 3/4 yaw)
-        expect(diag.horizontalSpan).toBeGreaterThan(1.80); // Strong visual presence occupying >= 90% of stage width
-        expect(diag.landmarks.inletMouth.ndcX).toBeGreaterThan(-1.0);
-        expect(diag.landmarks.blowerMotor.ndcX).toBeLessThan(1.0);
-        expect(diag.landmarks.sectorGauge.ndcY).toBeLessThan(1.0);
-        expect(diag.landmarks.footLeft.ndcY).toBeGreaterThan(-1.0);
-        expect(diag.landmarks.footRight.ndcY).toBeGreaterThan(-1.0);
+        expect(diag.isFullyContained, ctx).toBe(true);
+        expect(Math.abs(diag.azimuthDeg), ctx).toBeLessThan(6.0); // Front-facing, noble scientific orientation (no crooked 3/4 yaw)
+        expect(diag.horizontalSpan, ctx).toBeGreaterThan(1.80); // Strong visual presence occupying >= 90% of stage width
+        expect(diag.landmarks.inletMouth.ndcX, ctx).toBeGreaterThan(-1.0);
+        expect(diag.landmarks.blowerMotor.ndcX, ctx).toBeLessThan(1.0);
+        expect(diag.landmarks.sectorGauge.ndcY, ctx).toBeLessThan(1.0);
+        expect(diag.landmarks.footLeft.ndcY, ctx).toBeGreaterThan(-1.0);
+        expect(diag.landmarks.footRight.ndcY, ctx).toBeGreaterThan(-1.0);
       } else if (vp.expectedMode === "tablet") {
         // Tablet mode: entire apparatus must fit inside canvas with front-facing angle
-        expect(diag.isFullyContained).toBe(true);
-        expect(Math.abs(diag.azimuthDeg)).toBeLessThan(6.0);
-        expect(diag.landmarks.inletMouth.ndcX).toBeGreaterThan(-1.0);
-        expect(diag.landmarks.blowerMotor.ndcX).toBeLessThan(1.0);
+        expect(diag.isFullyContained, ctx).toBe(true);
+        expect(Math.abs(diag.azimuthDeg), ctx).toBeLessThan(6.0);
+        expect(diag.landmarks.inletMouth.ndcX, ctx).toBeGreaterThan(-1.0);
+        expect(diag.landmarks.blowerMotor.ndcX, ctx).toBeLessThan(1.0);
       } else {
         // Mobile mode: central wing and sector meter are in primary view, CTA is unobstructed
-        expect(diag.landmarks.wingPivot.ndcX).toBeGreaterThan(-0.8);
-        expect(diag.landmarks.wingPivot.ndcX).toBeLessThan(0.8);
-        expect(diag.landmarks.wingPivot.ndcY).toBeGreaterThan(-0.8);
-        expect(diag.landmarks.wingPivot.ndcY).toBeLessThan(0.8);
+        expect(diag.landmarks.wingPivot.ndcX, ctx).toBeGreaterThan(-0.8);
+        expect(diag.landmarks.wingPivot.ndcX, ctx).toBeLessThan(0.8);
+        expect(diag.landmarks.wingPivot.ndcY, ctx).toBeGreaterThan(-0.8);
+        expect(diag.landmarks.wingPivot.ndcY, ctx).toBeLessThan(0.8);
       }
 
       // Verify Persian copy and primary CTA button are visible and interactable
       const cta = page.locator(".course-hero-actions a.button.primary");
       await expect(cta).toBeVisible();
-    });
-  }
+    }
+  });
 
   test("899px to 900px breakpoint transition is seamless and dynamically updates camera", async ({
     page,

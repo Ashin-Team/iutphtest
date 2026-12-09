@@ -492,14 +492,18 @@ const viewports = [
   { width: 1920, height: 1080, expectedMode: "desktop", label: "desktop-wide" },
 ];
 
-for (const vp of viewports) {
-  test(`T11: Viewport ${vp.width}x${vp.height} (${vp.label}): apparatus containment, zero horizontal overflow, and mobile overlay layering`, async ({
-    page,
-  }) => {
+test("T11: 15-viewport responsive matrix: apparatus containment, zero horizontal overflow, and mobile overlay layering", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: viewports[0].width, height: viewports[0].height });
+  await page.goto("/library.html?course=lab-modern-physics");
+  await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
+  await page.waitForTimeout(200);
+
+  for (const vp of viewports) {
+    const ctx = `${vp.width}x${vp.height} (${vp.label})`;
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    await page.goto("/library.html?course=lab-modern-physics");
-    await expect(page.locator(".modern-physics-thomson-hero-canvas")).toBeVisible();
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(100);
 
     const layoutCheck = await page.evaluate(() => {
       const stage = document.querySelector(".course-hero-stage");
@@ -529,23 +533,23 @@ for (const vp of viewports) {
       };
     });
 
-    expect(layoutCheck.overflow).toBe(true);
-    expect(layoutCheck.diag).toBeTruthy();
-    expect(layoutCheck.diag.layoutMode).toBe(vp.expectedMode);
-    expect(layoutCheck.diag.isFullyContained).toBe(true);
-    expect(layoutCheck.stageHeight).toBeGreaterThanOrEqual(250);
-    expect(layoutCheck.stagePointerEvents).toBe("none");
-    expect(layoutCheck.ctaVisible).toBe(true);
+    expect(layoutCheck.overflow, ctx).toBe(true);
+    expect(layoutCheck.diag, ctx).toBeTruthy();
+    expect(layoutCheck.diag.layoutMode, ctx).toBe(vp.expectedMode);
+    expect(layoutCheck.diag.isFullyContained, ctx).toBe(true);
+    expect(layoutCheck.stageHeight, ctx).toBeGreaterThanOrEqual(250);
+    expect(layoutCheck.stagePointerEvents, ctx).toBe("none");
+    expect(layoutCheck.ctaVisible, ctx).toBe(true);
 
     if (vp.expectedMode !== "desktop") {
       // Mobile / tablet overlay: stage sits behind copy inside .course-hero-inner (not a separate block below)
-      expect(layoutCheck.stagePosition).toBe("absolute");
-      expect(layoutCheck.copyZ).toBeGreaterThan(layoutCheck.stageZ);
-      expect(layoutCheck.stageTop).toBeLessThanOrEqual(layoutCheck.copyTop + 4);
-      expect(layoutCheck.stageBottom).toBeGreaterThanOrEqual(layoutCheck.copyBottom - 4);
+      expect(layoutCheck.stagePosition, ctx).toBe("absolute");
+      expect(layoutCheck.copyZ, ctx).toBeGreaterThan(layoutCheck.stageZ);
+      expect(layoutCheck.stageTop, ctx).toBeLessThanOrEqual(layoutCheck.copyTop + 4);
+      expect(layoutCheck.stageBottom, ctx).toBeGreaterThanOrEqual(layoutCheck.copyBottom - 4);
     }
-  });
-}
+  }
+});
 
 test("T12: Hero CTA button scrolls smoothly to catalog section", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

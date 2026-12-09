@@ -324,6 +324,7 @@ test("download checking feedback and error recovery keep rows steady and keyboar
 test("keyboard skip link, focus and mobile touch scrolling", async ({
   browser,
   page,
+  baseURL,
 }) => {
   await page.goto("/");
   await page.keyboard.press("Tab");
@@ -337,7 +338,7 @@ test("keyboard skip link, focus and mobile touch scrolling", async ({
     reducedMotion: "no-preference",
   });
   const mobile = await context.newPage();
-  await mobile.goto("http://127.0.0.1:5173/");
+  await mobile.goto(`${baseURL || "http://127.0.0.1:5173"}/`);
   await expect(mobile.locator(".hero-stage")).toHaveAttribute(
     "data-motion",
     "running",

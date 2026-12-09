@@ -496,16 +496,20 @@ const VIEWPORT_MATRIX = [
   { width: 1920, height: 1080, expectedMode: "desktop" },
 ];
 
-for (const vp of VIEWPORT_MATRIX) {
-  test(`C03-C07: Viewport ${vp.width}x${vp.height} (${vp.expectedMode}): swept containment, zero overflow, mobile overlay, and touch targets`, async ({
-    page,
-  }) => {
+test("C03-C07: 22-viewport responsive matrix: swept containment, zero overflow, mobile overlay, and touch targets", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: VIEWPORT_MATRIX[0].width, height: VIEWPORT_MATRIX[0].height });
+  await page.goto("/library.html?course=modern-physics");
+  await waitTwinsReady(page);
+  await page.evaluate(() => {
+    document.querySelector(".course-hero-stage").__modernPhysicsTwinsSim.setTimeOverride(5.5);
+  });
+  await page.waitForTimeout(80);
+
+  for (const vp of VIEWPORT_MATRIX) {
+    const ctx = `${vp.width}x${vp.height} (${vp.expectedMode})`;
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    await page.goto("/library.html?course=modern-physics");
-    await waitTwinsReady(page);
-    await page.evaluate(() => {
-      document.querySelector(".course-hero-stage").__modernPhysicsTwinsSim.setTimeOverride(5.5);
-    });
     await page.waitForTimeout(80);
 
     const check = await page.evaluate(() => {
@@ -562,21 +566,21 @@ for (const vp of VIEWPORT_MATRIX) {
       };
     });
 
-    expect(check.noOverflow).toBe(true);
-    expect(check.diag).toBeTruthy();
-    expect(check.diag.layoutMode).toBe(vp.expectedMode);
-    expect(check.diag.isFullyContained).toBe(true);
-    expect(check.diag.landmarks.earthTwinCrown.inFront).toBe(true);
-    expect(check.diag.landmarks.travelerTwinCrown.inFront).toBe(true);
-    expect(check.diag.landmarks.earthReadout.inFront).toBe(true);
-    expect(check.diag.landmarks.travelerReadout.inFront).toBe(true);
-    expect(check.diag.landmarks.comparisonFooter.inFront).toBe(true);
-    expect(check.diag.landmarks.minkowskiA.inFront).toBe(true);
-    expect(check.diag.landmarks.minkowskiB.inFront).toBe(true);
-    expect(check.diag.landmarks.minkowskiC.inFront).toBe(true);
-    expect(check.stagePointerEvents).toBe("none");
-    expect(check.ctaRect.height).toBeGreaterThanOrEqual(44);
-    expect(check.catalogTop).toBeGreaterThan(check.copyRect.bottom - 2);
+    expect(check.noOverflow, ctx).toBe(true);
+    expect(check.diag, ctx).toBeTruthy();
+    expect(check.diag.layoutMode, ctx).toBe(vp.expectedMode);
+    expect(check.diag.isFullyContained, ctx).toBe(true);
+    expect(check.diag.landmarks.earthTwinCrown.inFront, ctx).toBe(true);
+    expect(check.diag.landmarks.travelerTwinCrown.inFront, ctx).toBe(true);
+    expect(check.diag.landmarks.earthReadout.inFront, ctx).toBe(true);
+    expect(check.diag.landmarks.travelerReadout.inFront, ctx).toBe(true);
+    expect(check.diag.landmarks.comparisonFooter.inFront, ctx).toBe(true);
+    expect(check.diag.landmarks.minkowskiA.inFront, ctx).toBe(true);
+    expect(check.diag.landmarks.minkowskiB.inFront, ctx).toBe(true);
+    expect(check.diag.landmarks.minkowskiC.inFront, ctx).toBe(true);
+    expect(check.stagePointerEvents, ctx).toBe("none");
+    expect(check.ctaRect.height, ctx).toBeGreaterThanOrEqual(44);
+    expect(check.catalogTop, ctx).toBeGreaterThan(check.copyRect.bottom - 2);
 
     const toScreenBox = (b) => ({
       left: check.stageRect.left + (b.minNdcX + 1) * 0.5 * check.stageRect.width,
@@ -591,9 +595,9 @@ for (const vp of VIEWPORT_MATRIX) {
     const minkScreen = toScreenBox(check.diag.minkowskiBounds);
 
     if (vp.expectedMode === "mobile") {
-      expect(check.stagePosition).toBe("absolute");
-      expect(check.copyZ).toBeGreaterThan(check.stageZ);
-      expect(check.overlapArea).toBeGreaterThan(5000);
+      expect(check.stagePosition, ctx).toBe("absolute");
+      expect(check.copyZ, ctx).toBeGreaterThan(check.stageZ);
+      expect(check.overlapArea, ctx).toBeGreaterThan(5000);
 
       // Content-aware mobile integration proof: visible core exhibit extends INTO the copy
       // region rather than being confined below the CTA button.
@@ -605,37 +609,37 @@ for (const vp of VIEWPORT_MATRIX) {
         0,
         Math.min(essScreen.bottom, check.copyRect.bottom) - Math.max(essScreen.top, check.copyRect.top),
       );
-      expect(essCopyOvX * essCopyOvY).toBeGreaterThan(15000);
+      expect(essCopyOvX * essCopyOvY, ctx).toBeGreaterThan(15000);
 
       const earthCrownY = toScreenY(check.diag.landmarks.earthTwinCrown.ndcY);
       const footerY = toScreenY(check.diag.landmarks.comparisonFooter.ndcY);
       const earthReadoutY = toScreenY(check.diag.landmarks.earthReadout.ndcY);
 
       // Characters & central Minkowski diagram extend visibly behind/beside the hero copy above CTA
-      expect(earthCrownY).toBeLessThan(check.ctaRect.top);
-      expect(minkScreen.top).toBeLessThan(check.ctaRect.top);
+      expect(earthCrownY, ctx).toBeLessThan(check.ctaRect.top);
+      expect(minkScreen.top, ctx).toBeLessThan(check.ctaRect.top);
 
       // Anti-postage-stamp guard: full-stage integrated sizing occupies generous stage extent
       const essW = essScreen.right - essScreen.left;
       const essH = essScreen.bottom - essScreen.top;
       if (vp.width <= 480) {
-        expect(essW / check.stageRect.width).toBeGreaterThanOrEqual(0.65);
+        expect(essW / check.stageRect.width, ctx).toBeGreaterThanOrEqual(0.65);
       }
-      expect(essH / check.stageRect.height).toBeGreaterThanOrEqual(0.45);
+      expect(essH / check.stageRect.height, ctx).toBeGreaterThanOrEqual(0.45);
 
       // Key age & comparison labels sit cleanly within stage bounds (not clipped or trapped)
-      expect(footerY).toBeLessThanOrEqual(check.stageRect.bottom + 2);
+      expect(footerY, ctx).toBeLessThanOrEqual(check.stageRect.bottom + 2);
       if (vp.width <= vp.height && vp.width >= 360) {
-        expect(earthReadoutY).toBeGreaterThan(check.ctaRect.bottom - 2);
+        expect(earthReadoutY, ctx).toBeGreaterThan(check.ctaRect.bottom - 2);
       }
     } else {
-      expect(check.diag.landmarks.earthStation.inFront).toBe(true);
-      expect(check.diag.landmarks.turnStation.inFront).toBe(true);
-      expect(check.stageRect.height).toBeGreaterThanOrEqual(420);
-      expect(check.diag.horizontalOccupancy).toBeGreaterThanOrEqual(0.66);
+      expect(check.diag.landmarks.earthStation.inFront, ctx).toBe(true);
+      expect(check.diag.landmarks.turnStation.inFront, ctx).toBe(true);
+      expect(check.stageRect.height, ctx).toBeGreaterThanOrEqual(420);
+      expect(check.diag.horizontalOccupancy, ctx).toBeGreaterThanOrEqual(0.66);
     }
-  });
-}
+  }
+});
 
 test("C01-C02, C08, C11-C14: non-blocking catalog, resize stability, 7 resources, route isolation, and zero external requests", async ({
   page,

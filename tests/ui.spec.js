@@ -20,154 +20,196 @@ test("archive artwork outage leaves reduced-motion navigation and search usable"
   await expect(page.locator("#course-local-search")).toBeFocused();
 });
 
-for (const width of [320, 360, 375, 390, 520, 600, 700, 768, 1024, 1440, 1920]) {
-  for (const name of ["index", "library"]) {
-    const isSmoke = (width === 360) || (width === 1440 && name === "index");
-    test(`${name}: RTL and layout at ${width}px${isSmoke ? " @smoke" : ""}`, async (
-      { page },
-      testInfo,
-    ) => {
-      await page.setViewportSize({ width, height: width >= 1024 ? 900 : 844 });
-      const errors = [],
-        external = [],
-        failures = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      page.on("request", (r) => {
-        if (!r.url().startsWith("http://127.0.0.1:5173") && !r.url().startsWith("http://localhost:5173"))
-          external.push(r.url());
-      });
-      page.on("response", (r) => {
-        if (r.status() >= 400) failures.push(r.url());
-      });
+async function assertRtlLayoutAtWidth(page, name, width) {
+  await page.setViewportSize({ width, height: width >= 1024 ? 900 : 844 });
+  const ctx = `${name}@${width}px`;
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("html")).toHaveAttribute("lang", "fa");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    ctx,
+  ).toBe(true);
+  expect(
+    await page.evaluate(
+      () =>
+        document.fonts.check("400 16px Vazirmatn") &&
+        document.fonts.check("700 32px Estedad"),
+    ),
+    ctx,
+  ).toBe(true);
 
-      const targetUrl = name === "library" ? "/library.html?course=lab-optics" : `/${name}.html`;
-      await page.goto(targetUrl);
-      await page.evaluate(() => document.fonts.ready);
-      await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-      await expect(page.locator("html")).toHaveAttribute("lang", "fa");
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
-      expect(
-        await page.evaluate(
-          () =>
-            document.fonts.check("400 16px Vazirmatn") &&
-            document.fonts.check("700 32px Estedad"),
-        ),
-      ).toBe(true);
+  if (name === "library") {
+    // Course page for Optics: exactly 17 curated resources
+    await expect(page.locator(".resource")).toHaveCount(17);
+    await expect(page.locator(".download:disabled")).toHaveCount(17);
+    expect(await page.locator(".download").allTextContents(), ctx).toEqual(
+      Array(17).fill("به‌زودی"),
+    );
+    await expect(page.locator(".course-hero h1")).toHaveText("آزمایشگاه اپتیک");
+    await expect(page.locator(".course-hero-stage")).toBeVisible();
+  } else {
+    await expect(page.locator(".collection-tile")).toHaveCount(11);
+    await expect(page.locator(".category-card")).toHaveCount(0);
+    await expect(
+      page.locator(".collection-tile").first(),
+    ).toHaveAttribute("href", "./library.html?course=lab-optics");
+    await expect(
+      page.locator(".collection-total").first(),
+    ).toHaveText("۱۷ منبع");
+    await expect(page.locator('.hero-stage[aria-hidden="true"]')).toBeVisible();
+    await expect(page.locator(".hero-stage")).toHaveAttribute("aria-hidden", "true");
 
-      if (name === "library") {
-        // Course page for Optics: exactly 17 curated resources
-        await expect(page.locator(".resource")).toHaveCount(17);
-        await expect(page.locator(".download:disabled")).toHaveCount(17);
-        expect(await page.locator(".download").allTextContents()).toEqual(
-          Array(17).fill("به‌زودی"),
-        );
-        await expect(page.locator(".course-hero h1")).toHaveText("آزمایشگاه اپتیک");
-        await expect(page.locator(".course-hero-stage")).toBeVisible();
-      } else {
-        await expect(page.locator(".collection-tile")).toHaveCount(11);
-        await expect(page.locator(".category-card")).toHaveCount(0);
-        await expect(
-          page.locator(".collection-tile").first(),
-        ).toHaveAttribute("href", "./library.html?course=lab-optics");
-        await expect(
-          page.locator(".collection-total").first(),
-        ).toHaveText("۱۷ منبع");
-        await expect(page.locator('.hero-stage[aria-hidden="true"]')).toBeVisible();
-        await expect(page.locator(".hero-stage")).toHaveAttribute("aria-hidden", "true");
+    // Visible global search bar above collection grid
+    await expect(page.locator("#home-search-input")).toBeVisible();
 
-        // Visible global search bar above collection grid
-        await expect(page.locator("#home-search-input")).toBeVisible();
+    if (width <= 700) {
+      const headlineRect = await page
+        .locator("h1")
+        .evaluate((e) => {
+          const r = e.getBoundingClientRect();
+          return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) };
+        });
+      const stageRect = await page
+        .locator(".hero-stage")
+        .evaluate((e) => {
+          const r = e.getBoundingClientRect();
+          return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) };
+        });
+      const ctaRect = await page
+        .locator(".hero-actions .primary")
+        .evaluate((e) => {
+          const r = e.getBoundingClientRect();
+          return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
+        });
+      const collectionTop = await page
+        .locator(".collection")
+        .evaluate((e) => Math.round(e.getBoundingClientRect().top));
 
-        if (width <= 700) {
-          const headlineRect = await page
-            .locator("h1")
-            .evaluate((e) => {
-              const r = e.getBoundingClientRect();
-              return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) };
-            });
-          const stageRect = await page
-            .locator(".hero-stage")
-            .evaluate((e) => {
-              const r = e.getBoundingClientRect();
-              return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) };
-            });
-          const ctaRect = await page
-            .locator(".hero-actions .primary")
-            .evaluate((e) => {
-              const r = e.getBoundingClientRect();
-              return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
-            });
-          const collectionTop = await page
-            .locator(".collection")
-            .evaluate((e) => Math.round(e.getBoundingClientRect().top));
-
-          // Stage bounds significantly overlap H1 bounds on mobile
-          expect(stageRect.top).toBeLessThanOrEqual(headlineRect.top);
-          expect(stageRect.bottom).toBeGreaterThanOrEqual(headlineRect.bottom);
-          expect(stageRect.top).toBeLessThan(ctaRect.top);
-          await expect(page.locator(".hero-actions .primary")).toBeVisible();
-          expect(stageRect.height).toBeGreaterThanOrEqual(350);
-          expect(collectionTop).toBeGreaterThanOrEqual(stageRect.bottom);
-        }
-      }
-
-      // Check min 44x44px touch targets on interactive controls
-      const headerInteractiveSelector = width <= 700 ? ".mobile-nav-toggle" : "header .desktop-nav a";
-      for (const selector of [
-        ".button",
-        ".course-categories button",
-        headerInteractiveSelector,
-      ]) {
-        for (const box of await page.locator(selector).evaluateAll((es) =>
-          es.map((e) => ({
-            h: e.getBoundingClientRect().height,
-            right: e.getBoundingClientRect().right,
-            left: e.getBoundingClientRect().left,
-          })),
-        )) {
-          expect(box.h).toBeGreaterThanOrEqual(44);
-          expect(box.left).toBeGreaterThanOrEqual(0);
-          expect(box.right).toBeLessThanOrEqual(width);
-        }
-      }
-
-      // Mobile header controls adjacency: search and hamburger side-by-side with 8-16px gap
-      if (width <= 700) {
-        const searchBtn = page.locator("#header-search-trigger");
-        const toggleBtn = page.locator(".mobile-nav-toggle");
-        await expect(searchBtn).toBeVisible();
-        await expect(toggleBtn).toBeVisible();
-
-        const sBox = await searchBtn.boundingBox();
-        const tBox = await toggleBtn.boundingBox();
-        expect(sBox.height).toBeGreaterThanOrEqual(44);
-        expect(sBox.width).toBeGreaterThanOrEqual(44);
-        expect(tBox.height).toBeGreaterThanOrEqual(44);
-        expect(tBox.width).toBeGreaterThanOrEqual(44);
-
-        const sCenterY = sBox.y + sBox.height / 2;
-        const tCenterY = tBox.y + tBox.height / 2;
-        expect(Math.abs(sCenterY - tCenterY)).toBeLessThanOrEqual(2);
-
-        const btnGap = Math.abs(sBox.x - (tBox.x + tBox.width));
-        expect(btnGap).toBeGreaterThanOrEqual(8);
-        expect(btnGap).toBeLessThanOrEqual(16);
-
-        const brandBox = await page.locator("header .brand").boundingBox();
-        expect(brandBox.x + brandBox.width).toBeLessThanOrEqual(width);
-        expect(sBox.x).toBeGreaterThanOrEqual(0);
-        expect(tBox.x).toBeGreaterThanOrEqual(0);
-      }
-
-      expect(errors).toEqual([]);
-      expect(external).toEqual([]);
-      expect(failures).toEqual([]);
-    });
+      // Stage bounds significantly overlap H1 bounds on mobile
+      expect(stageRect.top, ctx).toBeLessThanOrEqual(headlineRect.top);
+      expect(stageRect.bottom, ctx).toBeGreaterThanOrEqual(headlineRect.bottom);
+      expect(stageRect.top, ctx).toBeLessThan(ctaRect.top);
+      await expect(page.locator(".hero-actions .primary")).toBeVisible();
+      expect(stageRect.height, ctx).toBeGreaterThanOrEqual(350);
+      expect(collectionTop, ctx).toBeGreaterThanOrEqual(stageRect.bottom);
+    }
   }
+
+  // Check min 44x44px touch targets on interactive controls
+  const headerInteractiveSelector = width <= 700 ? ".mobile-nav-toggle" : "header .desktop-nav a";
+  for (const selector of [
+    ".button",
+    ".course-categories button",
+    headerInteractiveSelector,
+  ]) {
+    for (const box of await page.locator(selector).evaluateAll((es) =>
+      es.map((e) => ({
+        h: e.getBoundingClientRect().height,
+        right: e.getBoundingClientRect().right,
+        left: e.getBoundingClientRect().left,
+      })),
+    )) {
+      expect(box.h, `${ctx} ${selector}`).toBeGreaterThanOrEqual(44);
+      expect(box.left, `${ctx} ${selector}`).toBeGreaterThanOrEqual(0);
+      expect(box.right, `${ctx} ${selector}`).toBeLessThanOrEqual(width);
+    }
+  }
+
+  // Mobile header controls adjacency: search and hamburger side-by-side with 8-16px gap
+  if (width <= 700) {
+    const searchBtn = page.locator("#header-search-trigger");
+    const toggleBtn = page.locator(".mobile-nav-toggle");
+    await expect(searchBtn).toBeVisible();
+    await expect(toggleBtn).toBeVisible();
+
+    const sBox = await searchBtn.boundingBox();
+    const tBox = await toggleBtn.boundingBox();
+    expect(sBox.height, ctx).toBeGreaterThanOrEqual(44);
+    expect(sBox.width, ctx).toBeGreaterThanOrEqual(44);
+    expect(tBox.height, ctx).toBeGreaterThanOrEqual(44);
+    expect(tBox.width, ctx).toBeGreaterThanOrEqual(44);
+
+    const sCenterY = sBox.y + sBox.height / 2;
+    const tCenterY = tBox.y + tBox.height / 2;
+    expect(Math.abs(sCenterY - tCenterY), ctx).toBeLessThanOrEqual(2);
+
+    const btnGap = Math.abs(sBox.x - (tBox.x + tBox.width));
+    expect(btnGap, ctx).toBeGreaterThanOrEqual(8);
+    expect(btnGap, ctx).toBeLessThanOrEqual(16);
+
+    const brandBox = await page.locator("header .brand").boundingBox();
+    expect(brandBox.x + brandBox.width, ctx).toBeLessThanOrEqual(width);
+    expect(sBox.x, ctx).toBeGreaterThanOrEqual(0);
+    expect(tBox.x, ctx).toBeGreaterThanOrEqual(0);
+  }
+}
+
+for (const [name, width] of [
+  ["index", 360],
+  ["library", 360],
+  ["index", 1440],
+]) {
+  test(`${name}: RTL and layout at ${width}px @smoke`, async ({ page }) => {
+    const errors = [],
+      external = [],
+      failures = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => {
+      const host = new URL(r.url()).hostname;
+      if (host !== "127.0.0.1" && host !== "localhost")
+        external.push(r.url());
+    });
+    page.on("response", (r) => {
+      if (r.status() >= 400) failures.push(r.url());
+    });
+
+    await page.setViewportSize({ width, height: width >= 1024 ? 900 : 844 });
+    const targetUrl = name === "library" ? "/library.html?course=lab-optics" : `/${name}.html`;
+    await page.goto(targetUrl);
+    await page.evaluate(() => document.fonts.ready);
+    await assertRtlLayoutAtWidth(page, name, width);
+
+    expect(errors).toEqual([]);
+    expect(external).toEqual([]);
+    expect(failures).toEqual([]);
+  });
+}
+
+for (const [name, widths] of [
+  ["index", [320, 375, 390, 520, 600, 700, 768, 1024, 1920]],
+  ["library", [320, 375, 390, 520, 600, 700, 768, 1024, 1440, 1920]],
+]) {
+  test(`${name}: RTL and layout across remaining responsive viewports (${widths.join(", ")}px)`, async ({
+    page,
+  }) => {
+    const errors = [],
+      external = [],
+      failures = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => {
+      const host = new URL(r.url()).hostname;
+      if (host !== "127.0.0.1" && host !== "localhost")
+        external.push(r.url());
+    });
+    page.on("response", (r) => {
+      if (r.status() >= 400) failures.push(r.url());
+    });
+
+    await page.setViewportSize({ width: widths[0], height: 844 });
+    const targetUrl = name === "library" ? "/library.html?course=lab-optics" : `/${name}.html`;
+    await page.goto(targetUrl);
+    await page.evaluate(() => document.fonts.ready);
+
+    for (const width of widths) {
+      await assertRtlLayoutAtWidth(page, name, width);
+    }
+
+    expect(errors).toEqual([]);
+    expect(external).toEqual([]);
+    expect(failures).toEqual([]);
+  });
 }
 
 test("collection directory scales from one to four RTL columns", async ({
@@ -354,17 +396,20 @@ test("homepage hero secondary CTA jumps to search section", async ({
   await expect(page.locator("#global-search-anchor")).toBeInViewport();
 });
 
-for (const width of [320, 390, 700]) {
-  for (const pageName of ["index", "library"]) {
-    test(`${pageName}: mobile hamburger navigation matrix at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 844 });
-      const targetUrl = pageName === "library" ? "/library.html?course=lab-optics" : `/${pageName}.html`;
-      await page.goto(targetUrl);
-      await page.evaluate(() => document.fonts.ready);
+for (const pageName of ["index", "library"]) {
+  test(`${pageName}: mobile hamburger navigation matrix across 320px, 390px, and 700px`, async ({ page }) => {
+    const targetUrl = pageName === "library" ? "/library.html?course=lab-optics" : `/${pageName}.html`;
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto(targetUrl);
+    await page.evaluate(() => document.fonts.ready);
 
-      const toggle = page.locator(".mobile-nav-toggle");
-      const panel = page.locator("#mobile-nav");
-      const desktopNav = page.locator(".desktop-nav");
+    const toggle = page.locator(".mobile-nav-toggle");
+    const panel = page.locator("#mobile-nav");
+    const desktopNav = page.locator(".desktop-nav");
+
+    for (const width of [320, 390, 700]) {
+      const ctx = `${pageName}@${width}px`;
+      await page.setViewportSize({ width, height: 844 });
 
       // 1. Initial state: mobile menu is closed, desktop links hidden
       await expect(toggle).toBeVisible();
@@ -375,9 +420,9 @@ for (const width of [320, 390, 700]) {
 
       // 2. Minimum 44x44px touch target for toggle
       const toggleBox = await toggle.boundingBox();
-      expect(toggleBox).not.toBeNull();
-      expect(toggleBox.width).toBeGreaterThanOrEqual(44);
-      expect(toggleBox.height).toBeGreaterThanOrEqual(44);
+      expect(toggleBox, ctx).not.toBeNull();
+      expect(toggleBox.width, ctx).toBeGreaterThanOrEqual(44);
+      expect(toggleBox.height, ctx).toBeGreaterThanOrEqual(44);
 
       // 3. Click opens menu
       await toggle.click();
@@ -413,8 +458,8 @@ for (const width of [320, 390, 700]) {
       await expect(toggle).toBeHidden();
       await expect(panel).toBeHidden();
       await expect(desktopNav).toBeVisible();
-    });
-  }
+    }
+  });
 }
 
 test("mobile primary CTA click is not obstructed by background canvas or overlays", async ({ page }) => {

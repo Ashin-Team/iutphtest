@@ -18,18 +18,20 @@ const viewports = [
 ];
 
 test.describe("Physics 2 Induction Responsive Camera & Framing Engine", () => {
-  for (const vp of viewports) {
-    test(`framing and containment at ${vp.width}x${vp.height} (${vp.expectedMode} mode)`, async ({
-      page,
-    }) => {
+  test("framing and containment across all 14 viewports (mobile, tablet, desktop)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewports[0].width, height: viewports[0].height });
+    await page.goto("/library.html?course=lab-physics-2");
+
+    const canvas = page.locator(".physics2-induction-hero-canvas");
+    await expect(canvas).toBeVisible({ timeout: 10000 });
+    await page.waitForTimeout(200);
+
+    for (const vp of viewports) {
+      const ctx = `${vp.width}x${vp.height} (${vp.expectedMode})`;
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.goto("/library.html?course=lab-physics-2");
-
-      const canvas = page.locator(".physics2-induction-hero-canvas");
-      await expect(canvas).toBeVisible({ timeout: 10000 });
-
-      // Settle initial render
-      await page.waitForTimeout(250);
+      await page.waitForTimeout(100);
 
       const diag = await page.evaluate(() => {
         const stage = document.querySelector(".course-hero-stage");
@@ -47,49 +49,49 @@ test.describe("Physics 2 Induction Responsive Camera & Framing Engine", () => {
         };
       });
 
-      expect(diag).not.toBeNull();
-      expect(diag.layoutMode).toBe(vp.expectedMode);
-      expect(diag.hasHorizontalOverflow).toBe(false);
+      expect(diag, ctx).not.toBeNull();
+      expect(diag.layoutMode, ctx).toBe(vp.expectedMode);
+      expect(diag.hasHorizontalOverflow, ctx).toBe(false);
 
       // Verify all critical landmarks are in front of camera
-      expect(diag.landmarks.coilCenter.inFront).toBe(true);
-      expect(diag.landmarks.magnetFront.inFront).toBe(true);
-      expect(diag.landmarks.galvanometerCenter.inFront).toBe(true);
-      expect(diag.landmarks.footLeft.inFront).toBe(true);
-      expect(diag.landmarks.footRight.inFront).toBe(true);
+      expect(diag.landmarks.coilCenter.inFront, ctx).toBe(true);
+      expect(diag.landmarks.magnetFront.inFront, ctx).toBe(true);
+      expect(diag.landmarks.galvanometerCenter.inFront, ctx).toBe(true);
+      expect(diag.landmarks.footLeft.inFront, ctx).toBe(true);
+      expect(diag.landmarks.footRight.inFront, ctx).toBe(true);
 
       if (vp.expectedMode === "desktop") {
         // Desktop split mode: entire apparatus must fit inside stage with front-facing angle and strong presence
-        expect(diag.isFullyContained).toBe(true);
-        expect(Math.abs(diag.azimuthDeg)).toBeLessThan(8.0); // Front-facing, noble scientific orientation
-        expect(diag.horizontalSpan).toBeGreaterThan(1.50); // Strong visual presence
-        expect(diag.landmarks.magnetFront.ndcX).toBeGreaterThan(-1.0);
-        expect(diag.landmarks.galvanometerCenter.ndcX).toBeLessThan(1.0);
-        expect(diag.landmarks.footLeft.ndcY).toBeGreaterThan(-1.0);
-        expect(diag.landmarks.footRight.ndcY).toBeGreaterThan(-1.0);
+        expect(diag.isFullyContained, ctx).toBe(true);
+        expect(Math.abs(diag.azimuthDeg), ctx).toBeLessThan(8.0); // Front-facing, noble scientific orientation
+        expect(diag.horizontalSpan, ctx).toBeGreaterThan(1.50); // Strong visual presence
+        expect(diag.landmarks.magnetFront.ndcX, ctx).toBeGreaterThan(-1.0);
+        expect(diag.landmarks.galvanometerCenter.ndcX, ctx).toBeLessThan(1.0);
+        expect(diag.landmarks.footLeft.ndcY, ctx).toBeGreaterThan(-1.0);
+        expect(diag.landmarks.footRight.ndcY, ctx).toBeGreaterThan(-1.0);
       } else if (vp.expectedMode === "tablet") {
         // Tablet mode: entire apparatus must fit inside stage
-        expect(diag.isFullyContained).toBe(true);
-        expect(Math.abs(diag.azimuthDeg)).toBeLessThan(8.0);
+        expect(diag.isFullyContained, ctx).toBe(true);
+        expect(Math.abs(diag.azimuthDeg), ctx).toBeLessThan(8.0);
       } else {
         // Mobile mode: central solenoid and magnet are in primary focus, meter rim is framed, CTA is unobstructed
-        expect(diag.projectedMeterRim.allInFront).toBe(true);
-        expect(diag.projectedCoilSilhouette.allInFront).toBe(true);
+        expect(diag.projectedMeterRim.allInFront, ctx).toBe(true);
+        expect(diag.projectedCoilSilhouette.allInFront, ctx).toBe(true);
 
-        expect(diag.landmarks.coilCenter.ndcX).toBeGreaterThan(-0.8);
-        expect(diag.landmarks.coilCenter.ndcX).toBeLessThan(0.8);
-        expect(diag.landmarks.coilCenter.ndcY).toBeGreaterThan(-0.8);
-        expect(diag.landmarks.coilCenter.ndcY).toBeLessThan(0.8);
+        expect(diag.landmarks.coilCenter.ndcX, ctx).toBeGreaterThan(-0.8);
+        expect(diag.landmarks.coilCenter.ndcX, ctx).toBeLessThan(0.8);
+        expect(diag.landmarks.coilCenter.ndcY, ctx).toBeGreaterThan(-0.8);
+        expect(diag.landmarks.coilCenter.ndcY, ctx).toBeLessThan(0.8);
 
         // On 360px+ devices, verify meter rim is framed cleanly (maxX <= 1.05)
         if (vp.width >= 360) {
-          expect(diag.projectedMeterRim.maxX).toBeLessThanOrEqual(1.05);
+          expect(diag.projectedMeterRim.maxX, ctx).toBeLessThanOrEqual(1.05);
         }
 
         // CTA remains interactive and visible
         const cta = page.locator(".course-hero-actions a.button.primary");
         await expect(cta).toBeVisible();
       }
-    });
-  }
+    }
+  });
 });
