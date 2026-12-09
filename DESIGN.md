@@ -77,10 +77,9 @@ components:
     padding: "8px 16px"
     height: "44px"
   badge:
-    backgroundColor: "#56d8f50a"
+    backgroundColor: "transparent"
     textColor: "{colors.ice}"
-    rounded: "{rounded.full}"
-    padding: "5px 13px"
+    padding: "0"
   card-collection:
     backgroundColor: "#151c27"
     textColor: "{colors.text}"
@@ -91,15 +90,6 @@ components:
     textColor: "{colors.text}"
     rounded: "{rounded.xl}"
     padding: "23px"
-  pill-course:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.muted}"
-    rounded: "{rounded.pill}"
-    padding: "7px 15px"
-    height: "44px"
-  pill-course-active:
-    backgroundColor: "{colors.raised}"
-    textColor: "{colors.cyan}"
   input-search:
     backgroundColor: "#1d2534"
     textColor: "{colors.text}"
@@ -118,15 +108,14 @@ This is a dark, scholarly physics laboratory interface that treats educational r
 
 The system serves Isfahan University of Technology's Physics Department as a Persian RTL resource library. Its density is deliberately restrained: generous negative space, muted metallic textures, and two accent colors (cyan and violet) wielded sparingly against an abyss-deep dark canvas. The interface never competes with its content. It presents, organizes, and steps back.
 
-The kinetic 3D hero sculpture — a dipole magnetic field of instanced metallic fins rendered in Three.js — is the homepage's signature expressive gesture. Course-specific pages extend this system with their own physics-native hero visualizations (all 11 curated courses implement dedicated 3D scenes on the `feat/course-modern-physics-visual` feature branch, pending review/integration into `develop`: Optics, Physics 1, Physics 2, Physics 3 Lab, Advanced Physics, Solid State, Modern Physics Lab, Chemistry Lab, Nuclear Physics Lab, Modern Physics Theory, and Physics 3 Theory; unrecognized slugs retain the defensive text-first fallback) without competing with navigation or resource access. It is physics made visible, not decoration. Everything else is structural, quiet, and precise.
+The kinetic 3D hero sculpture — a dipole magnetic field of instanced metallic fins rendered in Three.js — is the homepage's signature expressive gesture. Course-specific pages extend this system with their own physics-native hero visualizations (all 11 curated courses implement dedicated 3D scenes: Optics, Physics 1, Physics 2, Physics 3 Lab, Advanced Physics, Solid State, Modern Physics Lab, Chemistry Lab, Nuclear Physics Lab, Modern Physics Theory, and Physics 3 Theory; unrecognized slugs retain the defensive text-first fallback) without competing with navigation or resource access. It is physics made visible, not decoration. Everything else is structural, quiet, and precise.
 
 **Key Characteristics:**
 - **Deep dark canvas** with layered tonal surfaces, never pure black
 - **RTL-first Persian typography** using Estedad (display) and Vazirmatn (body)
 - **Cyan (#56d8f5) for action**, violet (#b3a9ff) for secondary/content, archive-metal (#c8bea8) for the collection section — strict role separation
-- **Scientific restraint**: no gradients on text (except the hero h1 gradient, which is an earned signature), no decorative blur, no animated borders
-- **Physics-native 3D hero** using real dipole field mathematics, not stock illustrations
-- **Instrument fragment SVG backdrop** in the collection section as a quiet material identity layer
+- **Scientific restraint**: solid-ink typography everywhere (no gradient text), no decorative blur (`backdrop-filter`), no decorative dots or watermarks, no animated borders
+- **Physics-native 3D heroes** using real curriculum physics and dipole field mathematics, not stock illustrations
 - **44px minimum touch targets** throughout, with `prefers-reduced-motion` respected everywhere
 
 ## Colors
@@ -134,14 +123,14 @@ The kinetic 3D hero sculpture — a dipole magnetic field of instanced metallic 
 A cold observatory palette with two precisely placed spectral accents and one warm archival family.
 
 ### Primary
-- **Ice Cyan** (#56d8f5): The action color. Used for primary buttons, active navigation states, focus rings, the brand dot, category filter accents, download hover glows, and the search focus ring. Its glow variants (#56d8f530, #56d8f560) provide depth on borders and shadows. The hero wave's primary stroke is also cyan.
-- **Pale Ice** (#b0eeff): A lighter cyan tint for breadcrumb highlights, download button text, eyebrow labels, and inactive link hover states. Functions as cyan's readable companion on dark surfaces.
+- **Ice Cyan** (#56d8f5): The action color. Used for primary buttons, active navigation states, focus rings, category filter accents, and the search focus ring. The hero wave's primary stroke is also cyan.
+- **Pale Ice** (#b0eeff): A lighter cyan tint for breadcrumb highlights, download button text, quiet hero metadata badges, and inactive link hover states. Functions as cyan's readable companion on dark surfaces.
 
 ### Secondary
-- **Soft Violet** (#b3a9ff): The content-accent color. Used for report section borders (`.list-heading h2 border-color`), report row hover inset shadows, document icons in the report table, and the secondary wave stroke. Violet marks content identity; cyan marks navigation and action.
+- **Soft Violet** (#b3a9ff): The content-accent color. Used for report section underlines (`.list-heading h2 border-bottom-color`), report row hover inset accents, document icons in the report table, and the secondary wave stroke. Violet marks content identity; cyan marks navigation and action.
 
 ### Tertiary
-- **Archive Metal** (#c8bea8): A warm antique brass tone exclusive to the collection/course section. Used for collection tile icons, borders, eyebrow text, dot indicators, and hover states within the collection grid. Provides material warmth that distinguishes the course directory from the cyan-coded navigation and violet-coded content areas. Its transparency variant (#c8bea82b) forms the collection tile border.
+- **Archive Metal** (#c8bea8): A warm antique brass tone exclusive to the collection/course section. Used for collection tile icons, borders, and hover states within the collection grid. Provides material warmth that distinguishes the course directory from the cyan-coded navigation and violet-coded content areas. Its transparency variant (#c8bea82b) forms the collection tile border.
 
 ### Neutral
 - **Canvas** (#0e131e): Primary page background. A blue-tinted near-black, never pure #000.
@@ -165,11 +154,11 @@ A cold observatory palette with two precisely placed spectral accents and one wa
 **Character:** Estedad provides display authority for headlines with its geometric Persian letterforms and 600–700 weight range. Vazirmatn handles all body, label, and interface text with exceptional Arabic/Persian readability at 400–500 weights. The pairing is scholarly but modern — a university that respects typographic craft. Both are self-hosted via `@fontsource` with Arabic subsetting.
 
 ### Hierarchy
-- **Display** (700, clamp(32px, 3.4vw, 48px), line-height 1.6): Hero headline only. Uses the Estedad family. The single instance of gradient text (linear-gradient 90deg: #b8aaff → #56d8f5 → #b0eeff) is an earned signature for the hero `<span>`, not a reusable pattern. Mobile scales to clamp(25px, 6.8vw, 30px).
-- **Heading H2** (600–700, 28px desktop / 21px mobile, line-height 1.65): Section headings, library intro titles, empty state headings. Estedad family. The `.list-heading h2` variant at 20px / 18px mobile uses a 4px solid left border (cyan or violet) as a heading marker.
+- **Display** (700, clamp(32px, 3.4vw, 48px), line-height 1.6): Hero headline only. Uses the Estedad family in solid ink (`#f2f5fa` primary line, `#b0eeff` secondary line — no gradient text). Mobile scales to clamp(25px, 6.8vw, 30px).
+- **Heading H2** (600–700, 28px desktop / 21px mobile, line-height 1.65): Section headings, library intro titles, empty state headings. Estedad family. The `.list-heading h2` variant at 20px / 18px mobile uses a 2px solid bottom border (cyan for manuals, violet for reports) as a clean typographic underline.
 - **Heading H3** (600, 19px tiles / 18px manuals / 16px report rows, line-height 1.65): Card titles, resource titles, manual titles. Tile h3 uses Estedad; report row h3 uses Vazirmatn at weight 400 for a quieter register.
 - **Body** (400, 16px desktop / 15–16px mobile, line-height 1.8 / 2.0 hero): Paragraph text, descriptions. Vazirmatn family. Hero body at 18px with line-height 2.0 for breathing room over the 3D canvas.
-- **Label** (400, 13px, line-height 1.4): Eyebrows, badges, breadcrumbs, category counts, file sizes, metadata. Vazirmatn family. Format badges use 10px monospace with letter-spacing 0.5px and uppercase.
+- **Label** (400, 13px, line-height 1.4): Badges, breadcrumbs, category counts, file sizes, metadata. Vazirmatn family. Format badges use 10px monospace with letter-spacing 0.5px and uppercase.
 
 ### Named Rules
 **The Estedad Threshold Rule.** Estedad appears only at h1, h2, h3 in structural positions (hero headline, section heading, card title). It never appears in body text, labels, buttons, inputs, or any interactive element. Buttons and all interactive text use Vazirmatn.
@@ -223,24 +212,21 @@ This system is **flat by default with interaction-driven lift**. There are no am
 Shadows appear only as **hover responses** on pointer-capable devices (gated behind `@media (hover: hover) and (pointer: fine)`):
 
 ### Shadow Vocabulary
-- **Card lift** (`0 14px 32px -8px rgba(0, 0, 0, 0.45), 0 0 20px #c8bea80a`): Collection tile hover. Deep architectural shadow with a faint warm glow. Combined with `translateY(-5px)`.
-- **Manual lift** (`0 10px 28px -6px rgba(0, 0, 0, 0.4), 0 0 16px rgba(86, 216, 245, 0.06)`): Manual card hover. Same depth, cyan tint instead of warm metal.
-- **Button glow** (`0 6px 20px rgba(86, 216, 245, 0.28)`): Primary button hover. A visible cyan aura.
-- **Download glow** (`0 4px 14px rgba(86, 216, 245, 0.16)`): Download button hover. Subtle cyan.
-- **Pill glow** (`0 2px 10px rgba(86, 216, 245, 0.15)`): Active course pill. Resting glow that marks selection state, not hover.
+- **Card lift** (`0 12px 24px -10px rgba(0, 0, 0, 0.5)`): Clickable collection tile hover. Clean neutral depth combined with subtle `translateY(-2px)` and brightened border.
+- **Button lift** (`0 4px 12px rgba(0, 0, 0, 0.3)`): Primary and secondary button hover. Neutral depth without saturated color glow halos.
 - **Mobile toast shadow** (`0 10px 28px rgba(0, 0, 0, 0.7)`): Download feedback fixed-position snackbar on mobile. The one shadow that appears at rest, justified by the floating overlay context.
 - **Report row accent** (`inset -3px 0 var(--violet)`): Hover/focus-within on report rows. A directional inset accent rather than a depth shadow.
 
 ### Named Rules
-**The Flat-Until-Asked Rule.** No element shows a shadow at rest (except the mobile toast and the active course pill's selection glow). Shadows are interaction feedback — they appear on hover, focus, or active states and disappear on release. This creates a surface that feels machined, not layered.
+**The Flat-Until-Asked Rule.** No element shows a shadow at rest (except floating overlays like the mobile toast and search modal). Non-clickable containers (such as `.manual` resource cards) remain flat on hover without elevation or lift; only genuinely navigable cards and action controls use subtle hover depth.
 
 ## Shapes
 
-**Corner language:** Gently rounded rectangles throughout, never fully round except pills. The radius scale progresses from 8px (search inputs, category buttons) through 9px (navigation links, primary/secondary buttons) to 10px (cards, collection tiles, library intro) to 12px (report list container, controls bar, empty state) to 22px (course pills) to 30px (badges). No sharp corners (0px radius) appear anywhere in the interface.
+**Corner language:** Gently rounded rectangles throughout. The radius scale progresses from 8px (search inputs, category buttons) through 9px (navigation links, primary/secondary buttons) to 10px (collection tiles, library intro) to 12px (manual cards, report list container, controls bar, empty state). No sharp corners (0px radius) appear anywhere in the interface.
 
-**Border language:** Translucent 1px borders are the primary structural separator. The `--line` token (rgba(180, 206, 232, 0.1)) creates barely visible structural edges that define surface boundaries without asserting themselves. Interactive borders brighten on hover (e.g., collection tile borders shift from #c8bea82b to #c8bea873 on hover). The `.list-heading h2` uses a 4px solid inline-start border as a section color-accent — this is the only structural border thicker than 1px, and it is not decorative but navigational (cyan for manuals, violet for reports).
+**Border language:** Translucent 1px borders are the primary structural separator. The `--line` token (rgba(180, 206, 232, 0.1)) creates barely visible structural edges that define surface boundaries without asserting themselves. Interactive borders brighten on hover (e.g., collection tile borders shift from #c8bea82b to #c8bea873 on hover). The `.list-heading h2` uses a 2px solid bottom border (`border-bottom`) as a navigational category underline (cyan for manuals, violet for reports).
 
-**Clip language:** `overflow: clip` is used on the hero and collection sections to contain decorative backgrounds (the 3D canvas and the instrument-fragment SVG). No CSS clip-path shapes are used in the interface.
+**Clip language:** `overflow: clip` is used on hero and collection sections to contain the 3D canvas cleanly. No CSS clip-path shapes are used in the interface.
 
 **Form factor:** All interactive elements maintain a minimum 44×44px touch target, enforced through `min-height: 44px` / `min-width: 44px` on buttons, links, and inputs. This is an accessibility invariant, not a stylistic choice.
 
@@ -249,42 +235,36 @@ Shadows appear only as **hover responses** on pointer-capable devices (gated beh
 ### Buttons
 - **Shape:** Gently curved (9px radius), consistent across all variants
 - **Primary:** Cyan background (#56d8f5) with dark text (#06212b), 48px min-height, 11px 23px padding. The single highest-contrast element in the interface.
-- **Hover / Focus:** Background lightens to #a0ebfc with 1px translateY lift and cyan glow shadow. Focus-visible: 2px solid cyan outline with 4px offset.
-- **Secondary:** Raised background (#222b3b) with pale cyan text (#c0eef8), same dimensions. Hover darkens slightly to #2a364b with subtle shadow.
-- **Download:** Smaller variant (44px min-height, 8px 16px padding). Same raised background. Disabled state uses #242d3b background with #aab8c7 text and `cursor: not-allowed`. Checking state shows a pulsing icon animation.
+- **Hover / Focus:** Background lightens to #a0ebfc with 1px translateY lift and neutral shadow (`0 4px 12px rgba(0, 0, 0, 0.3)`). Focus-visible: 2px solid cyan outline with 4px offset.
+- **Secondary:** Raised background (#222b3b) with pale cyan text (#c0eef8), same dimensions. Hover shifts to #2a364b with subtle neutral shadow.
+- **Download:** Smaller variant (44px min-height, 8px 16px padding). Same raised background. Disabled state uses #242d3b background with #aab8c7 text and `cursor: not-allowed`. Checking state shows a restrained spinner animation.
 - **Active (all variants):** `transform: translateY(0)` — returns to baseline. No bounce or overtravel.
 
 ### Badges
-- **Style:** Capsule shape (30px radius), translucent cyan background (#56d8f50a), 1px border (#56d8f522), ice-cyan text (#b0eeff), 13px font size
-- **Context:** Hero badge, library-intro badge, collection eyebrows. Always contains a dot indicator + text.
+- **Style:** Quiet, borderless metadata text (`color: var(--ice)`, 13px font size, transparent background, no decorative dot or capsule border).
+- **Context:** Hero metadata line and bare library-intro metadata line.
 - **Behavior:** Hero badge entrance-animates with heroFadeInUp; library-intro badge is static.
 
 ### Cards / Containers
-- **Collection Tile:** 10px radius, 1px archive-line border, gradient background (linear-gradient 145deg from #c8bea80a to transparent, over #151c27). Max-width 390px. Hover lifts 5px with deepened border and architectural shadow.
-- **Manual Card:** 12px radius, 1px line border, surface background. Hover lifts 2px with cyan-tinted shadow and brightened border.
-- **Library Intro:** 10px radius, 1px archive-line border, gradient background (linear-gradient 120deg from #121a29 to #141a26). Contains a masked instrument-fragment SVG as a background watermark at 14% opacity.
+- **Collection Tile:** 10px radius, 1px archive-line border, gradient background (linear-gradient 145deg from #c8bea80a to transparent, over #151c27). Max-width 390px. Hover lifts 2px with deepened border and neutral shadow.
+- **Manual Card:** 12px radius, 1px line border, surface background. Non-clickable container: stays flat on hover (border subtly brightens; download button handles action feedback).
+- **Library Intro:** 10px radius, 1px archive-line border, dark tonal surface on the bare `/library.html` compatibility route.
 - **Report List Container:** 12px radius, 1px line border. Contains the table heading and alternating report rows. No internal card nesting.
 - **Controls Bar:** 12px radius, deep background. Contains category buttons and search input in a row (desktop) or stacked column (mobile).
 
-### Course Pills (Horizontal Scroll Navigation)
-- **Style:** Capsule shape (22px radius), surface background, 1px line border, muted text. 44px min-height for touch.
-- **Selected:** Raised background, cyan border (45% opacity), cyan text, subtle selection glow (2px 10px).
-- **Count badge:** Inset span with 12px radius, translucent background. Active state shifts to cyan-tinted background.
-- **Behavior:** Horizontally scrollable with thin custom scrollbar. Active pill auto-scrolls into view on selection. Mobile: left-edge mask gradient fades the scroll boundary.
-
 ### Category Filters
 - **Style:** Transparent background, muted text, 8px radius, 48px min-height. Each button contains a label and a count badge.
-- **Selected:** Ice-cyan text, raised background, cyan-tinted border with selection glow. An animated 2px underline scales in from the right (transform-origin: right) using the physics easing curve.
-- **Behavior:** Flex-wrap on desktop, horizontally scrollable on mobile (via recommendation — current state wraps to multiple rows on mobile).
+- **Selected:** Ice-cyan text, raised background, cyan-tinted border. An animated 2px underline scales in from the right (transform-origin: right) using the physics easing curve.
+- **Behavior:** Flex-wrap on desktop, horizontally scrollable on mobile.
 
 ### Search Input
-- **Style:** 8px radius, #1d2534 background, 48px min-height, no visible border at rest.
-- **Focus:** Cyan border (35% opacity), 3px cyan glow ring (12% opacity), background shifts to #20293b. Search icon transitions from muted to cyan.
+- **Style:** 8px radius, #1d2534 background, 48px min-height, no visible border at rest. Native `-webkit-search-cancel-button` is hidden in favor of a single RTL-aligned clear button that stays `[hidden]` when empty.
+- **Focus:** Cyan border (35% opacity), 3px cyan focus ring (12% opacity), background shifts to #20293b. Search icon transitions from muted to cyan.
 - **Placeholder:** Muted color, Persian text. Mobile: 16px font to prevent iOS auto-zoom.
 
 ### Navigation
-- **Desktop header:** 72px height, deep background, 1px bottom border. Brand link (dot + text), nav links (14px, 9px radius, muted text, active: cyan text + raised background), archive link (bordered button with arrow icon).
-- **Mobile header:** 64px height, hamburger toggle (44×44px, surface background, line border). Panel slides below header with deep background, vertical link list. Active link: cyan text, raised background, 600 weight.
+- **Desktop header:** 72px height, deep background, 1px bottom border. Brand link (Estedad text, no decorative dot), nav links (14px, 9px radius, muted text, active: cyan text + raised background), global search trigger.
+- **Mobile header:** 64px height, search trigger + hamburger toggle (both ≥44×44px, surface background, line border). Panel slides below header with deep background, vertical link list. Active link: cyan text, raised background, 600 weight.
 - **Footer:** Deep background, 32px padding. Brand + description + nav links in a row (desktop) or centered column (mobile).
 
 ### 3D Kinetic Hero (Signature Component)
@@ -296,13 +276,6 @@ Shadows appear only as **hover responses** on pointer-capable devices (gated beh
 - **Animation:** Ambient magnetic flux breathing oscillation (0.032 relative amplitude, angular frequency 0.70 rad/s), specular highlight roll along streamlines (0.038 rad amplitude, angular frequency 0.85 rad/s), and multi-axis orbital camera drift (angular frequencies 0.18/0.22/0.14 rad/s with position amplitudes 0.28/0.16/0.22 scene units). These coefficients occur in `sin(ωt + φ)` with `t` in seconds: ordinary frequency is `f = ω / (2π)` Hz, not `ω` Hz. Mouse pointer creates bounded displacement via exponential falloff (0.12 maximum scene units, 0.55 distance-squared decay coefficient).
 - **Lifecycle:** IntersectionObserver pause/resume, document visibility pause, `prefers-reduced-motion` renders a single static frame and stops the loop, WebGL context loss recovery, requestAnimationFrame with 50ms frame cap. Canvas opacity transitions from 0 to 1 over 560ms when ready.
 - **Pixel ratio:** Desktop max 1.6, mobile max 1.15 to conserve GPU fill rate.
-
-### Instrument Fragment Background (Collection Section)
-- **Asset:** `instrument-fragments.svg` — a single reusable SVG containing two instrument-family studies (engraved analog dial, machined optical rim). No scripts, filters, or remote references.
-- **Desktop:** Positioned at left bottom, `contain` sizing, `min(760px, 65%)` width, with vertical fade mask. 52% opacity.
-- **Mobile:** Positioned at bottom-left, 340px width, 40% opacity, horizontal fade mask.
-- **Library intro:** Same SVG as a background watermark at 14% opacity with left-fade mask.
-- **Identity role:** Provides material texture and scientific provenance without depicting specific experiments. The instruments are cropped and faded to serve as ambient backdrop, not illustration.
 
 ## Do's and Don'ts
 
@@ -319,12 +292,12 @@ Shadows appear only as **hover responses** on pointer-capable devices (gated beh
 - **Do** keep the primary font import size minimal — only Arabic-400, Arabic-500, Arabic-600 for Vazirmatn and Arabic-600, Arabic-700 for Estedad. No Latin subsets are loaded.
 
 ### Don't:
-- **Don't** use gradient text anywhere except the hero `h1 span`. That gradient (violet → cyan → ice) is a hero-only signature. Applying it to section headings, card titles, or any other text element cheapens the system instantly.
+- **Don't** use gradient text anywhere — headlines and labels stay crisp solid ink (`--text`, `--ice`, `--muted`).
 - **Don't** add decorative blur (`backdrop-filter: blur`) or glass effects to any surface. The depth system is tonal layering (deep → canvas → surface → raised), not frosted glass.
+- **Don't** add decorative status dots (`.dot`), kicker/eyebrow labels above headings, or circular watermark graphics.
 - **Don't** introduce new **shared UI** accent colors or recolor site-wide navigation, buttons, and resource controls. Course visualizations may use scientifically justified colors (e.g., spectral light) within their visual scene, without turning them into arbitrary decorations or UI-wide accent schemes.
-- **Don't** use `box-shadow` on elements at rest. Shadows are earned through interaction (hover, focus). The only exceptions are the mobile download toast and the active course pill.
-- **Don't** add a kicker, eyebrow, or overline label above section headings. The `.eyebrow` component exists only inside the `.section-heading` pattern alongside the heading — it is a contextual sibling, not a decorative prefix. The heading speaks for itself.
-- **Don't** use icon fonts or emoji. All icons are inline SVGs with consistent `viewBox="0 0 24 24"`, `stroke-width="1.6"`, `stroke-linecap="round"`, `stroke-linejoin="round"`. The icon vocabulary is defined in `main.ts` paths object.
+- **Don't** use `box-shadow` on elements at rest (except floating overlays like the mobile download toast and search modal).
+- **Don't** use icon fonts or emoji. All icons are inline SVGs with consistent `viewBox="0 0 24 24"`, `stroke-width="1.6"`, `stroke-linecap="round"`, `stroke-linejoin="round"`. The shared icon vocabulary lives in `src/uiUtils.ts`.
 - **Don't** use `white-space: nowrap` on Persian text content without `overflow: hidden` and `text-overflow: ellipsis`. Unbounded nowrap on Persian in narrow containers causes catastrophic overflow in RTL layout (documented in [docs/archive/UI_UX_MOBILE_ISSUES_REPORT.md](./docs/archive/UI_UX_MOBILE_ISSUES_REPORT.md), Issue #1).
 - **Don't** nest cards inside cards. The collection tile, manual card, and report row are flat — they contain text, icons, and buttons, never other cards.
 - **Don't** auto-play sound, video, or distracting high-frequency animation on page load. The homepage has one continuous visual scene; a course page may likewise have one restrained, curriculum-specific continuous hero animation. Pause work when hidden or offscreen, respect reduced-motion, and never animate decorative elements continuously in competition with content.
@@ -366,9 +339,9 @@ These rules exist to prevent the common failure modes of AI-generated UI, which 
 
 3. **No "hero metrics" pattern** (big number, small label, grid of stats). Resource counts appear in their natural context (badge, total, heading) — never as standalone metric cards.
 
-4. **No stock gradient backgrounds.** Every gradient in this system has a specific justification: the hero background gradient simulates observatory lighting; the collection tile gradient provides material warmth; the library-intro gradient creates depth for the SVG watermark. Do not add mesh gradients, conic gradients, or multi-stop decorative gradients.
+4. **No stock gradient backgrounds.** Every gradient in this system has a specific justification: the hero background gradient simulates observatory lighting and the collection tile gradient provides subtle material warmth. Do not add mesh gradients, conic gradients, or multi-stop decorative gradients.
 
-5. **No decorative illustrations, Lottie animations, or generic SVG "hero images."** The only ambient illustration in this system is `instrument-fragments.svg`, which serves a specific material-identity purpose. Course hero visuals are either a scientific Three.js visualization of real curriculum physics or a restrained, accessible static SVG diagram acting as a functional fallback when WebGL is unavailable—never generic stock illustrations.
+5. **No decorative illustrations, watermarks, Lottie animations, or generic SVG "hero images."** Course hero visuals are either a scientific Three.js visualization of real curriculum physics or a restrained, accessible static SVG diagram acting as a functional fallback when WebGL is unavailable—never generic stock illustrations or background watermarks.
 
 6. **No light mode.** This is a dark interface by conviction (the `color-scheme: dark` declaration), not by toggle. The dark canvas is integral to the observatory aesthetic and to the 3D hero's visual integration. Do not add a theme switcher.
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-04T20:52:00+03:30",
+  "generatedAt": "2026-12-09T19:38:00+03:30",
   "title": "Design System: Physics Library (کتابخانه فیزیک)",
   "extensions": {
     "colorMeta": {
@@ -17,19 +17,16 @@
       "error-text":    { "role": "neutral",  "displayName": "Error Text",     "canonical": "#ffc2ca", "tonalRamp": ["#4a1a22", "#6a2a32", "#8a3a42", "#aa5a62", "#ca8a92", "#ffc2ca", "#ffd4da", "#ffe6ea"] }
     },
     "typographyMeta": {
-      "display":  { "displayName": "Display",  "purpose": "Hero headline only. Estedad family, gradient span earned as hero-exclusive signature." },
+      "display":  { "displayName": "Display",  "purpose": "Hero headline only. Estedad family in solid ink (#f2f5fa / #b0eeff) — no gradient text." },
       "heading":  { "displayName": "Heading",   "purpose": "Section headings (H2). Estedad family. Used in collection section, library intro, list headings." },
       "body":     { "displayName": "Body",      "purpose": "Paragraph text, descriptions, hero body. Vazirmatn family." },
-      "label":    { "displayName": "Label",     "purpose": "Eyebrows, badges, breadcrumbs, metadata, category counts, file sizes. Vazirmatn family." }
+      "label":    { "displayName": "Label",     "purpose": "Metadata badges, breadcrumbs, category counts, file sizes. Vazirmatn family." }
     },
     "shadows": [
-      { "name": "card-lift",      "value": "0 14px 32px -8px rgba(0, 0, 0, 0.45), 0 0 20px #c8bea80a",       "purpose": "Collection tile hover. Deep architectural shadow with warm glow." },
-      { "name": "manual-lift",    "value": "0 10px 28px -6px rgba(0, 0, 0, 0.4), 0 0 16px rgba(86, 216, 245, 0.06)", "purpose": "Manual card hover. Cyan-tinted depth." },
-      { "name": "button-glow",    "value": "0 6px 20px rgba(86, 216, 245, 0.28)",                             "purpose": "Primary button hover. Visible cyan aura." },
-      { "name": "download-glow",  "value": "0 4px 14px rgba(86, 216, 245, 0.16)",                             "purpose": "Download button hover. Subtle cyan." },
-      { "name": "pill-selection",  "value": "0 2px 10px rgba(86, 216, 245, 0.15)",                             "purpose": "Active course pill. Resting selection state." },
-      { "name": "mobile-toast",   "value": "0 10px 28px rgba(0, 0, 0, 0.7)",                                  "purpose": "Fixed-position download feedback on mobile." },
-      { "name": "report-accent",  "value": "inset -3px 0 var(--violet)",                                      "purpose": "Report row hover/focus directional accent." }
+      { "name": "card-lift",      "value": "0 12px 24px -10px rgba(0, 0, 0, 0.5)",   "purpose": "Clickable collection tile hover. Neutral architectural depth." },
+      { "name": "button-lift",    "value": "0 4px 12px rgba(0, 0, 0, 0.3)",          "purpose": "Primary and secondary button hover. Neutral elevation." },
+      { "name": "mobile-toast",   "value": "0 10px 28px rgba(0, 0, 0, 0.7)",         "purpose": "Fixed-position download feedback on mobile." },
+      { "name": "report-accent",  "value": "inset -3px 0 var(--violet)",             "purpose": "Report row hover/focus directional accent." }
     ],
     "motion": [
       { "name": "ease-physics", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Primary interactive easing. All button, card, and element transitions." },
@@ -103,29 +100,28 @@
       "name": "Badge",
       "kind": "chip",
       "refersTo": "badge",
-      "description": "Status capsule badge with dot indicator — hero and intro contexts.",
-      "html": "<span class=\"ds-badge\"><span class=\"ds-dot\"></span>کتابخانه فیزیک · ۱۱ مجموعه · ۸۶ منبع</span>",
-      "css": ".ds-badge { display: inline-flex; gap: 8px; align-items: center; border: 1px solid #56d8f522; background: #56d8f50a; border-radius: 30px; padding: 5px 13px; color: #b0eeff; font-family: Vazirmatn, Tahoma, sans-serif; font-size: 13px; } .ds-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #56d8f5; flex-shrink: 0; box-shadow: 0 0 10px #56d8f530; }"
+      "description": "Quiet borderless metadata label — hero and intro contexts.",
+      "html": "<span class=\"ds-badge\">کتابخانه فیزیک — ۱۱ مجموعه و ۸۶ منبع</span>",
+      "css": ".ds-badge { display: inline-flex; gap: 8px; align-items: center; padding: 0; color: #b0eeff; font-family: Vazirmatn, Tahoma, sans-serif; font-size: 13px; }"
     },
     {
       "name": "Navigation Header",
       "kind": "nav",
       "refersTo": "navigation",
-      "description": "Site header with brand, desktop nav links, and archive link.",
-      "html": "<header class=\"ds-header\"><div class=\"ds-header-inner\"><a class=\"ds-brand\" href=\"#\"><span class=\"ds-dot\"></span>کتابخانه فیزیک</a><nav><a href=\"#\" class=\"ds-nav-link ds-active\">خانه</a><a href=\"#\" class=\"ds-nav-link\">منابع</a></nav></div></header>",
-      "css": ".ds-header { background: #080d18; border-bottom: 1px solid rgba(180, 206, 232, 0.1); } .ds-header-inner { height: 72px; max-width: 1280px; margin: 0 auto; padding: 0 40px; display: flex; align-items: center; gap: 30px; } .ds-brand { display: inline-flex; align-items: center; gap: 10px; font-family: Estedad, Vazirmatn, sans-serif; font-weight: 600; white-space: nowrap; min-height: 44px; color: #f2f5fa; text-decoration: none; } .ds-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #56d8f5; flex-shrink: 0; box-shadow: 0 0 10px #56d8f530; } .ds-nav-link { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 18px; color: #a8b8c9; border-radius: 9px; font-family: Vazirmatn, Tahoma, sans-serif; font-size: 14px; text-decoration: none; transition: background 160ms cubic-bezier(0.16, 1, 0.3, 1), color 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-nav-link:hover { color: #56d8f5; background: #222b3b; } .ds-active { color: #56d8f5; background: #222b3b; }"
+      "description": "Site header with brand, desktop nav links, and global search trigger.",
+      "html": "<header class=\"ds-header\"><div class=\"ds-header-inner\"><a class=\"ds-brand\" href=\"#\">کتابخانه فیزیک</a><nav><a href=\"#\" class=\"ds-nav-link ds-active\">خانه</a><a href=\"#\" class=\"ds-nav-link\">مجموعه‌های آموزشی</a></nav></div></header>",
+      "css": ".ds-header { background: #080d18; border-bottom: 1px solid rgba(180, 206, 232, 0.1); } .ds-header-inner { height: 72px; max-width: 1280px; margin: 0 auto; padding: 0 40px; display: flex; align-items: center; gap: 30px; } .ds-brand { display: inline-flex; align-items: center; gap: 10px; font-family: Estedad, Vazirmatn, sans-serif; font-weight: 600; white-space: nowrap; min-height: 44px; color: #f2f5fa; text-decoration: none; } .ds-nav-link { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 18px; color: #a8b8c9; border-radius: 9px; font-family: Vazirmatn, Tahoma, sans-serif; font-size: 14px; text-decoration: none; transition: background 160ms cubic-bezier(0.16, 1, 0.3, 1), color 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-nav-link:hover { color: #56d8f5; background: #222b3b; } .ds-active { color: #56d8f5; background: #222b3b; }"
     }
   ],
   "narrative": {
     "northStar": "The Instrument Archive",
-    "overview": "This is a dark, scholarly physics laboratory interface that treats educational resources with the material reverence of precision instruments. The visual world draws from scientific instrument casings, metallic measurement surfaces, and the atmospheric depth of an observatory control room. Every surface is crafted to feel like the inside of a well-maintained physics department — cold-lit, steel-toned, purpose-built, but never sterile.\n\nThe system serves Isfahan University of Technology's Physics Department as a Persian RTL resource library. Its density is deliberately restrained: generous negative space, muted metallic textures, and two accent colors (cyan and violet) wielded sparingly against an abyss-deep dark canvas. The interface never competes with its content. It presents, organizes, and steps back.\n\nThe kinetic 3D hero sculpture — a dipole magnetic field of instanced metallic fins rendered in Three.js — is currently the homepage's signature expressive gesture. Future course pages may introduce their own physics-native hero visualizations without competing with resource access. It is physics made visible, not decoration. Everything else is structural, quiet, and precise.",
+    "overview": "This is a dark, scholarly physics laboratory interface that treats educational resources with the material reverence of precision instruments. The visual world draws from scientific instrument casings, metallic measurement surfaces, and the atmospheric depth of an observatory control room. Every surface is crafted to feel like the inside of a well-maintained physics department — cold-lit, steel-toned, purpose-built, but never sterile.\n\nThe system serves Isfahan University of Technology's Physics Department as a Persian RTL resource library. Its density is deliberately restrained: generous negative space, muted metallic textures, and two accent colors (cyan and violet) wielded sparingly against an abyss-deep dark canvas. The interface never competes with its content. It presents, organizes, and steps back.\n\nThe kinetic 3D hero sculpture — a dipole magnetic field of instanced metallic fins rendered in Three.js — is the homepage's signature expressive gesture, paired with dedicated physics-native 3D hero visualizations for all 11 curated courses without competing with resource access. It is physics made visible, not decoration. Everything else is structural, quiet, and precise.",
     "keyCharacteristics": [
       "Deep dark canvas with layered tonal surfaces, never pure black",
       "RTL-first Persian typography using Estedad (display) and Vazirmatn (body)",
       "Cyan for action, violet for content, archive-metal for collection — strict role separation",
-      "Scientific restraint: no gradients on text except the hero signature, no decorative blur",
-      "Physics-native 3D hero using real dipole field mathematics",
-      "Instrument fragment SVG backdrop as quiet material identity",
+      "Scientific restraint: solid-ink typography (no gradient text), no decorative blur, no decorative dots or watermarks",
+      "Physics-native 3D heroes across homepage and all 11 curated courses",
       "44px minimum touch targets, prefers-reduced-motion respected everywhere"
     ],
     "rules": [
@@ -134,8 +130,8 @@
       { "name": "The Estedad Threshold Rule",   "body": "Estedad appears only at h1, h2, h3 in structural positions. Never in body text, labels, buttons, inputs, or interactive elements.", "section": "typography" },
       { "name": "The Balance Rule",             "body": "All h1, h2, h3 elements carry text-wrap: balance. Persian text with orphaned numbers is a typographic failure.", "section": "typography" },
       { "name": "The Inline-Margin Rule",       "body": "All directional spacing uses logical properties. Never use margin-left/margin-right — the layout is RTL-native.", "section": "layout" },
-      { "name": "The Flat-Until-Asked Rule",    "body": "No element shows a shadow at rest (except mobile toast and active course pill). Shadows are interaction feedback.", "section": "elevation" },
-      { "name": "The Course-Hero Rule",        "body": "Future course pages have compact borderless physics-native heroes that preserve fast access to files; the legacy intro card is not their required template.", "section": "layout" },
+      { "name": "The Flat-Until-Asked Rule",    "body": "No element shows a shadow at rest (except floating overlays like the mobile toast and search modal). Non-clickable cards remain flat on hover.", "section": "elevation" },
+      { "name": "The Course-Hero Rule",        "body": "Course pages have compact borderless physics-native heroes that preserve fast access to files; the legacy intro card is retained only on bare /library.html.", "section": "layout" },
       { "name": "The Angular-Frequency Rule",  "body": "In sin(omega*t), with t in seconds, omega is in rad/s; f = omega/(2*pi) Hz.", "section": "motion" }
     ],
     "dos": [
@@ -147,22 +143,22 @@
       "Do use text-wrap: balance on all h1, h2, h3 elements.",
       "Do provide explicit aria-label attributes in Persian for all interactive elements.",
       "Do use CSS animation-delay with --stagger-step (60ms) for entrance choreography.",
-      "Do scope each Three.js scene to its own dedicated host. The homepage uses .hero-stage; course pages may use a namespaced course hero container. Keep decorative canvases inaccessible to focus and semantic HTML controls accessible.",
+      "Do scope each Three.js scene to its own dedicated host. The homepage uses .hero-stage; course pages use .course-hero-stage. Keep decorative canvases inaccessible to focus and semantic HTML controls accessible.",
       "Do keep font imports minimal — only Arabic subsets for Vazirmatn and Estedad.",
-      "Do design new course pages with compact borderless scientific heroes and immediate access to course resources.",
+      "Do design course pages with compact borderless scientific heroes and immediate access to course resources.",
       "Do state sine/cosine angular coefficients in rad/s when time is in seconds; frequency in Hz is omega divided by 2*pi."
     ],
     "donts": [
-      "Don't use gradient text anywhere except the hero h1 span.",
+      "Don't use gradient text anywhere — keep headlines and labels in solid ink.",
       "Don't add decorative blur or glass effects to any surface.",
+      "Don't add decorative dots, kicker/eyebrow labels, or background watermarks.",
       "Don't introduce new shared UI accent colors beyond cyan, violet, and archive-metal. Physically justified colors inside a scientific scene are allowed.",
-      "Don't use box-shadow on elements at rest.",
-      "Don't add kicker/eyebrow labels above section headings.",
-      "Don't use icon fonts or emoji — all icons are inline SVGs.",
+      "Don't use box-shadow on elements at rest (except floating overlays).",
+      "Don't use icon fonts or emoji — all icons are inline SVGs from src/uiUtils.ts.",
       "Don't use white-space: nowrap on Persian text without overflow: hidden and text-overflow: ellipsis.",
       "Don't nest cards inside cards.",
       "Don't auto-play sound, video, or high-frequency animation on page load.",
-      "Don't add gratuitous decorative WebGL scenes; new course-specific hero visualizations are allowed when scientifically grounded and isolated."
+      "Don't add gratuitous decorative WebGL scenes; course-specific hero visualizations must be scientifically grounded and isolated."
     ]
   }
 }

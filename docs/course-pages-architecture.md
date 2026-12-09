@@ -1,15 +1,15 @@
 # Course Pages & Scientific 3D Visualizations Architecture
 
-> **Freshness Marker:** Verified on feature branch `feat/course-modern-physics-visual` (branched from `github/develop` at `299a5d63f1b80f544026b1fee73da548f526f160`; pending review/integration) on 2026-12-07 UTC.
+> **Freshness Marker:** Verified on `refactor/anti-slop` (branched from `github/develop` at `840ea1f0dee7c7b2d0e9f52d2fe52ccee523d1cb`) on 2026-12-09 UTC.
 
 ## 1. Overview & System Purpose
 
-This document provides a factual, maintainer-grade reference for the reusable course presentation architecture, the eleven dedicated course-specific 3D scientific visualizations (on this feature branch, pending review/integration), and the download management subsystem implemented in the IUT Physics Library (`Ashin-Team/iutphtest`).
+This document provides a factual, maintainer-grade reference for the reusable course presentation architecture, the eleven dedicated course-specific 3D scientific visualizations, and the download management subsystem implemented in the IUT Physics Library (`Ashin-Team/iutphtest`).
 
 ### Core Architecture Pillars
 
 1. **Reusable Course Presentation System (`src/coursePage.ts`):** A unified, non-blocking page engine powering dedicated detail views for all 11 curated courses (9 laboratory, 2 theory) defined in `src/collections.ts`.
-2. **Dedicated 3D Scientific Visualizations (`src/courseVisuals/`):** All 11 curated courses feature dedicated, physically coherent, borderless Three.js simulations lazy-loaded via dynamic ES imports (with `modern-physics` added on this feature branch, pending integration into `develop`):
+2. **Dedicated 3D Scientific Visualizations (`src/courseVisuals/`):** All 11 curated courses feature dedicated, physically coherent, borderless Three.js simulations lazy-loaded via dynamic ES imports:
    - `lab-optics` (`src/courseVisuals/optics.ts`): Young double-slit wave interference & Fraunhofer diffraction.
    - `lab-physics-1` (`src/courseVisuals/physics1Projectile.ts`): Pasco ME-6825B ballistic projectile motion & photogates.
    - `lab-physics-2` (`src/courseVisuals/physics2Induction.ts`): Faraday–Lenz electromagnetic induction, solenoid & galvanometer.
@@ -19,7 +19,7 @@ This document provides a factual, maintainer-grade reference for the reusable co
    - `lab-modern-physics` (`src/courseVisuals/modernPhysicsThomson.ts`): J.J. Thomson electron specific charge ($e/m_e$) experiment, Helmholtz coils & electron-beam bulb.
    - `lab-chemistry` (`src/courseVisuals/chemistryTitration.ts`): Representative acid–base burette titration with discrete drop delivery, orbital flask swirling, transient phenolphthalein plume, and persistent pale-pink endpoint.
    - `lab-nuclear-physics` (`src/courseVisuals/nuclearPhysicsMca.ts`): Representative NaI(Tl) scintillation gamma-ray spectroscopy and multichannel analyzer (MCA) accumulating a synthetic Cs-137 spectrum (Experiment 8).
-   - `modern-physics` (`src/courseVisuals/modernPhysicsTwins.ts`): Illustrative special-relativity Twin Paradox visualization ($\beta = 0.6$, $6\,\text{ly}$, $\gamma = 1.25$, $20\,\text{yr}$ vs. $16\,\text{yr}$ proper times, 20 causal birthday light signals; feature branch pending integration).
+   - `modern-physics` (`src/courseVisuals/modernPhysicsTwins.ts`): Illustrative special-relativity Twin Paradox visualization ($\beta = 0.6$, $6\,\text{ly}$, $\gamma = 1.25$, $20\,\text{yr}$ vs. $16\,\text{yr}$ proper times, 20 causal birthday light signals).
    - `physics-3` (`src/courseVisuals/physics3CoupledOscillators.ts`): Illustrative theory visualization of two identical masses coupled by three continuously deforming helical springs demonstrating analytical normal-mode amplitude and energy transfer.
 3. **Grounded Editorial Copy & Defensive Fallback (`src/coursePresentation.ts`):** Course hero copy is source-grounded in the curated resource catalog (`src/catalog.ts`), strictly describing available files and verified experiments rather than generic syllabus claims. Decorative topic chips (`.course-topics` / `.topic-pill`) have been completely eliminated. Unrecognized registry keys retain a defensive `visualKind: "text-only"` fallback without speculative prose or synthetic scenes.
 4. **Normalized Substring Search (`src/globalSearch.ts`):** Fast, deterministic substring search across courses and all 86 published resources with Arabic/Persian NFKC normalization, diacritic removal, and keyboard navigation (`Ctrl+K`, `Cmd+K`, `/`).
@@ -35,7 +35,7 @@ This document provides a factual, maintainer-grade reference for the reusable co
 | URL Pattern | Engine | Purpose & Presentation |
 | :--- | :--- | :--- |
 | `/index.html` or `/` | `src/main.ts` | Homepage with original kinetic dipole hero, 11 educational collection cards, and global search. |
-| `/library.html?course=<slug>` | `src/coursePage.ts` | Dedicated course detail page. Lazily mounts the course's respective 3D scientific visualization (`visualLoader`, configured for all 11 courses on this feature branch), falling back to a static SVG if WebGL fails or `visualKind: "text-only"` for unrecognized slugs. |
+| `/library.html?course=<slug>` | `src/coursePage.ts` | Dedicated course detail page. Lazily mounts the course's respective 3D scientific visualization (`visualLoader`, configured for all 11 courses), falling back to a static SVG if WebGL fails or `visualKind: "text-only"` for unrecognized slugs. |
 | `/library.html` (bare) | `src/main.ts` | Backward-compatibility catalog displaying all 86 published resources across 11 courses. |
 | `/library.html?course=<invalid>` | `src/coursePage.ts` | Friendly Persian error boundary (`renderInvalidCourseError`) with a direct CTA returning to `#courses`. |
 | `/library.html?course=<slug>#resource-<id>` | `src/coursePage.ts` | Course deep link: scrolls directly to the target resource card and applies a temporary pulse highlight. |
@@ -80,10 +80,10 @@ The system catalogs exactly **11 courses** and **86 published resources** strict
 | 7 | `lab-modern-physics` | آزمایشگاه فیزیک جدید | laboratory | کارشناسی | 1 | 3D Thomson $e/m_e$ Helmholtz Scene (`3d-scene`) |
 | 8 | `lab-chemistry` | آزمایشگاه شیمی | laboratory | کارشناسی | 14 | 3D Acid–Base Titration Scene (`3d-scene`) |
 | 9 | `lab-nuclear-physics` | آزمایشگاه فیزیک هسته‌ای | laboratory | کارشناسی | 1 | 3D NaI(Tl) + MCA Spectroscopy (`3d-scene`) |
-| 10 | `modern-physics` | فیزیک جدید | theory | کارشناسی | 7 | 3D Twin Paradox Special Relativity (`3d-scene`, feature branch) |
+| 10 | `modern-physics` | فیزیک جدید | theory | کارشناسی | 7 | 3D Twin Paradox Special Relativity (`3d-scene`) |
 | 11 | `physics-3` | فیزیک پایه ۳ | theory | کارشناسی | 1 | 3D Coupled Mass–Spring Oscillators (`3d-scene`) |
 
-**Total Published Catalog Resources:** Exactly **86** (all 11 courses feature dedicated 3D scenes on this feature branch, pending review/integration into `develop`; unrecognized keys preserve the defensive `text-only` fallback).
+**Total Published Catalog Resources:** Exactly **86** (all 11 courses feature dedicated 3D scenes; unrecognized keys preserve the defensive `text-only` fallback).
 
 ---
 
@@ -103,7 +103,7 @@ export interface CoursePresentation {
 ```
 
 - Decorative course-topic chips (`.course-topics` / `.topic-pill`) are completely eliminated from all course heroes; hero descriptions are concise, source-grounded statements of the actual indexed inventory.
-- All 11 curated courses configure `visualKind: "3d-scene"` with an explicit lazy `visualLoader` and custom static `fallbackSvg` (with `modern-physics` added on this feature branch, pending integration):
+- All 11 curated courses configure `visualKind: "3d-scene"` with an explicit lazy `visualLoader` and custom static `fallbackSvg`:
   - `lab-optics`: Young's double-slit wave interference simulation (`src/courseVisuals/optics.ts`).
   - `lab-physics-1`: Pasco ME-6825B projectile motion & photogates (`src/courseVisuals/physics1Projectile.ts`).
   - `lab-physics-2`: Faraday–Lenz induction, moving magnet & galvanometer (`src/courseVisuals/physics2Induction.ts`).
@@ -339,7 +339,7 @@ Lazy-loaded 3D visualization for `lab-chemistry` depicting a representative stro
    - Fixed frontal perspective camera (`35°` FOV, `3.5°` downward elevation, zero pointer/touch interaction) fitted dynamically to real transformed apparatus bounds including the swirl envelope.
    - Responsive `<=899px` layout renders `.course-hero-stage` as an absolute overlay behind `.course-hero-copy`, `prefers-reduced-motion` renders the settled `13.5 s` endpoint snapshot without a loop, and WebGL failure reveals `CHEMISTRY_TITRATION_FALLBACK_SVG`.
 
-- **Dedicated Tests:** `tests/lab-chemistry-titration.spec.js` (29 tests covering deterministic 16 s schedule & boundaries, real transformed mechanical load-path & open-bore checks, interior liquid containment & droplet clearance, 22-viewport responsive/overlay matrix, fixed camera, reduced motion, and fallback SVG) and `tests/visual-qa.spec.js` (QA 85–101).
+- **Dedicated Tests:** `tests/lab-chemistry-titration.spec.js` (8 tests covering deterministic 16 s schedule & boundaries, real transformed mechanical load-path & open-bore checks, interior liquid containment & droplet clearance, 22-viewport responsive/overlay matrix, fixed camera, reduced motion, and fallback SVG) and `tests/visual-qa.spec.js` (`--grep "Chemistry"`).
 
 ---
 
@@ -362,7 +362,7 @@ Lazy-loaded 3D visualization for `lab-nuclear-physics` depicting Experiment 8 (*
    - Fixed frontal perspective camera (`35°` FOV, `4.0°` downward elevation, zero pointer/touch sensitivity) dynamically fitted to real transformed apparatus bounds.
    - Responsive `<=899px` layout renders `.course-hero-stage` as an absolute overlay (`z-index: 1`) behind `.course-hero-copy` (`z-index: 2`), `prefers-reduced-motion` renders the settled `15.6 s` (`N = 512`, `HOLD`) endpoint snapshot without an RAF loop, and WebGL failure reveals `NUCLEAR_MCA_FALLBACK_SVG`.
 
-- **Dedicated Tests:** `tests/lab-nuclear-physics-mca.spec.js` (34 tests covering A01–A22 pure spectroscopy math & causal ledger, B01–B25 real transformed mechanical load paths, dynode/collector/cable contacts & negative control, C01–C18 animation synchronization, screen pixel & reset-fade audits & pointer immunity, D01–D14 28-viewport responsive/overlay matrix, and E01–E18 lifecycle/reduced-motion/fallback) and `tests/visual-qa.spec.js` (QA 102–120).
+- **Dedicated Tests:** `tests/lab-nuclear-physics-mca.spec.js` (7 tests covering A01–A22 pure spectroscopy math & causal ledger, B01–B25 real transformed mechanical load paths, dynode/collector/cable contacts & negative control, C01–C18 animation synchronization, screen pixel & reset-fade audits & pointer immunity, D01–D14 28-viewport responsive/overlay matrix, and E01–E18 lifecycle/reduced-motion/fallback) and `tests/visual-qa.spec.js` (`--grep "Nuclear"`).
 
 ---
 
@@ -390,7 +390,7 @@ Lazy-loaded 3D visualization for the theoretical course `physics-3` (`فیزیک
    - Fixed frontal `OrthographicCamera` ($9.5^\circ$ elevation, $0^\circ$ yaw/roll, zero pointer/touch interaction) fitted once per mount/resize to the full swept bounding envelope across extreme displacements, preventing perspective size distortion between the two identical masses while keeping top chamfers and twin guide rails legible.
    - Responsive `<=899px` layout renders `.course-hero-stage` as an absolute overlay (`z-index: 1`) behind `.course-hero-copy` (`z-index: 2`), `prefers-reduced-motion` renders the single static $t = 0$ WebGL frame without an RAF loop, and WebGL failure reveals `PHYSICS3_COUPLED_OSCILLATORS_FALLBACK_SVG`.
 
-- **Dedicated Tests:** `tests/physics3-coupled-oscillators.spec.js` (11 grouped tests covering A01–A16 pure SI analytical physics, B01–B26 real transformed mechanical load-path, 6 spring endpoints, outward-narrowing seat taper vertex-slice verification & negative control, wire radius/clearance, negative controls & multi-angle debug views, C01–C13 temporal rendering & pointer/resource stability, D01–D17 22-viewport + landscape responsive overlay matrix & route isolation, and E01–E15 lifecycle/reduced-motion/fallback; includes 1 `@smoke` test) and `tests/visual-qa.spec.js` (QA 121–139).
+- **Dedicated Tests:** `tests/physics3-coupled-oscillators.spec.js` (11 grouped tests covering A01–A16 pure SI analytical physics, B01–B26 real transformed mechanical load-path, 6 spring endpoints, outward-narrowing seat taper vertex-slice verification & negative control, wire radius/clearance, negative controls & multi-angle debug views, C01–C13 temporal rendering & pointer/resource stability, D01–D17 22-viewport + landscape responsive overlay matrix & route isolation, and E01–E15 lifecycle/reduced-motion/fallback; includes 1 `@smoke` test) and `tests/visual-qa.spec.js` (`--grep "Coupled"`).
 
 ### 6.11 Modern Physics (Theory): Twin Paradox in Special Relativity (`src/courseVisuals/modernPhysicsTwins.ts`)
 
@@ -415,7 +415,7 @@ The Modern Physics (`modern-physics`) visualization depicts the classic special-
    - **Subordinate Spatial Strip & Accessibility:** Compact Earth emblem (`r = 0.068`), turnaround beacon (`6 ly`), miniature spacecraft (`shipScale = 0.25`), and 20-slot causal pulse pool aligned directly below `x = 0..6 ly`; rest of website stays Persian RTL while `CoursePresentation.visualDescription` supplies a static `sr-only` Persian screen-reader description in `src/coursePage.ts`.
    - Fixed frontal `OrthographicCamera` fitted cleanly to full stage bounds (`fillX`/`fillY`); `<= 899px` mobile overlay uses integrated layout-specific composition (`applyLayoutModeTransforms()` placing twin busts flanking the Persian text column, central `0.84x` uniform-scale Minkowski trace behind copy, key readouts cleanly below CTA, and decorative strip hidden) with `prefers-reduced-motion` rendering static reunion (`d = 19.0\,\text{s}`, Age `50.0` vs `46.0`) in the same integrated layout; WebGL failure reveals English-only `MODERN_THEORY_TWINS_FALLBACK_SVG`.
 
-- **Dedicated Tests:** `tests/modern-physics-twins.spec.js` (27 tests covering A01–A20 relativity/ledger/aging invariants, B01–B15 portrait bust shared topology & morph/silvering separation, 1:1 Minkowski rays, English-only readouts, clearances & negative control, C01–C14 22-viewport safe-band matrix & `.course-visual-description` accessibility, D01–D12 lifecycle/reduced-motion/English fallback; includes 1 `@smoke` test) and `tests/visual-qa.spec.js` (QA 140–158).
+- **Dedicated Tests:** `tests/modern-physics-twins.spec.js` (6 tests covering A01–A20 relativity/ledger/aging invariants, B01–B15 portrait bust shared topology & morph/silvering separation, 1:1 Minkowski rays, English-only readouts, clearances & negative control, C01–C14 22-viewport safe-band matrix & `.course-visual-description` accessibility, D01–D12 lifecycle/reduced-motion/English fallback; includes 1 `@smoke` test) and `tests/visual-qa.spec.js` (`--grep "Twins"`).
 
 ---
 
@@ -452,16 +452,16 @@ The repository employs a **tiered validation strategy** balancing fast, determin
 
 Test counts should be derived dynamically via Playwright discovery tools rather than hardcoded into documentation:
 ```bash
-# Discover all Playwright tests across repository (497 tests, 21 files)
+# Discover all Playwright tests across repository (217 tests, 21 files)
 npx playwright test --list
 
-# Discover engineering regression tests excluding capture-only visual-qa.spec.js (335 tests, 20 files)
+# Discover engineering regression tests excluding capture-only visual-qa.spec.js (192 tests, 20 files)
 npm run test:regression -- --list
 
 # Discover fast deterministic smoke tests (@smoke tag; 24 tests, 12 files)
 npm run test:smoke -- --list
 
-# Discover visual QA screenshot capture tests (162 tests, 1 file)
+# Discover visual QA screenshot capture tests (25 tests, 1 file)
 npm run test:visual -- --list
 
 # Validate smoke suite composition invariants
@@ -470,32 +470,32 @@ node scripts/verify-smoke-selection.js
 
 ### 9.2 Current Test Suite Inventory
 
-Dynamic test discovery (`npx playwright test --list`) enumerates **497 total test cases across 21 spec files**:
+Dynamic test discovery (`npx playwright test --list`) enumerates **217 total test cases across 21 spec files**:
 
 | Test Spec File | Discovered Tests | Focus & Coverage Scope |
 | :--- | :-: | :--- |
 | `tests/optics.spec.js` | 12 | Analytical sinc/diffraction/interference models, WebGL mount, non-blocking render, reduced motion, fallback SVG, aperture geometry invariants. (Includes 4 `@smoke` tests). |
 | `tests/physics1-projectile.spec.js` | 14 | Analytical parabolic projectile trajectory, launch speed solver, Pasco ME-6825B apparatus invariants, stroboscopic positions, reduced motion. |
 | `tests/physics2-induction.spec.js` | 11 | Flux derivative, Lenz law induced polarity, turnaround null currents, hollow solenoid invariants, galvanometer texture. |
-| `tests/physics2-responsive-framing.spec.js` | 14 | Responsive camera framing for induction apparatus across viewports. |
+| `tests/physics2-responsive-framing.spec.js` | 1 | Consolidated 14-viewport responsive camera framing for induction apparatus. |
 | `tests/physics3-expansion.spec.js` | 19 | Linear expansion equations ($\Delta L = \alpha L_0 \Delta T$), dial gauge angle calculations, steam jacket & specimen invariants. |
 | `tests/advanced-physics-flight.spec.js` | 9 | Dynamic pressure, airfoil lift/drag polar models, fan speed determinism, wind tunnel structural invariants. (Includes 1 `@smoke` test). |
-| `tests/flight-responsive-framing.spec.js` | 15 | Responsive camera framing for flight wind tunnel apparatus across viewports. |
+| `tests/flight-responsive-framing.spec.js` | 2 | Consolidated 14-viewport responsive camera framing + 899↔900px breakpoint transition for wind tunnel apparatus. |
 | `tests/solid-state-xrd.spec.js` | 19 | Bragg's law, silicon FCC diamond cubic selection rules, NIST SRM 640f Si (111)/(220)/(311) peak matching, goniometer kinematics. (Includes 1 `@smoke` test). |
-| `tests/solid-state-xrd-responsive.spec.js` | 15 | Responsive camera framing for XRD radiation cabinet across viewports. |
-| `tests/modern-physics-thomson.spec.js` | 30 | Analytical SI physics, Helmholtz field $B(I)=kI$, electron velocity solver, Lorentz radius $r(V,I)$, specific charge recovery, 12-second continuous cycle, mechanical load-path & centerline invariants, world-space beam buffer geometry, WebGL lifecycle, responsive framing & mobile overlay. (Includes 1 `@smoke` test). |
-| `tests/lab-chemistry-titration.spec.js` | 29 | Deterministic 16 s 5-dose near-endpoint titration schedule, real transformed mechanical load-path & open-bore audits, interior liquid containment & droplet trajectory, 22-viewport responsive/overlay matrix, fixed camera, reduced motion & fallback SVG. (Includes 1 `@smoke` test). |
-| `tests/lab-nuclear-physics-mca.spec.js` | 34 | Synthetic 512-event Cs-137 ledger, Compton edge & channel mapping, real transformed mechanical load-path, dynode/collector/cable contacts & negative control, causal 18.0 s animation phases, screen pixel & reset-fade audits, 28-viewport responsive/overlay matrix, fixed camera, reduced motion & fallback SVG. (Includes 1 `@smoke` test). |
-| `tests/modern-physics-twins.spec.js` | 27 | Modern Physics (theory) Twin Paradox special relativity model ($\beta=0.6$, $6\,\text{ly}$, $\gamma=1.25$, $20\,\text{yr}/16\,\text{yr}$), illustrative Age $30 \to 50 / 46$ twin portrait busts with continuous aging morphs & temple silvering, 1:1 Minkowski rays, English-only canvas labels, 22-viewport safe-band matrix, reduced-motion static reunion pose, and English fallback SVG. (Includes 1 `@smoke` test). |
+| `tests/solid-state-xrd-responsive.spec.js` | 2 | Consolidated 14-viewport responsive camera framing + 899↔900px breakpoint transition for XRD radiation cabinet. |
+| `tests/modern-physics-thomson.spec.js` | 16 | Analytical SI physics, Helmholtz field $B(I)=kI$, electron velocity solver, Lorentz radius $r(V,I)$, specific charge recovery, 12-second continuous cycle, mechanical load-path & centerline invariants, world-space beam buffer geometry, WebGL lifecycle, consolidated 15-viewport responsive framing & mobile overlay. (Includes 1 `@smoke` test). |
+| `tests/lab-chemistry-titration.spec.js` | 8 | Deterministic 16 s 5-dose near-endpoint titration schedule, real transformed mechanical load-path & open-bore audits, interior liquid containment & droplet trajectory, consolidated 22-viewport responsive/overlay matrix, fixed camera, reduced motion & fallback SVG. (Includes 1 `@smoke` test). |
+| `tests/lab-nuclear-physics-mca.spec.js` | 7 | Synthetic 512-event Cs-137 ledger, Compton edge & channel mapping, real transformed mechanical load-path, dynode/collector/cable contacts & negative control, causal 18.0 s animation phases, screen pixel & reset-fade audits, consolidated 28-viewport responsive/overlay matrix, fixed camera, reduced motion & fallback SVG. (Includes 1 `@smoke` test). |
+| `tests/modern-physics-twins.spec.js` | 6 | Modern Physics (theory) Twin Paradox special relativity model ($\beta=0.6$, $6\,\text{ly}$, $\gamma=1.25$, $20\,\text{yr}/16\,\text{yr}$), illustrative Age $30 \to 50 / 46$ twin portrait busts with continuous aging morphs & temple silvering, 1:1 Minkowski rays, English-only canvas labels, consolidated 22-viewport safe-band matrix, reduced-motion static reunion pose, and English fallback SVG. (Includes 1 `@smoke` test). |
 | `tests/physics3-coupled-oscillators.spec.js` | 11 | Physics III (theory) coupled mass–spring oscillators analytical SI normal-mode model, EOM residuals, energy conservation, real transformed load-path & 6 spring seat contacts, outward-narrowing seat taper vertex-slice audit, circular wire & pitch clearance, negative controls, 22-viewport + landscape responsive overlay matrix, fixed orthographic camera, reduced motion & fallback SVG. (Includes 1 `@smoke` test). |
 | `tests/hero.spec.js` | 9 | Homepage magnetic dipole field vector mathematics, pointer interaction, WebGL fallback, context loss recovery. (Includes 2 `@smoke` tests). |
-| `tests/ui.spec.js` | 40 | RTL layout across viewports, multi-column catalog grids, navigation, Persian search normalization, empty state reset, 11 course routes, compatibility adapter. (Includes 6 `@smoke` tests). |
+| `tests/ui.spec.js` | 19 | RTL layout across 11 viewports, multi-column catalog grids, navigation, hamburger matrix, Persian search normalization, empty state reset, 11 course routes, compatibility adapter. (Includes 6 `@smoke` tests). |
 | `tests/backend.spec.js` | 6 | HTTPS configuration enforcement, 86-file/11-course catalog model validation, 4-level WebDAV path matching, health & download API endpoints. (Includes 4 `@smoke` tests). |
 | `tests/download.spec.js` | 3 | Hidden-iframe download flow, XML parser, 503 retry, live IUTBox smoke test. (Includes 1 `@smoke` test). |
 | `tests/challenger_stress_download.spec.js` | 6 | Concurrency stress testing, status code matrix (404/409/422 permanent disable), 503 retry, single-lock in-flight gate. |
 | `tests/motion.spec.js` | 12 | Page entrance motion, visibility observer pause/resume, availability preserving DOM focus, keyboard skip links. |
-| `tests/visual-qa.spec.js` | 162 | Automated screenshot capture across desktop, tablet, mobile viewports, animation states, reduced motion, and fallback SVG for all 11 course heroes and homepage hero. |
-| **Total Discovered Tests** | **497** | **Full repository test coverage across 21 spec files.** |
+| `tests/visual-qa.spec.js` | 25 | Balanced automated screenshot capture across desktop, tablet, mobile viewports, key simulation states, reduced motion, and fallback SVGs for Homepage, bare Library, and all 11 course heroes. |
+| **Total Discovered Tests** | **217** | **Full repository test coverage across 21 spec files.** |
 
 ### 9.3 Tiered CI Contract (<120-Second Remote Target; Lean On-Demand Full Gate)
 
@@ -510,14 +510,14 @@ Dynamic test discovery (`npx playwright test --list`) enumerates **497 total tes
    - Without the `run-full-ci` label, `full-verify` is intentionally skipped on both `develop` and `main` PRs (skipped $\neq$ passed).
    - Final releases to `main` rely on **one** clean local `npm test` pass on the exact frozen Git tree (`HEAD^{tree}`)—recording commit/tree SHA, command, exit code, counts, skips, duration, and log path in the PR body—and reuse that verified evidence across merge commits whenever the Git tree is identical. Any source-tree change invalidates prior evidence.
 3. **Local Feature Iteration (Targeted Verification):**
-   - Authors iterating on UI or a single course scene run `npm run build` plus targeted spec/screenshot commands (`npx playwright test tests/<suite>.spec.js --grep "<pattern>"`, `npx playwright test tests/visual-qa.spec.js --grep "<course-regex>"`) and inspect desktop/mobile screenshots manually; broaden to `npm run test:regression` (335 tests across 20 spec files, via `playwright.regression.config.js`) only for shared-code changes.
+   - Authors iterating on UI or a single course scene run `npm run build` plus targeted spec/screenshot commands (`npx playwright test tests/<suite>.spec.js --grep "<pattern>"`, `npx playwright test tests/visual-qa.spec.js --grep "<course-regex>"`) and inspect desktop/mobile screenshots manually; broaden to `npm run test:regression` (192 tests across 20 spec files, via `playwright.regression.config.js`) only for shared-code changes.
    - Green automated tests never replace human visual inspection.
 
 ---
 
 ## 10. Actionable Guide: Adding or Updating a Course Hero
 
-When developing or extending a dedicated 3D visualization for any course (all 11 courses are implemented on this feature branch; unrecognized slugs retain the defensive text-only fallback), follow this established procedure:
+When developing or extending a dedicated 3D visualization for any course (all 11 courses are implemented; unrecognized slugs retain the defensive text-only fallback), follow this established procedure:
 
 1. **Verify Canonical Metadata (Read-Only):**
    - Check course slug, Persian title, and resource inventory in `src/collections.ts` and `src/catalog.ts`. **Do not modify** `src/collections.ts` or `src/catalog.ts`.

@@ -88,9 +88,9 @@
   - `npx playwright test tests/<suite>.spec.js --grep "<pattern>"` (targeted iteration feedback)
   - `npx playwright test tests/visual-qa.spec.js --grep "<pattern>"` (targeted visual captures)
   - `npm run test:smoke` (fast deterministic `@smoke` checks; 24 tests across 12 spec files)
-  - `npm run test:regression` (broad engineering regression pass via `playwright.regression.config.js` excluding `tests/visual-qa.spec.js`; 335 tests across 20 spec files)
-  - `npm test` or `npm run test:full` (complete comprehensive suite including visual captures — 497 tests across 21 spec files; reserved for one clean local final release pass on a frozen tree or explicit opt-in)
-  - `npm run test:visual` (complete `tests/visual-qa.spec.js` capture battery — 162 tests; reserved for explicit visual sweeps)
+  - `npm run test:regression` (broad engineering regression pass via `playwright.regression.config.js` excluding `tests/visual-qa.spec.js`; 192 tests across 20 spec files)
+  - `npm test` or `npm run test:full` (complete comprehensive suite including visual captures — 217 tests across 21 spec files; reserved for one clean local final release pass on a frozen tree or explicit opt-in)
+  - `npm run test:visual` (complete `tests/visual-qa.spec.js` capture battery — 25 tests capturing responsive, key-state, reduced-motion, and fallback views; reserved for explicit visual sweeps)
 
 # Agent Workflow / Safety
 - Always begin by reviewing `AGENTS.md`, `DESIGN.md`, `docs/branching.md`, and relevant source files before beginning work. Use installed workspace skills where applicable.
