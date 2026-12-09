@@ -700,7 +700,7 @@ test("lab-physics-3 renders Persian course title, 2 curated resource cards immed
 
   // Exact Persian title and catalog heading
   await expect(page.locator(".course-hero h1")).toHaveText("آزمایشگاه فیزیک پایه ۳");
-  await expect(page.locator(".eyebrow")).toContainText("مخزن منابع");
+  await expect(page.locator(".course-section-header h2")).toContainText("منابع آز فیزیک ۳");
 
   // Exactly two curated resource cards rendered immediately
   const cards = page.locator(".resource");

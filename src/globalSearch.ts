@@ -8,6 +8,7 @@
 
 import { resources, normalize, CATEGORY_LABELS, type CuratedResource } from "./catalog.js";
 import { collections, type Course } from "./collections.js";
+import { escapeHtml, icon, toPersianNumber } from "./uiUtils.js";
 
 export interface GlobalSearchResult {
   courses: Course[];
@@ -17,17 +18,6 @@ export interface GlobalSearchResult {
   }>;
   totalMatches: number;
 }
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-const number = (n: number): string => n.toLocaleString("fa-IR");
 
 export function searchGlobal(rawQuery: string): GlobalSearchResult {
   const normQuery = normalize(rawQuery);
@@ -79,7 +69,7 @@ export function renderGlobalSearchResultsHtml(results: GlobalSearchResult, query
     html += `<div class="search-result-group">
       <div class="result-group-header">
         <span class="group-title">مجموعه‌های آموزشی</span>
-        <span class="group-count">${number(results.courses.length)} دوره</span>
+        <span class="group-count">${toPersianNumber(results.courses.length)} دوره</span>
       </div>
       <div class="search-result-items courses-list">
         ${results.courses
@@ -90,7 +80,7 @@ export function renderGlobalSearchResultsHtml(results: GlobalSearchResult, query
                 <h4>${escapeHtml(c.title)}</h4>
                 <p>${escapeHtml(c.description)}</p>
               </div>
-              <span class="search-card-link">ورود به دوره ←</span>
+              <span class="search-card-link">ورود به دوره ${icon("arrow")}</span>
             </a>`
           )
           .join("")}
@@ -103,7 +93,7 @@ export function renderGlobalSearchResultsHtml(results: GlobalSearchResult, query
     html += `<div class="search-result-group">
       <div class="result-group-header">
         <span class="group-title">فایل‌ها و اسناد آموزشی</span>
-        <span class="group-count">${number(results.resources.length)} فایل</span>
+        <span class="group-count">${toPersianNumber(results.resources.length)} فایل</span>
       </div>
       <div class="search-result-items resources-list">
         ${results.resources

@@ -7,6 +7,7 @@
   --text: #f2f5fa;
   --muted: #a8b8c9;
   --cyan: #56d8f5;
+  --ice: #b0eeff;
   --violet: #b3a9ff;
   --line: rgba(180, 206, 232, 0.1);
   --archive-metal: #c8bea8;
@@ -22,6 +23,10 @@
   color: var(--text);
   background: var(--canvas);
   font-synthesis: none;
+}
+::selection {
+  background: rgba(86, 216, 245, 0.24);
+  color: var(--text);
 }
 * {
   box-sizing: border-box;
@@ -86,19 +91,10 @@ p {
   flex-shrink: 0;
   vertical-align: middle;
 }
-.dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--cyan);
-  flex-shrink: 0;
-  box-shadow: 0 0 10px #56d8f530;
-}
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-family: Estedad, Vazirmatn, sans-serif;
   font-weight: 600;
   white-space: nowrap;
@@ -150,32 +146,6 @@ footer nav a {
   background: var(--raised);
 }
 
-.archive-link {
-  margin-inline-start: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  border: 1px solid #56d8f530;
-  border-radius: 8px;
-  padding: 6px 16px;
-  font-size: 14px;
-  min-height: 44px;
-  color: var(--cyan);
-  transition:
-    background var(--dur-fast) var(--ease-physics),
-    border-color var(--dur-fast) var(--ease-physics),
-    color var(--dur-fast) var(--ease-physics),
-    box-shadow var(--dur-fast) var(--ease-physics),
-    transform var(--dur-fast) var(--ease-physics);
-}
-
-.archive-link:active {
-  transform: translateY(0);
-}
-.archive-link .icon {
-  transition: transform var(--dur-fast) var(--ease-physics);
-}
-
 .mobile-nav-toggle {
   display: none;
   align-items: center;
@@ -194,11 +164,6 @@ footer nav a {
     background var(--dur-fast) var(--ease-physics),
     border-color var(--dur-fast) var(--ease-physics),
     color var(--dur-fast) var(--ease-physics);
-}
-.mobile-nav-toggle:hover {
-  background: var(--raised);
-  border-color: #56d8f540;
-  color: var(--cyan);
 }
 .mobile-nav-toggle .icon-close {
   display: none;
@@ -253,12 +218,9 @@ footer nav a {
   display: inline-flex;
   gap: 8px;
   align-items: center;
-  border: 1px solid #56d8f522;
-  background: #56d8f50a;
-  border-radius: 30px;
-  padding: 5px 13px;
-  color: #b0eeff;
+  color: var(--ice);
   font-size: 13px;
+  font-weight: 500;
 }
 .hero .badge {
   animation: heroFadeInUp 640ms var(--ease-physics) both;
@@ -266,19 +228,15 @@ footer nav a {
 .hero h1 {
   font-size: clamp(32px, 3.4vw, 48px);
   font-weight: 700;
-  line-height: 1.6;
-  margin: 22px 0 12px;
+  line-height: 1.55;
+  margin: 14px 0 12px;
+  color: var(--text);
   animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
   animation-delay: 100ms;
 }
-.hero h1 span {
-  background: linear-gradient(90deg, #b8aaff, #56d8f5, #b0eeff);
-  background-clip: text;
-  color: transparent;
-}
 .hero-copy p {
   font-size: 18px;
-  line-height: 2;
+  line-height: 1.95;
   animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
   animation-delay: 220ms;
 }
@@ -327,10 +285,6 @@ footer nav a {
 .secondary:active {
   transform: translateY(0);
 }
-.count {
-  font-size: 13px;
-  opacity: 0.8;
-}
 .hero-stage {
   position: absolute;
   z-index: 1;
@@ -357,41 +311,18 @@ footer nav a {
   padding: 40px 0 48px;
   border-block: 1px solid var(--line);
 }
-.collection::before {
-  content: "";
-  position: absolute;
-  inset: 34px auto 0 max(24px, calc((100% - 1280px) / 2));
-  width: min(760px, 65%);
-  background: url("/instrument-fragments.svg") left bottom / contain no-repeat;
-  mask-image: linear-gradient(180deg, transparent, #000 22%, #000 70%, transparent);
-  opacity: 0.52;
-  pointer-events: none;
-  z-index: -1;
-}
-.collection .eyebrow, .collection .total {
+.collection .total {
   color: var(--archive-metal);
-}
-.collection .total .dot {
-  background: var(--archive-metal);
-  box-shadow: none;
 }
 .section-heading {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  margin-bottom: 25px;
+  margin-bottom: 24px;
   gap: 20px;
-}
-.eyebrow {
-  color: #b0eeff;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 13px;
 }
 .section-heading h2 {
   font-size: 28px;
-  margin-top: 10px;
 }
 .section-heading h2 span {
   font-size: 22px;
@@ -580,6 +511,7 @@ footer p {
 }
 .breadcrumb {
   display: flex;
+  align-items: center;
   gap: 12px;
   color: var(--muted);
   font-size: 14px;
@@ -593,7 +525,7 @@ footer p {
   padding: 0 4px;
 }
 .breadcrumb [aria-current] {
-  color: #b0eeff;
+  color: var(--ice);
 }
 .library-intro {
   position: relative;
@@ -605,16 +537,6 @@ footer p {
   border-radius: 10px;
   animation: heroFadeInUp var(--dur-entrance) var(--ease-physics) both;
   animation-delay: 60ms;
-}
-.library-intro::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("/instrument-fragments.svg") -100px 46% / 560px auto no-repeat;
-  mask-image: linear-gradient(90deg, #000, transparent 50%);
-  opacity: 0.14;
-  pointer-events: none;
-  z-index: -1;
 }
 .library-intro h1 {
   font-size: 36px;
@@ -728,8 +650,8 @@ footer p {
 }
 .list-heading h2 {
   font-size: 20px;
-  border-inline-start: 4px solid var(--cyan);
-  padding-inline-start: 10px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--cyan);
   transition: border-color var(--dur-normal) var(--ease-physics);
 }
 .reports .list-heading h2 {
@@ -797,11 +719,6 @@ footer p {
 .download.retry {
   border-color: rgba(200, 190, 168, 0.4);
   color: #ded6c5;
-}
-.download.retry:hover {
-  background: #2a364b;
-  border-color: rgba(200, 190, 168, 0.7);
-  box-shadow: 0 4px 14px rgba(200, 190, 168, 0.16);
 }
 
 
@@ -946,6 +863,9 @@ footer p {
 .empty button {
   margin-top: 22px;
 }
+.empty-action {
+  margin-top: 20px;
+}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1029,9 +949,6 @@ footer p {
   .header-inner .desktop-nav {
     display: none;
   }
-  .archive-link {
-    display: none;
-  }
   .header-search-btn {
     padding: 0;
     width: 44px;
@@ -1074,7 +991,6 @@ footer p {
       background var(--dur-fast) var(--ease-physics),
       color var(--dur-fast) var(--ease-physics);
   }
-  .mobile-nav-panel nav a:hover,
   .mobile-nav-panel nav a:active {
     background: var(--surface);
     color: var(--text);
@@ -1179,13 +1095,6 @@ footer p {
   .collection {
     padding: 28px 0 32px;
   }
-  .collection::before {
-    inset: auto auto 20px -96px;
-    width: 340px;
-    height: 240px;
-    opacity: 0.4;
-    mask-image: linear-gradient(90deg, #000, transparent 80%);
-  }
   .section-heading {
     align-items: flex-start;
     flex-direction: column;
@@ -1220,12 +1129,6 @@ footer p {
   }
   .library-intro {
     padding: 18px 18px;
-  }
-  .library-intro::before {
-    background-size: 360px auto;
-    background-position: -160px 55%;
-    mask-image: linear-gradient(90deg, #000, transparent 30%);
-    opacity: 0.08;
   }
   .library-intro h1 {
     font-size: 32px;
@@ -1338,10 +1241,6 @@ footer p {
   .resource-section {
     margin-top: 22px;
   }
-  .course-pills {
-    mask-image: linear-gradient(to right, transparent, black 32px);
-    -webkit-mask-image: linear-gradient(to right, transparent, black 32px);
-  }
   .download-feedback:not([hidden]) {
     position: fixed;
     bottom: 20px;
@@ -1349,70 +1248,86 @@ footer p {
     left: 16px;
     z-index: 1000;
     margin-top: 0;
+    background: #141d2bf2;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7);
-    backdrop-filter: blur(8px);
+  }
+  .download-feedback[data-tone="error"]:not([hidden]) {
+    background: #261620f5;
   }
 }
 
 @media (hover: hover) and (pointer: fine) {
   .header-inner nav a:hover {
-    transform: translateY(-1px);
-  }
-  .header-inner nav a:hover {
     color: var(--cyan);
     background: var(--raised);
   }
-  .archive-link:hover {
-    background: rgba(86, 216, 245, 0.08);
-    border-color: rgba(86, 216, 245, 0.45);
-    box-shadow: 0 4px 16px rgba(86, 216, 245, 0.12);
-    transform: translateY(-1px);
+  .mobile-nav-toggle:hover {
+    background: var(--raised);
+    border-color: #56d8f540;
+    color: var(--cyan);
   }
-  .archive-link:hover .icon {
-    transform: translateX(-3px);
+  .mobile-nav-panel nav a:hover {
+    background: var(--surface);
+    color: var(--text);
+  }
+  .header-search-btn:hover {
+    background: var(--raised);
+    color: var(--text);
+    border-color: rgba(86, 216, 245, 0.25);
+  }
+  .search-modal-close:hover,
+  .home-search-clear:hover {
+    color: var(--text);
+    background: var(--raised);
+  }
+  .search-course-card:hover {
+    background: var(--raised);
+    border-color: rgba(86, 216, 245, 0.35);
+  }
+  .search-resource-card:hover {
+    background: var(--raised);
+    border-color: rgba(179, 169, 255, 0.35);
   }
   .primary:hover {
     background: #a0ebfc;
-    box-shadow: 0 6px 20px rgba(86, 216, 245, 0.28);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     transform: translateY(-1px);
   }
   .secondary:hover {
     background: #2a364b;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
     transform: translateY(-1px);
   }
   .collection-tile:hover {
     border-color: #c8bea873;
     background-color: #1c2531;
-    transform: translateY(-3px);
-    box-shadow:
-      0 14px 32px -8px rgba(0, 0, 0, 0.45),
-      0 0 20px #c8bea80a;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.45);
   }
   .collection-tile:hover .collection-icon {
-    transform: scale(1.06);
     background: #c8bea81f;
   }
   .collection-tile:hover .collection-link .icon {
     transform: translateX(-4px);
   }
-  .categories button:hover:not([aria-pressed="true"]) {
+  .categories button:hover:not([aria-pressed="true"]),
+  .course-categories button:hover:not([aria-pressed="true"]) {
     background: rgba(255, 255, 255, 0.04);
     color: var(--text);
   }
   .manual:hover {
     background: #1a2233;
-    border-color: rgba(86, 216, 245, 0.35);
-    transform: translateY(-2px);
-    box-shadow:
-      0 10px 28px -6px rgba(0, 0, 0, 0.4),
-      0 0 16px rgba(86, 216, 245, 0.06);
+    border-color: rgba(86, 216, 245, 0.25);
   }
   .download:not(:disabled):hover {
     background: #2a364b;
     border-color: #56d8f560;
     transform: translateY(-1px);
-    box-shadow: 0 4px 14px rgba(86, 216, 245, 0.16);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+  .download.retry:hover {
+    background: #2a364b;
+    border-color: rgba(200, 190, 168, 0.7);
   }
   .download:disabled:hover {
     background: #242d3b;
@@ -1422,14 +1337,17 @@ footer p {
   }
   .report-row:hover {
     background: #1a2538;
+    box-shadow: inset -3px 0 var(--violet);
   }
   .report-row:hover .filename bdi {
     background: rgba(255, 255, 255, 0.08);
   }
-  .report-row:hover { box-shadow: inset -3px 0 var(--violet); }
-    .report-row:hover h3 .icon { transform: translateX(-3px); }
-    .hero-actions .primary:hover .icon { transform: translateX(-5px); }
-    .collection-tile:hover { transform: translateY(-5px); }
+  .report-row:hover h3 .icon {
+    transform: translateX(-3px);
+  }
+  .hero-actions .primary:hover .icon {
+    transform: translateY(2px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1485,68 +1403,6 @@ footer p {
 }
 
 .breadcrumb, .library-intro, .controls { animation-duration: 560ms; }
-
-/* Course Pills / Navigation on Library view */
-.course-pills {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  max-width: 100%;
-  box-sizing: border-box;
-  padding: 12px 2px 4px;
-  margin-top: 14px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(180, 206, 232, 0.2) transparent;
-  -webkit-overflow-scrolling: touch;
-  scroll-behavior: smooth;
-}
-.course-pills::-webkit-scrollbar {
-  height: 4px;
-}
-.course-pills::-webkit-scrollbar-thumb {
-  background: rgba(180, 206, 232, 0.2);
-  border-radius: 4px;
-}
-.course-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 7px 15px;
-  border-radius: 22px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 13px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition:
-    background var(--dur-fast) var(--ease-physics),
-    border-color var(--dur-fast) var(--ease-physics),
-    color var(--dur-fast) var(--ease-physics),
-    box-shadow var(--dur-fast) var(--ease-physics);
-}
-.course-pill span {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 1px 7px;
-  font-size: 11px;
-}
-.course-pill:hover {
-  background: var(--raised);
-  color: var(--text);
-  border-color: rgba(86, 216, 245, 0.2);
-}
-.course-pill[aria-selected="true"] {
-  background: var(--raised);
-  border-color: rgba(86, 216, 245, 0.45);
-  color: var(--cyan);
-  box-shadow: 0 2px 10px rgba(86, 216, 245, 0.15);
-}
-.course-pill[aria-selected="true"] span {
-  background: rgba(86, 216, 245, 0.15);
-  color: #b0eeff;
-}
 
 /* Format and Review Badges */
 .format-badge {
@@ -1651,11 +1507,6 @@ footer p {
   height: 17px;
   color: var(--cyan);
 }
-.header-search-btn:hover {
-  background: var(--raised);
-  color: var(--text);
-  border-color: rgba(86, 216, 245, 0.25);
-}
 .header-search-btn:focus-visible {
   outline: 2px solid var(--cyan);
   outline-offset: 3px;
@@ -1684,9 +1535,7 @@ footer p {
 .search-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(8, 13, 24, 0.85);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(8, 13, 24, 0.88);
   z-index: 1000;
   display: flex;
   align-items: flex-start;
@@ -1727,6 +1576,11 @@ footer p {
   outline: none;
   min-height: 44px;
 }
+.search-modal-header input::-webkit-search-cancel-button,
+.home-search-bar input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
 .search-modal-close {
   display: flex;
   align-items: center;
@@ -1738,10 +1592,6 @@ footer p {
   color: var(--muted);
   border-radius: 8px;
   cursor: pointer;
-}
-.search-modal-close:hover {
-  color: var(--text);
-  background: var(--raised);
 }
 .search-modal-body {
   overflow-y: auto;
@@ -1799,9 +1649,8 @@ footer p {
   border-radius: 8px;
   cursor: pointer;
 }
-.home-search-clear:hover {
-  color: var(--text);
-  background: var(--raised);
+.home-search-clear[hidden] {
+  display: none;
 }
 
 /* Grouped Global Search Results */
@@ -1850,13 +1699,7 @@ footer p {
   color: var(--text);
   transition:
     background var(--dur-fast) var(--ease-physics),
-    border-color var(--dur-fast) var(--ease-physics),
-    transform var(--dur-fast) var(--ease-physics);
-}
-.search-course-card:hover {
-  background: var(--raised);
-  border-color: rgba(86, 216, 245, 0.35);
-  transform: translateY(-2px);
+    border-color var(--dur-fast) var(--ease-physics);
 }
 .search-course-badge {
   display: inline-block;
@@ -1878,9 +1721,16 @@ footer p {
   color: var(--muted);
 }
 .search-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--cyan);
   font-size: 13px;
   white-space: nowrap;
+}
+.search-card-link .icon {
+  width: 16px;
+  height: 16px;
 }
 .search-resource-card {
   display: flex;
@@ -1895,10 +1745,6 @@ footer p {
   transition:
     background var(--dur-fast) var(--ease-physics),
     border-color var(--dur-fast) var(--ease-physics);
-}
-.search-resource-card:hover {
-  background: var(--raised);
-  border-color: rgba(179, 169, 255, 0.35);
 }
 .search-resource-meta {
   display: flex;
@@ -2009,26 +1855,28 @@ footer p {
   pointer-events: none;
   overflow: visible;
 }
-.optics-hero-canvas {
+/* Shared desktop canvas positioning for absolute-fill vs block-fill scenes */
+.optics-hero-canvas,
+.thermal-expansion-hero-canvas,
+.projectile-hero-canvas,
+.chemistry-titration-hero-canvas,
+.nuclear-mca-hero-canvas,
+.physics3-coupled-oscillators-hero-canvas,
+.modern-physics-twins-hero-canvas {
   position: absolute;
   inset: 0;
   width: 100% !important;
   height: 100% !important;
+  display: block;
   pointer-events: none;
 }
-.thermal-expansion-hero-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100% !important;
-  height: 100% !important;
-  pointer-events: none;
-}
-.projectile-hero-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100% !important;
-  height: 100% !important;
-  pointer-events: none;
+.flight-wind-tunnel-hero-canvas,
+.physics2-induction-hero-canvas,
+.solid-state-xrd-hero-canvas,
+.modern-physics-thomson-hero-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 .course-static-fallback {
   width: 100%;
@@ -2054,104 +1902,53 @@ footer p {
 .course-hero-text .course-hero-inner {
   min-height: 280px;
 }
-/* Physics Lab 1 desktop hero stage refinement */
-.course-hero-lab-physics-1 .course-hero-inner {
-  min-height: 440px;
-}
-.course-hero-lab-physics-1 .course-hero-stage {
-  min-height: 440px;
-  flex: 1 1 50%;
+
+/* Desktop split-hero stage sizing (isolated to >=900px so mobile overlay never inherits desktop heights) */
+@media (min-width: 900px) {
+  :where(.course-hero:not(.course-hero-text):not(.course-hero-lab-optics)) .course-hero-inner {
+    min-height: 440px;
+  }
+  :where(.course-hero:not(.course-hero-text):not(.course-hero-lab-optics)) .course-hero-stage {
+    min-height: 440px;
+    flex: 1 1 50%;
+  }
+
+  .course-hero-lab-modern-physics .course-hero-stage {
+    height: 440px;
+    flex: 1 1 52%;
+  }
+  .course-hero-lab-chemistry .course-hero-stage {
+    height: 440px;
+    flex: 1 1 48%;
+    min-width: 0;
+  }
+  .course-hero-lab-nuclear-physics .course-hero-stage {
+    height: 440px;
+    min-width: 0;
+  }
+  .course-hero-physics-3 .course-hero-stage {
+    height: 440px;
+    flex: 1 1 52%;
+    min-width: 0;
+    direction: ltr;
+  }
+  .course-hero-modern-physics .course-hero-inner {
+    min-height: 452px;
+  }
+  .course-hero-modern-physics .course-hero-stage {
+    height: 452px;
+    min-height: 452px;
+    flex: 1 1 54%;
+    min-width: 0;
+    direction: ltr;
+  }
 }
 
-/* Physics Lab 3 desktop hero stage refinement */
-.course-hero-lab-physics-3 .course-hero-inner {
-  min-height: 440px;
-}
-.course-hero-lab-physics-3 .course-hero-stage {
-  min-height: 440px;
-  flex: 1 1 50%;
-}
-
-/* Advanced Physics Lab desktop hero stage refinement */
-.course-hero-lab-advanced-physics .course-hero-inner {
-  min-height: 440px;
-}
-.course-hero-lab-advanced-physics .course-hero-stage {
-  min-height: 440px;
-  flex: 1 1 50%;
-}
-.flight-wind-tunnel-hero-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-/* Physics Lab 2 desktop hero stage refinement */
-.course-hero-lab-physics-2 .course-hero-inner {
-  min-height: 440px;
-}
-.course-hero-lab-physics-2 .course-hero-stage {
-  min-height: 440px;
-  flex: 1 1 50%;
-}
-.physics2-induction-hero-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-/* Solid State Lab desktop hero stage refinement */
-.course-hero-lab-solid-state .course-hero-inner {
-  min-height: 440px;
-}
-.course-hero-lab-solid-state .course-hero-stage {
-  min-height: 440px;
-  flex: 1 1 50%;
-}
-.solid-state-xrd-hero-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-/* Modern Physics Lab desktop hero stage refinement */
-.course-hero-lab-modern-physics .course-hero-inner {
-  min-height: 440px;
-}
-.course-hero-lab-modern-physics .course-hero-stage {
-  min-height: 440px;
-  height: 440px;
-  flex: 1 1 52%;
-}
-.course-hero-lab-modern-physics .course-static-fallback {
-  width: 100%;
-  height: 100%;
-}
 .course-hero-lab-modern-physics .course-static-fallback svg {
   width: 100%;
   height: 100%;
   max-width: 600px;
   max-height: 420px;
-}
-.modern-physics-thomson-hero-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-/* Chemistry Lab desktop hero stage refinement */
-.course-hero-lab-chemistry .course-hero-inner {
-  min-height: 440px;
-}
-.course-hero-lab-chemistry .course-hero-stage {
-  height: 440px;
-  min-height: 440px;
-  flex: 1 1 48%;
-  min-width: 0;
-}
-.course-hero-lab-chemistry .course-static-fallback {
-  width: 100%;
-  height: 100%;
 }
 .course-hero-lab-chemistry .course-static-fallback svg {
   width: 100%;
@@ -2159,102 +1956,18 @@ footer p {
   max-width: 440px;
   max-height: 420px;
 }
-.chemistry-titration-hero-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100% !important;
-  height: 100% !important;
-  display: block;
-  pointer-events: none;
-}
-
-/* Nuclear Physics Lab desktop hero stage refinement */
-.course-hero-lab-nuclear-physics .course-hero-inner {
-  min-height: 440px;
-}
-.course-hero-lab-nuclear-physics .course-hero-stage {
-  height: 440px;
-  min-height: 440px;
-  flex: 1 1 50%;
-  min-width: 0;
-}
-.course-hero-lab-nuclear-physics .course-static-fallback {
-  width: 100%;
-  height: 100%;
-}
-.course-hero-lab-nuclear-physics .course-static-fallback svg {
-  width: 100%;
-  height: 100%;
-  max-width: 580px;
-  max-height: 420px;
-}
-.nuclear-mca-hero-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100% !important;
-  height: 100% !important;
-  display: block;
-  pointer-events: none;
-}
-
-/* Physics III (Theory) coupled mass-spring oscillators desktop hero stage */
-.course-hero-physics-3 .course-hero-inner {
-  min-height: 440px;
-}
-.course-hero-physics-3 .course-hero-stage {
-  height: 440px;
-  min-height: 440px;
-  flex: 1 1 52%;
-  min-width: 0;
-  direction: ltr;
-}
-.course-hero-physics-3 .course-static-fallback {
-  width: 100%;
-  height: 100%;
-}
+.course-hero-lab-nuclear-physics .course-static-fallback svg,
 .course-hero-physics-3 .course-static-fallback svg {
   width: 100%;
   height: 100%;
   max-width: 580px;
   max-height: 420px;
 }
-.physics3-coupled-oscillators-hero-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100% !important;
-  height: 100% !important;
-  display: block;
-  pointer-events: none;
-}
-
-/* Modern Physics (Theory) Twin Paradox desktop hero stage */
-.course-hero-modern-physics .course-hero-inner {
-  min-height: 452px;
-}
-.course-hero-modern-physics .course-hero-stage {
-  height: 452px;
-  min-height: 452px;
-  flex: 1 1 54%;
-  min-width: 0;
-  direction: ltr;
-}
-.course-hero-modern-physics .course-static-fallback {
-  width: 100%;
-  height: 100%;
-}
 .course-hero-modern-physics .course-static-fallback svg {
   width: 100%;
   height: 100%;
   max-width: 620px;
   max-height: 440px;
-}
-.modern-physics-twins-hero-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100% !important;
-  height: 100% !important;
-  display: block;
-  pointer-events: none;
 }
 
 
@@ -2381,7 +2094,7 @@ footer p {
     box-shadow: 0 0 0 1px var(--cyan);
   }
   50% {
-    box-shadow: 0 0 18px rgba(86, 216, 245, 0.35);
+    box-shadow: 0 0 0 3px rgba(86, 216, 245, 0.35);
   }
 }
 
@@ -2407,459 +2120,81 @@ footer p {
     max-width: 100%;
   }
 
-  /* Optics mobile-integrated hero composition */
-  .course-hero-lab-optics {
+  /* Shared mobile-integrated 3D course hero composition (all 11 3D courses) */
+  :where(.course-hero:not(.course-hero-text)) {
     padding: 4px 0 10px;
     margin-bottom: 0;
   }
-  .course-hero-lab-optics .course-hero-inner {
+  :where(.course-hero:not(.course-hero-text)) .course-hero-inner {
     position: relative;
-    min-height: 290px;
+    min-height: 350px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
+    padding: 6px 0 14px;
+  }
+  :where(.course-hero:not(.course-hero-text)) .course-hero-stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: auto;
+    flex: none;
+    pointer-events: none;
+    z-index: 1;
+    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+  }
+  :where(.course-hero:not(.course-hero-text)) .course-hero-copy {
+    position: relative;
+    z-index: 2;
+    max-width: 480px;
+    margin: 0 auto;
+    text-align: center;
+    align-items: center;
+    background: radial-gradient(ellipse 90% 80% at center, rgba(11, 16, 26, 0.56) 0%, rgba(11, 16, 26, 0.24) 75%, transparent 100%);
+    padding: 8px 16px;
+    border-radius: 16px;
+  }
+  :where(.course-hero:not(.course-hero-text):not(.course-hero-lab-optics)) .course-hero-copy h1,
+  :where(.course-hero:not(.course-hero-text):not(.course-hero-lab-optics)) .course-hero-copy .course-lead {
+    text-shadow: 0 2px 14px rgba(4, 7, 14, 0.96);
+  }
+
+  /* Per-course mobile framing overrides (exact preserved stage heights & fog tuning) */
+  .course-hero-lab-optics .course-hero-inner {
+    min-height: 290px;
     padding: 6px 0 12px;
   }
-  .course-hero-lab-optics .course-hero-stage {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: auto;
-    pointer-events: none;
-    z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-  }
   .course-hero-lab-optics .course-hero-copy {
-    position: relative;
-    z-index: 2;
-    max-width: 480px;
-    margin: 0 auto;
-    text-align: center;
-    align-items: center;
     background: radial-gradient(ellipse 94% 88% at center, rgba(14, 19, 30, 0.85) 0%, rgba(14, 19, 30, 0.50) 70%, transparent 100%);
     padding: 8px 14px;
-    border-radius: 16px;
   }
 
-  /* Physics Lab 1 mobile-integrated projectile hero composition (matching Optics pattern) */
-  .course-hero-lab-physics-1 {
-    padding: 4px 0 10px;
-    margin-bottom: 0;
-  }
-  .course-hero-lab-physics-1 .course-hero-inner {
-    position: relative;
-    min-height: 310px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 6px 0 14px;
-  }
-  .course-hero-lab-physics-1 .course-hero-stage {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: auto;
-    pointer-events: none;
-    z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-  }
-  .course-hero-lab-physics-1 .course-hero-copy {
-    position: relative;
-    z-index: 2;
-    max-width: 480px;
-    margin: 0 auto;
-    text-align: center;
-    align-items: center;
-    background: radial-gradient(ellipse 92% 86% at center, rgba(11, 16, 26, 0.70) 0%, rgba(11, 16, 26, 0.36) 72%, transparent 100%);
-    padding: 8px 16px;
-    border-radius: 16px;
-    backdrop-filter: blur(1.5px);
-    -webkit-backdrop-filter: blur(1.5px);
-  }
-  .course-hero-lab-physics-1 .course-hero-copy h1,
-  .course-hero-lab-physics-1 .course-hero-copy .course-lead {
-    text-shadow: 0 2px 12px rgba(5, 8, 15, 0.92);
-  }
-
-  /* Physics Lab 3 mobile-integrated thermal expansion hero composition (matching Optics pattern) */
-  .course-hero-lab-physics-3 {
-    padding: 4px 0 10px;
-    margin-bottom: 0;
-  }
+  .course-hero-lab-physics-1 .course-hero-inner,
   .course-hero-lab-physics-3 .course-hero-inner {
-    position: relative;
     min-height: 310px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 6px 0 14px;
   }
-  .course-hero-lab-physics-3 .course-hero-stage {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: auto;
-    pointer-events: none;
-    z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-  }
+  .course-hero-lab-physics-1 .course-hero-copy,
   .course-hero-lab-physics-3 .course-hero-copy {
-    position: relative;
-    z-index: 2;
-    max-width: 480px;
-    margin: 0 auto;
-    text-align: center;
-    align-items: center;
-    background: radial-gradient(ellipse 92% 86% at center, rgba(11, 16, 26, 0.70) 0%, rgba(11, 16, 26, 0.36) 72%, transparent 100%);
-    padding: 8px 16px;
-    border-radius: 16px;
-    backdrop-filter: blur(1.5px);
-    -webkit-backdrop-filter: blur(1.5px);
-  }
-  .course-hero-lab-physics-3 .course-hero-copy h1,
-  .course-hero-lab-physics-3 .course-hero-copy .course-lead {
-    text-shadow: 0 2px 12px rgba(5, 8, 15, 0.92);
+    background: radial-gradient(ellipse 92% 86% at center, rgba(11, 16, 26, 0.72) 0%, rgba(11, 16, 26, 0.38) 72%, transparent 100%);
   }
 
-  /* Advanced Physics Lab mobile-integrated flight wind tunnel hero composition */
-  .course-hero-lab-advanced-physics {
-    padding: 4px 0 10px;
-    margin-bottom: 0;
-  }
-  .course-hero-lab-advanced-physics .course-hero-inner {
-    position: relative;
-    min-height: 350px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 6px 0 14px;
-  }
-  .course-hero-lab-advanced-physics .course-hero-stage {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: auto;
-    pointer-events: none;
-    z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-  }
-  .course-hero-lab-advanced-physics .course-hero-copy {
-    position: relative;
-    z-index: 2;
-    max-width: 480px;
-    margin: 0 auto;
-    text-align: center;
-    align-items: center;
-    background: radial-gradient(ellipse 90% 80% at center, rgba(11, 16, 26, 0.48) 0%, rgba(11, 16, 26, 0.20) 75%, transparent 100%);
-    padding: 8px 16px;
-    border-radius: 16px;
-    backdrop-filter: blur(0.8px);
-    -webkit-backdrop-filter: blur(0.8px);
-  }
-  .course-hero-lab-advanced-physics .course-hero-copy h1,
-  .course-hero-lab-advanced-physics .course-hero-copy .course-lead {
-    text-shadow: 0 2px 14px rgba(4, 7, 14, 0.96);
-  }
-
-  /* Physics Lab 2 mobile-integrated induction hero composition */
-  .course-hero-lab-physics-2 {
-    padding: 4px 0 10px;
-    margin-bottom: 0;
-  }
-  .course-hero-lab-physics-2 .course-hero-inner {
-    position: relative;
-    min-height: 350px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 6px 0 14px;
-  }
-  .course-hero-lab-physics-2 .course-hero-stage {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: auto;
-    pointer-events: none;
-    z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-  }
-  .course-hero-lab-physics-2 .course-hero-copy {
-    position: relative;
-    z-index: 2;
-    max-width: 480px;
-    margin: 0 auto;
-    text-align: center;
-    align-items: center;
-    background: radial-gradient(ellipse 90% 80% at center, rgba(11, 16, 26, 0.48) 0%, rgba(11, 16, 26, 0.20) 75%, transparent 100%);
-    padding: 8px 16px;
-    border-radius: 16px;
-    backdrop-filter: blur(0.8px);
-    -webkit-backdrop-filter: blur(0.8px);
-  }
-  .course-hero-lab-physics-2 .course-hero-copy h1,
-  .course-hero-lab-physics-2 .course-hero-copy .course-lead {
-    text-shadow: 0 2px 14px rgba(4, 7, 14, 0.96);
-  }
-
-  /* Solid State Lab mobile-integrated XRD hero composition */
-  .course-hero-lab-solid-state {
-    padding: 4px 0 10px;
-    margin-bottom: 0;
-  }
-  .course-hero-lab-solid-state .course-hero-inner {
-    position: relative;
-    min-height: 350px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 6px 0 14px;
-  }
-  .course-hero-lab-solid-state .course-hero-stage {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: auto;
-    pointer-events: none;
-    z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-  }
-  .course-hero-lab-solid-state .course-hero-copy {
-    position: relative;
-    z-index: 2;
-    max-width: 480px;
-    margin: 0 auto;
-    text-align: center;
-    align-items: center;
-    background: radial-gradient(ellipse 90% 80% at center, rgba(11, 16, 26, 0.48) 0%, rgba(11, 16, 26, 0.20) 75%, transparent 100%);
-    padding: 8px 16px;
-    border-radius: 16px;
-    backdrop-filter: blur(0.8px);
-    -webkit-backdrop-filter: blur(0.8px);
-  }
-  .course-hero-lab-solid-state .course-hero-copy h1,
-  .course-hero-lab-solid-state .course-hero-copy .course-lead {
-    text-shadow: 0 2px 14px rgba(4, 7, 14, 0.96);
-  }
-
-  /* Modern Physics Lab mobile-integrated Thomson hero composition (matching Physics 2 & Solid State) */
-  .course-hero-lab-modern-physics {
-    padding: 4px 0 10px;
-    margin-bottom: 0;
-  }
-  .course-hero-lab-modern-physics .course-hero-inner {
-    position: relative;
-    min-height: 350px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 6px 0 14px;
-  }
-  .course-hero-lab-modern-physics .course-hero-stage {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: auto;
-    pointer-events: none;
-    z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-  }
-  .course-hero-lab-modern-physics .course-hero-copy {
-    position: relative;
-    z-index: 2;
-    max-width: 480px;
-    margin: 0 auto;
-    text-align: center;
-    align-items: center;
-    background: radial-gradient(ellipse 90% 80% at center, rgba(11, 16, 26, 0.48) 0%, rgba(11, 16, 26, 0.20) 75%, transparent 100%);
-    padding: 8px 16px;
-    border-radius: 16px;
-    backdrop-filter: blur(0.8px);
-    -webkit-backdrop-filter: blur(0.8px);
-  }
-  .course-hero-lab-modern-physics .course-hero-copy h1,
-  .course-hero-lab-modern-physics .course-hero-copy .course-lead {
-    text-shadow: 0 2px 14px rgba(4, 7, 14, 0.96);
-  }
-
-  /* Chemistry Lab mobile-integrated titration hero composition */
-  .course-hero-lab-chemistry {
-    padding: 4px 0 10px;
-    margin-bottom: 0;
-  }
   .course-hero-lab-chemistry .course-hero-inner {
-    position: relative;
     min-height: 360px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 6px 0 14px;
-  }
-  .course-hero-lab-chemistry .course-hero-stage {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: auto;
-    flex: none;
-    pointer-events: none;
-    z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-  }
-  .course-hero-lab-chemistry .course-hero-copy {
-    position: relative;
-    z-index: 2;
-    max-width: 480px;
-    margin: 0 auto;
-    text-align: center;
-    align-items: center;
-    background: radial-gradient(ellipse 90% 80% at center, rgba(11, 16, 26, 0.44) 0%, rgba(11, 16, 26, 0.18) 75%, transparent 100%);
-    padding: 8px 16px;
-    border-radius: 16px;
-    backdrop-filter: blur(0.8px);
-    -webkit-backdrop-filter: blur(0.8px);
-  }
-  .course-hero-lab-chemistry .course-hero-copy h1,
-  .course-hero-lab-chemistry .course-hero-copy .course-lead {
-    text-shadow: 0 2px 14px rgba(4, 7, 14, 0.96);
   }
 
-  /* Nuclear Physics Lab mobile-integrated MCA spectroscopy hero composition */
-  .course-hero-lab-nuclear-physics {
-    padding: 4px 0 10px;
-    margin-bottom: 0;
-  }
-  .course-hero-lab-nuclear-physics .course-hero-inner {
-    position: relative;
-    min-height: 350px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 6px 0 14px;
-  }
-  .course-hero-lab-nuclear-physics .course-hero-stage {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: auto;
-    flex: none;
-    pointer-events: none;
-    z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-  }
-  .course-hero-lab-nuclear-physics .course-hero-copy {
-    position: relative;
-    z-index: 2;
-    max-width: 480px;
-    margin: 0 auto;
-    text-align: center;
-    align-items: center;
-    background: radial-gradient(ellipse 90% 80% at center, rgba(11, 16, 26, 0.44) 0%, rgba(11, 16, 26, 0.18) 75%, transparent 100%);
-    padding: 8px 16px;
-    border-radius: 16px;
-    backdrop-filter: blur(0.8px);
-    -webkit-backdrop-filter: blur(0.8px);
-  }
-  .course-hero-lab-nuclear-physics .course-hero-copy h1,
-  .course-hero-lab-nuclear-physics .course-hero-copy .course-lead {
-    text-shadow: 0 2px 14px rgba(4, 7, 14, 0.96);
-  }
-
-  /* Physics III (Theory) mobile-integrated coupled oscillator hero composition */
-  .course-hero-physics-3 {
-    padding: 4px 0 10px;
-    margin-bottom: 0;
-  }
   .course-hero-physics-3 .course-hero-inner {
-    position: relative;
     min-height: 330px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 6px 0 14px;
-  }
-  .course-hero-physics-3 .course-hero-stage {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: auto;
-    flex: none;
-    pointer-events: none;
-    z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-  }
-  .course-hero-physics-3 .course-hero-copy {
-    position: relative;
-    z-index: 2;
-    max-width: 480px;
-    margin: 0 auto;
-    text-align: center;
-    align-items: center;
-    background: radial-gradient(ellipse 90% 80% at center, rgba(11, 16, 26, 0.44) 0%, rgba(11, 16, 26, 0.18) 75%, transparent 100%);
-    padding: 8px 16px;
-    border-radius: 16px;
-    backdrop-filter: blur(0.8px);
-    -webkit-backdrop-filter: blur(0.8px);
-  }
-  .course-hero-physics-3 .course-hero-copy h1,
-  .course-hero-physics-3 .course-hero-copy .course-lead {
-    text-shadow: 0 2px 14px rgba(4, 7, 14, 0.96);
   }
 
-  /* Modern Physics (Theory) mobile-integrated Twin Paradox hero composition */
-  .course-hero-modern-physics {
-    padding: 4px 0 10px;
-    margin-bottom: 0;
-  }
   .course-hero-modern-physics .course-hero-inner {
-    position: relative;
     min-height: 410px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
     padding: 6px 0 98px;
   }
   .course-hero-modern-physics .course-hero-stage {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: auto;
-    flex: none;
     direction: ltr;
-    pointer-events: none;
-    z-index: 1;
-    mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
   }
   .course-hero-modern-physics .course-static-fallback:not([hidden]) {
     width: 100%;
@@ -2876,18 +2211,8 @@ footer p {
     max-height: 100%;
   }
   .course-hero-modern-physics .course-hero-copy {
-    position: relative;
-    z-index: 2;
-    max-width: 480px;
-    margin: 0 auto;
-    text-align: center;
-    align-items: center;
-    background: radial-gradient(ellipse 90% 80% at center, rgba(11, 16, 26, 0.56) 0%, rgba(11, 16, 26, 0.22) 76%, transparent 100%);
     padding: 8px 14px;
-    border-radius: 16px;
   }
-  .course-hero-modern-physics .course-hero-copy h1,
-  .course-hero-modern-physics .course-hero-copy .course-lead,
   .course-hero-modern-physics .course-hero-copy .course-secondary {
     text-shadow: 0 2px 14px rgba(4, 7, 14, 0.96);
   }

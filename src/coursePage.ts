@@ -5,8 +5,8 @@
  * course-scoped search, and asynchronous download handling
  * for all 11 curated courses in the IUT Physics Library.
  *
- * Six laboratory courses feature lazy-loaded 3D visualization modules,
- * while five courses maintain a clean, focused, text-first academic layout.
+ * All 11 curated courses feature lazy-loaded 3D visualization modules
+ * with static SVG fallbacks; unrecognized slugs fall back to a text-only layout.
  * Visual scene selection and lifecycle are driven by the course presentation registry.
  */
 
@@ -20,7 +20,6 @@ import {
 import { type Course } from "./collections.js";
 import {
   getCoursePresentation,
-  type CoursePresentation,
 } from "./coursePresentation.js";
 import type { CourseVisualScene } from "./courseVisuals/types.js";
 import {
@@ -33,53 +32,15 @@ import {
   getActiveCheckingId,
   setActiveCheckingId,
   clearActiveCheckingId,
-  type ResourceRuntimeState,
 } from "./downloadManager.js";
 import { cancelReveals } from "./motion.js";
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
-
-function number(n: number): string {
-  const digits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
-  return String(n).replace(/\d/g, (d) => digits[Number(d)] ?? d);
-}
-
-function formatBytes(bytes?: number): string {
-  if (!bytes || bytes <= 0) return "";
-  const units = ["B", "KB", "MB", "GB"];
-  let i = 0;
-  let val = bytes;
-  while (val >= 1024 && i < units.length - 1) {
-    val /= 1024;
-    i++;
-  }
-  return `${number(Math.round(val))} ${units[i]}`;
-}
-
-function formatBadge(ext: string): string {
-  const clean = ext.replace(/^\./, "").toUpperCase();
-  return `<span class="format-badge format-${clean.toLowerCase()}">${clean}</span>`;
-}
-
-const icons: Record<string, string> = {
-  arrow: "M5 12h14M12 5l7 7-7 7",
-  search: "M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z",
-  book: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z",
-  document: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6",
-  flask: "M10 2v7.31L4.14 18.2A2 2 0 0 0 5.8 21h12.4a2 2 0 0 0 1.66-2.8L14 9.31V2M8.5 2h7M7 14h10",
-  atom: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z",
-};
-
-const icon = (name: string): string =>
-  `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name] || icons.document}"/></svg>`;
+import {
+  escapeHtml,
+  formatBadge,
+  formatBytes,
+  icon,
+  toPersianNumber,
+} from "./uiUtils.js";
 
 export class CoursePageView {
   private readonly course: Course;
@@ -131,7 +92,6 @@ export class CoursePageView {
     );
     const typeLabel =
       this.course.type === "laboratory" ? "مجموعه آزمایشگاه" : "درس نظری";
-    const typeIcon = this.course.type === "laboratory" ? "flask" : "atom";
 
     // Optional scientific visualization (configured per course presentation without hardcoding slugs)
     const hasVisual = Boolean(pres.visualLoader);
@@ -159,16 +119,13 @@ export class CoursePageView {
         <section class="${heroClass}" aria-label="معرفی ${escapeHtml(this.course.title)}">
           <div class="container course-hero-inner">
             <div class="course-hero-copy">
-              <span class="badge">
-                <span class="dot"></span>
-                ${escapeHtml(typeLabel)} · ${number(courseItems.length)} منبع آموزشی
-              </span>
+              <span class="badge">${escapeHtml(typeLabel)} — ${toPersianNumber(courseItems.length)} منبع آموزشی</span>
               <h1>${escapeHtml(this.course.title)}</h1>
               <p class="course-lead">${escapeHtml(pres.lead)}</p>
               ${pres.secondary ? `<p class="course-secondary">${escapeHtml(pres.secondary)}</p>` : ""}
               <div class="course-hero-actions">
                 <a class="button primary" href="#catalog-section">
-                  مشاهده فایل‌ها (${number(courseItems.length)}) ${icon("arrow")}
+                  مشاهده فایل‌ها (${toPersianNumber(courseItems.length)}) ${icon("arrowDown")}
                 </a>
               </div>
             </div>
@@ -182,12 +139,9 @@ export class CoursePageView {
           <div class="container">
             <div class="course-section-header">
               <div class="section-title-wrap">
-                <span class="eyebrow">${icon(typeIcon)} مخزن منابع</span>
                 <h2>منابع ${escapeHtml(this.course.shortTitle)}</h2>
               </div>
-              <span class="course-file-count">
-                <span class="dot"></span>${number(courseItems.length)} منبع آموزشی
-              </span>
+              <span class="course-file-count">${toPersianNumber(courseItems.length)} منبع آموزشی</span>
             </div>
 
             <!-- Scoped Course Controls -->
@@ -350,7 +304,7 @@ export class CoursePageView {
       this.selectedCategory = "all";
     }
 
-    let html = `<button data-category="all" aria-pressed="${String(this.selectedCategory === "all")}">همه <span>${number(courseResources.length)}</span></button>`;
+    let html = `<button data-category="all" aria-pressed="${String(this.selectedCategory === "all")}">همه <span>${toPersianNumber(courseResources.length)}</span></button>`;
 
     const order: ResourceCategory[] = [
       "manual",
@@ -368,7 +322,7 @@ export class CoursePageView {
       const count = courseResources.filter((r) => r.category === cat).length;
       const label = CATEGORY_LABELS[cat] || cat;
       const isPressed = this.selectedCategory === cat;
-      html += `<button data-category="${cat}" aria-pressed="${String(isPressed)}">${escapeHtml(label)} <span>${number(count)}</span></button>`;
+      html += `<button data-category="${cat}" aria-pressed="${String(isPressed)}">${escapeHtml(label)} <span>${toPersianNumber(count)}</span></button>`;
     }
 
     categoriesEl.innerHTML = html;
@@ -404,29 +358,34 @@ export class CoursePageView {
         <section class="resource-section manuals">
           <div class="list-heading">
             <h2>دستورکار آزمایشگاه</h2>
-            <span>${number(manuals.length)} منبع</span>
+            <span>${toPersianNumber(manuals.length)} منبع</span>
           </div>
           <div class="manual-list">
             ${manuals
-              .map(
-                (r) => `
+              .map((r) => {
+                const catLabel = CATEGORY_LABELS[r.category] || "دستورکار";
+                const subgroupHtml =
+                  r.subgroup && r.subgroup !== catLabel
+                    ? `<span class="resource-subgroup">${escapeHtml(r.subgroup)}</span>`
+                    : "";
+                return `
                 <article class="manual resource" id="resource-${r.id}" data-id="${r.id}">
                   <div class="manual-title">
                     <span class="icon-tile">${icon("book")}</span>
                     <div>
                       <div class="resource-meta-top">
-                        <span class="resource-category">${CATEGORY_LABELS[r.category] || "دستورکار"}</span>
+                        <span class="resource-category">${catLabel}</span>
                         ${formatBadge(r.extension)}
                         <span class="resource-size">${formatBytes(r.sizeBytes)}</span>
-                        ${r.subgroup ? `<span class="resource-subgroup">${escapeHtml(r.subgroup)}</span>` : ""}
+                        ${subgroupHtml}
                       </div>
                       <h3>${escapeHtml(r.title)}</h3>
                       <div class="filename"><bdi dir="ltr">${escapeHtml(r.filename)}</bdi></div>
                     </div>
                   </div>
                   ${this.getDownloadButton(r)}
-                </article>`,
-              )
+                </article>`;
+              })
               .join("")}
           </div>
         </section>`;
@@ -449,7 +408,7 @@ export class CoursePageView {
         <section class="resource-section reports">
           <div class="list-heading">
             <h2>${sectionTitle}</h2>
-            <span>${number(others.length)} منبع</span>
+            <span>${toPersianNumber(others.length)} منبع</span>
           </div>
           <div class="report-list">
             <div class="table-heading">
@@ -460,7 +419,7 @@ export class CoursePageView {
             </div>
             ${others
               .map((r, index) => {
-                const rowNum = number(index + 1).padStart(2, "۰");
+                const rowNum = toPersianNumber(index + 1).padStart(2, "۰");
                 const iconName =
                   r.category === "lecture" || r.category === "textbook"
                     ? "book"
@@ -497,6 +456,11 @@ export class CoursePageView {
     }
 
     catalogEl.innerHTML = catalogHtml;
+
+    const statusEl = this.container.querySelector("#course-results-status");
+    if (statusEl) {
+      statusEl.textContent = `${toPersianNumber(matches.length)} منبع یافت شد`;
+    }
   }
 
   private getDownloadButton(r: CuratedResource): string {
@@ -660,7 +624,7 @@ export function renderInvalidCourseError(container: HTMLElement, slug: string): 
           <span class="icon-tile">${icon("book")}</span>
           <h2>دوره آموزشی مورد نظر یافت نشد</h2>
           <p>شناسه دوره <code>${escapeHtml(slug)}</code> در کاتالوگ دوره‌های دانشکده فیزیک موجود نیست.</p>
-          <div style="margin-top: 20px;">
+          <div class="empty-action">
             <a href="./index.html#courses" class="button primary">
               مشاهده فهرست تمام دوره‌ها
             </a>

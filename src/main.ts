@@ -27,56 +27,17 @@ import {
 } from "./downloadManager.js";
 import { searchGlobal, renderGlobalSearchResultsHtml } from "./globalSearch.js";
 import { reveal, cancelReveals, revealCollection } from "./motion.js";
+import {
+  escapeHtml,
+  formatBadge,
+  formatBytes,
+  icon,
+  toPersianNumber,
+} from "./uiUtils.js";
 
 const isLibraryPage =
   window.location.pathname.endsWith("/library.html") ||
   window.location.pathname.endsWith("/library");
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
-function number(n: number): string {
-  const digits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
-  return String(n).replace(/\d/g, (d) => digits[Number(d)] ?? d);
-}
-
-function formatBytes(bytes?: number): string {
-  if (!bytes || bytes <= 0) return "";
-  const units = ["B", "KB", "MB", "GB"];
-  let i = 0;
-  let val = bytes;
-  while (val >= 1024 && i < units.length - 1) {
-    val /= 1024;
-    i++;
-  }
-  return `${number(Math.round(val))} ${units[i]}`;
-}
-
-const icons: Record<string, string> = {
-  arrow: "M5 12h14M12 5l7 7-7 7",
-  search: "M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z",
-  download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
-  book: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z",
-  document: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6",
-  menu: "M3 12h18M3 6h18M3 18h18",
-  close: "M18 6L6 18M6 6l12 12",
-  flask: "M10 2v7.31L4.14 18.2A2 2 0 0 0 5.8 21h12.4a2 2 0 0 0 1.66-2.8L14 9.31V2M8.5 2h7M7 14h10",
-  atom: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z",
-};
-
-const icon = (name: string): string =>
-  `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name] || icons.document}"/></svg>`;
-
-function formatBadge(ext: string): string {
-  const clean = ext.replace(/^\./, "").toUpperCase();
-  return `<span class="format-badge format-${clean.toLowerCase()}">${clean}</span>`;
-}
 
 const publishedTotal = resources.filter((r) => r.published).length;
 
@@ -85,9 +46,7 @@ const header = `
   <a class="skip" href="#main">رفتن به محتوا</a>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="./index.html">
-        <span class="dot"></span>کتابخانه فیزیک
-      </a>
+      <a class="brand" href="./index.html">کتابخانه فیزیک</a>
       <nav class="desktop-nav" aria-label="ناوبری اصلی">
         <a href="./index.html" ${!isLibraryPage ? 'aria-current="page"' : ""}>خانه</a>
         <a href="./index.html#courses">مجموعه‌های آموزشی</a>
@@ -121,8 +80,8 @@ const footer = `
   <footer>
     <div class="container footer-inner">
       <div>
-        <a class="brand" href="./index.html"><span class="dot"></span>کتابخانه فیزیک</a>
-        <p>آرشیو جامع منابع، دستورکارها و گزارشکارهای دانشکده فیزیک دانشگاه صنعتی اصفهان</p>
+        <a class="brand" href="./index.html">کتابخانه فیزیک</a>
+        <p>آرشیو منابع، دستورکارها و گزارشکارهای دانشکده فیزیک دانشگاه صنعتی اصفهان</p>
       </div>
       <nav aria-label="ناوبری پایین صفحه">
         <a href="./index.html">خانه</a>
@@ -165,27 +124,27 @@ function buildCollectionTiles(): string {
 
       let breakdownText = "";
       if (manuals > 0 && reports > 0) {
-        breakdownText = `${number(manuals)} دستورکار <span aria-hidden="true">·</span> ${number(reports)} گزارشکار`;
+        breakdownText = `${toPersianNumber(manuals)} دستورکار و ${toPersianNumber(reports)} گزارشکار`;
       } else if (manuals > 0) {
-        breakdownText = `${number(manuals)} دستورکار`;
+        breakdownText = `${toPersianNumber(manuals)} دستورکار`;
       } else if (reports > 0) {
-        breakdownText = `${number(reports)} گزارشکار`;
+        breakdownText = `${toPersianNumber(reports)} گزارشکار`;
       } else if (lectures > 0 && textbooks > 0) {
-        breakdownText = `${number(lectures)} جزوه <span aria-hidden="true">·</span> ${number(textbooks)} کتاب مرجع`;
+        breakdownText = `${toPersianNumber(lectures)} جزوه و ${toPersianNumber(textbooks)} کتاب مرجع`;
       } else if (items.length > 1) {
-        breakdownText = `${number(items.length)} منبع آموزشی`;
+        breakdownText = `${toPersianNumber(items.length)} منبع آموزشی`;
       } else if (lectures > 0) {
-        breakdownText = `${number(lectures)} جزوه و درسنامه`;
+        breakdownText = `${toPersianNumber(lectures)} جزوه و درسنامه`;
       } else {
-        breakdownText = `${number(items.length)} فایل آموزشی`;
+        breakdownText = `${toPersianNumber(items.length)} فایل آموزشی`;
       }
 
-      const iconName = c.type === "laboratory" ? "flask" : "atom";
+      const iconName = c.type === "laboratory" ? "flask" : "book";
 
       return `<a class="collection-tile" href="${c.href}">
         <div class="collection-tile-top">
           <span class="collection-icon">${icon(iconName)}</span>
-          <span class="collection-total">${number(items.length)} منبع</span>
+          <span class="collection-total">${toPersianNumber(items.length)} منبع</span>
         </div>
         <h3>${escapeHtml(c.title)}</h3>
         <p>${escapeHtml(c.description)}</p>
@@ -204,12 +163,12 @@ const homeHtml = `
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <span class="badge"><span class="dot"></span>کتابخانه فیزیک · ۱۱ مجموعه · ${number(publishedTotal)} منبع</span>
-          <h1>دنیای فیزیک،<br> <span>منظم‌تر از همیشه</span></h1>
-          <p>دستورکارها، گزارشکارها، جزوات و کتب مرجع فیزیک،<br class="desktop-break"> در یک مجموعه، کنار هم.</p>
+          <span class="badge">دانشکده فیزیک دانشگاه صنعتی اصفهان — ${toPersianNumber(collections.length)} دوره، ${toPersianNumber(publishedTotal)} منبع</span>
+          <h1>آرشیو منابع آموزشی<br> دانشکده فیزیک</h1>
+          <p>دستورکارها، گزارشکارها، جزوات و کتب مرجع آزمایشگاه‌ها و دروس فیزیک،<br class="desktop-break"> با دسترسی مستقیم و تفکیک‌شده بر اساس هر درس.</p>
           <div class="hero-actions">
             <a class="button primary" href="#courses">
-              مشاهده دوره‌های آموزشی ${icon("arrow")}
+              مشاهده دوره‌های آموزشی ${icon("arrowDown")}
             </a>
             <a class="button secondary" href="#global-search-anchor">
               جست‌وجو در منابع ${icon("search")}
@@ -224,11 +183,10 @@ const homeHtml = `
       <div class="container">
         <div class="section-heading">
           <div>
-            <span class="eyebrow">${icon("flask")} فهرست کتابخانه</span>
             <h2>مجموعه‌های آموزشی</h2>
             <p>دسترسی مستقیم به منابع تخصصی آزمایشگاه‌ها و دروس نظری دانشکده فیزیک</p>
           </div>
-          <span class="total"><span class="dot"></span>${number(collections.length)} مجموعه</span>
+          <span class="total">${toPersianNumber(collections.length)} مجموعه</span>
         </div>
 
         <!-- Global Search Section -->
@@ -236,7 +194,7 @@ const homeHtml = `
           <div class="home-search-bar">
             ${icon("search")}
             <label class="sr-only" for="home-search-input">جست‌وجوی سراسری در دوره‌ها و فایل‌ها</label>
-            <input type="search" id="home-search-input" placeholder="جست‌وجو در تمام ۱۱ دوره و ۸۶ فایل آموزشی..." autocomplete="off">
+            <input type="search" id="home-search-input" placeholder="جست‌وجو در دوره‌ها و فایل‌های آموزشی..." autocomplete="off">
             <button type="button" class="home-search-clear" id="home-search-clear" hidden aria-label="پاک کردن جست‌وجو">${icon("close")}</button>
           </div>
           <div id="home-search-results"></div>
@@ -309,10 +267,10 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
       <nav class="breadcrumb" aria-label="مسیر صفحه" id="breadcrumb">
         <a href="./index.html">خانه</a>
         <span aria-hidden="true">‹</span>
-        <span aria-current="page">تمام منابع (${number(publishedTotal)})</span>
+        <span aria-current="page">تمام منابع (${toPersianNumber(publishedTotal)})</span>
       </nav>
       <section class="library-intro" id="library-intro">
-        <span class="badge"><span class="dot"></span>کتابخانه جامع · ۱۱ مجموعه آموزشی · ${number(publishedTotal)} منبع</span>
+        <span class="badge">آرشیو کامل دانشکده فیزیک — ${toPersianNumber(collections.length)} دوره، ${toPersianNumber(publishedTotal)} منبع</span>
         <h1>فهرست کامل منابع و فایل‌ها</h1>
         <p>دستورکارها، گزارشکارها، جزوات، تکالیف و کتب مرجع دانشکده فیزیک</p>
       </section>
@@ -462,7 +420,7 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
   const renderCategoryFilters = () => {
     const relevantResources = resources.filter((r) => r.published);
 
-    let html = `<button data-category="all" aria-pressed="${String(selectedCategory === "all")}">همه <span>${number(relevantResources.length)}</span></button>`;
+    let html = `<button data-category="all" aria-pressed="${String(selectedCategory === "all")}">همه <span>${toPersianNumber(relevantResources.length)}</span></button>`;
 
     const order: ResourceCategory[] = [
       "manual",
@@ -480,7 +438,7 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
       if (count === 0) continue;
       const label = CATEGORY_LABELS[cat] || cat;
       const isPressed = selectedCategory === cat;
-      html += `<button data-category="${cat}" aria-pressed="${String(isPressed)}">${escapeHtml(label)} <span>${number(count)}</span></button>`;
+      html += `<button data-category="${cat}" aria-pressed="${String(isPressed)}">${escapeHtml(label)} <span>${toPersianNumber(count)}</span></button>`;
     }
 
     categoriesGroupEl.innerHTML = html;
@@ -501,11 +459,15 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
     let catalogHtml = "";
 
     if (manuals.length > 0) {
-      catalogHtml += `<section class="resource-section manuals"><div class="list-heading"><h2>دستورکار آزمایشگاه</h2><span>${number(manuals.length)} منبع</span></div><div class="manual-list">${manuals
-        .map(
-          (r) =>
-            `<article class="manual resource" data-id="${r.id}"><div class="manual-title"><span class="icon-tile">${icon("book")}</span><div><div class="resource-meta-top"><span class="resource-category">${CATEGORY_LABELS[r.category] || "دستورکار"}</span>${formatBadge(r.extension)}<span class="resource-size">${formatBytes(r.sizeBytes)}</span>${r.subgroup ? `<span class="resource-subgroup">${escapeHtml(r.subgroup)}</span>` : ""}</div><h3>${escapeHtml(r.title)}</h3><div class="filename"><bdi dir="ltr">${escapeHtml(r.filename)}</bdi></div></div></div>${downloadButtonHtml(r)}</article>`,
-        )
+      catalogHtml += `<section class="resource-section manuals"><div class="list-heading"><h2>دستورکار آزمایشگاه</h2><span>${toPersianNumber(manuals.length)} منبع</span></div><div class="manual-list">${manuals
+        .map((r) => {
+          const catLabel = CATEGORY_LABELS[r.category] || "دستورکار";
+          const subgroupHtml =
+            r.subgroup && r.subgroup !== catLabel
+              ? `<span class="resource-subgroup">${escapeHtml(r.subgroup)}</span>`
+              : "";
+          return `<article class="manual resource" data-id="${r.id}"><div class="manual-title"><span class="icon-tile">${icon("book")}</span><div><div class="resource-meta-top"><span class="resource-category">${catLabel}</span>${formatBadge(r.extension)}<span class="resource-size">${formatBytes(r.sizeBytes)}</span>${subgroupHtml}</div><h3>${escapeHtml(r.title)}</h3><div class="filename"><bdi dir="ltr">${escapeHtml(r.filename)}</bdi></div></div></div>${downloadButtonHtml(r)}</article>`;
+        })
         .join("")}</div></section>`;
     }
 
@@ -518,9 +480,9 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
       else if (selectedCategory === "assignment") sectionTitle = "تکالیف درسی";
       else if (selectedCategory === "exam") sectionTitle = "نمونه سؤالات آزمون";
 
-      catalogHtml += `<section class="resource-section reports"><div class="list-heading"><h2>${sectionTitle}</h2><span>${number(others.length)} منبع</span></div><div class="report-list"><div class="table-heading"><span>ردیف</span><span>عنوان آزمایش / منبع</span><span>نام اصلی فایل</span><span>دانلود</span></div>${others
+      catalogHtml += `<section class="resource-section reports"><div class="list-heading"><h2>${sectionTitle}</h2><span>${toPersianNumber(others.length)} منبع</span></div><div class="report-list"><div class="table-heading"><span>ردیف</span><span>عنوان آزمایش / منبع</span><span>نام اصلی فایل</span><span>دانلود</span></div>${others
         .map((r, index) => {
-          const rowNum = number(index + 1).padStart(2, "۰");
+          const rowNum = toPersianNumber(index + 1).padStart(2, "۰");
           const iconName =
             r.category === "lecture" || r.category === "textbook"
               ? "book"
@@ -537,7 +499,7 @@ function mountCompatibilityLibrary(params: URLSearchParams): void {
     catalogEl.innerHTML = catalogHtml;
 
     document.querySelector("#results-status")!.textContent =
-      `${number(matches.length)} منبع یافت شد`;
+      `${toPersianNumber(matches.length)} منبع یافت شد`;
 
     document.querySelector("#reset")?.addEventListener("click", () => {
       selectedCategory = "all";
